@@ -1,6 +1,15 @@
 <?php defined('BASEPATH') or exit('No direct script access allowed'); ?>
 <?php include viewPath('includes/header'); ?>
 
+<style>
+    .accordion-toggle-area[aria-expanded="true"] .accordion-arrow-icon {
+        transform: rotate(180deg);
+    }
+    .accordion-arrow-icon {
+        transition: transform 0.25s ease;
+    }
+</style>
+
 <div class="dashboard-main-body">
     <!-- Breadcrumb -->
     <div class="d-none d-sm-block d-flex flex-wrap align-items-center justify-content-between gap-3 mb-24">
@@ -137,7 +146,8 @@
         </div>
 
         <div class="card-body p-0">
-            <div class="table-responsive">
+            <!-- Tampilan Desktop (Tabel) -->
+            <div class="table-responsive d-none d-md-block">
                 <table class="table bordered-table align-middle w-100 mb-0">
                     <thead>
                         <tr class="bg-neutral-100">
@@ -167,6 +177,21 @@
                     </tbody>
                 </table>
             </div>
+
+            <!-- Tampilan Mobile (Accordion List) -->
+            <div class="d-block d-md-none p-16" id="jurnal-mobile-container" style="transition: opacity 0.2s;">
+                <div id="mobile-placeholder" class="text-center py-48 text-neutral-400">
+                    <iconify-icon icon="solar:filter-bold-duotone" style="font-size: 40px;" class="text-primary-200"></iconify-icon>
+                    <div class="mt-10 fw-semibold text-sm text-neutral-500">Silakan pilih filter terlebih dahulu</div>
+                    <div class="text-xs text-secondary-light mt-4">
+                        <?php if ($is_admin): ?>
+                            Pilih Tahun Pelajaran &rarr; Guru &rarr; Mata Pelajaran &rarr; Rombel untuk menampilkan jurnal KBM.
+                        <?php else: ?>
+                            Pilih Tahun Pelajaran &rarr; Mata Pelajaran &rarr; Rombel untuk menampilkan jurnal KBM Anda.
+                        <?php endif; ?>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </div>
@@ -180,20 +205,22 @@
     const AJAX_DATA_URL    = '<?php echo url('jurnal_guru/get_data') ?>';
     const CETAK_BASE_URL   = '<?php echo url('jurnal_guru/cetak') ?>';
 
-    const selTahun   = document.getElementById('filter_tahun');
-    const selPtk     = document.getElementById('filter_ptk');
-    const selMapel   = document.getElementById('filter_mapel');
-    const selRombel  = document.getElementById('filter_rombel');
-    const spinGuru   = document.getElementById('spinner-guru');
-    const spinMapel  = document.getElementById('spinner-mapel');
-    const spinRombel = document.getElementById('spinner-rombel');
-    const tbody      = document.getElementById('jurnal-tbody');
-    const totalBadge = document.getElementById('jurnal-total');
-    const tableLoad  = document.getElementById('table-loading');
-    const cetakBtn   = document.getElementById('btn-cetak-header');
-    const btnReset   = document.getElementById('btn-reset-filter');
+    const selTahun        = document.getElementById('filter_tahun');
+    const selPtk          = document.getElementById('filter_ptk');
+    const selMapel        = document.getElementById('filter_mapel');
+    const selRombel       = document.getElementById('filter_rombel');
+    const spinGuru        = document.getElementById('spinner-guru');
+    const spinMapel       = document.getElementById('spinner-mapel');
+    const spinRombel      = document.getElementById('spinner-rombel');
+    const tbody           = document.getElementById('jurnal-tbody');
+    const mobileContainer = document.getElementById('jurnal-mobile-container');
+    const totalBadge      = document.getElementById('jurnal-total');
+    const tableLoad       = document.getElementById('table-loading');
+    const cetakBtn        = document.getElementById('btn-cetak-header');
+    const btnReset        = document.getElementById('btn-reset-filter');
 
-    const PLACEHOLDER_HTML = document.getElementById('row-placeholder').outerHTML;
+    const PLACEHOLDER_HTML        = document.getElementById('row-placeholder') ? document.getElementById('row-placeholder').outerHTML : '';
+    const MOBILE_PLACEHOLDER_HTML = document.getElementById('mobile-placeholder') ? document.getElementById('mobile-placeholder').outerHTML : '';
 
     function spin(el, show) { if (el) el.classList.toggle('d-none', !show); }
 
@@ -231,19 +258,28 @@
             .join('&');
     }
 
-    // ── Render tabel ─────────────────────────────────────────────────
+    // ── Render tabel & mobile accordion ───────────────────────────────
     function renderEmpty(msg, sub) {
         tbody.innerHTML = '<tr><td colspan="7" class="text-center py-40 text-neutral-400">'
             + '<iconify-icon icon="solar:notebook-linear" style="font-size:36px;"></iconify-icon>'
             + '<div class="mt-8 text-sm fw-medium">' + msg + '</div>'
             + (sub ? '<div class="text-xs text-secondary-light mt-4">' + sub + '</div>' : '')
             + '</td></tr>';
+        if (mobileContainer) {
+            mobileContainer.innerHTML = '<div class="text-center py-40 text-neutral-400">'
+                + '<iconify-icon icon="solar:notebook-linear" style="font-size:36px;"></iconify-icon>'
+                + '<div class="mt-8 text-sm fw-medium">' + msg + '</div>'
+                + (sub ? '<div class="text-xs text-secondary-light mt-4">' + sub + '</div>' : '')
+                + '</div>';
+        }
         totalBadge.textContent = '0 Kegiatan KBM';
         cetakBtn.classList.add('d-none'); cetakBtn.classList.remove('d-flex');
     }
 
     function renderTable(data, is_admin) {
         if (data.length === 0) { renderEmpty('Tidak ada data jurnal sesuai filter.'); return; }
+        
+        // 1. Render Desktop Table
         tbody.innerHTML = data.map(function(row, idx) {
             const hambHtml = row.hambatan
                 ? '<div class="text-xs text-danger-800 bg-danger-50 px-8 py-6 radius-6 border border-danger-200">' + row.hambatan + '</div>'
@@ -281,6 +317,69 @@
                 + '</td>'
                 + '</tr>';
         }).join('');
+
+        // 2. Render Mobile Accordion Cards
+        if (mobileContainer) {
+            mobileContainer.innerHTML = data.map(function(row, idx) {
+                const hambHtml = row.hambatan
+                    ? '<div class="text-xs text-danger-800 bg-danger-50 p-8 radius-6 border border-danger-200">' + row.hambatan + '</div>'
+                    : '<span class="text-xs text-secondary-light">- Tidak ada hambatan -</span>';
+                const pecHtml = row.pemecahan
+                    ? '<div class="text-xs text-success-800 bg-success-50 p-8 radius-6 border border-success-200">' + row.pemecahan + '</div>'
+                    : '<span class="text-xs text-secondary-light">- Tidak ada pemecahan -</span>';
+                const guruHtml = (is_admin && row.nama_ptk)
+                    ? '<div class="text-xs text-secondary-light mt-1"><iconify-icon icon="solar:user-bold" class="me-1"></iconify-icon>' + row.nama_ptk + '</div>'
+                    : '';
+                const accordionId = 'collapseJurnalMobile' + idx;
+                
+                return '<div class="card border radius-12 mb-12 shadow-xs overflow-hidden">'
+                    + '<div class="card-header bg-white p-14 d-flex align-items-center justify-content-between gap-2 border-bottom-0 cursor-pointer accordion-toggle-area collapsed" data-bs-toggle="collapse" data-bs-target="#' + accordionId + '" aria-expanded="false" role="button">'
+                    + '  <div class="d-flex flex-column gap-1 flex-grow-1" style="min-width: 0;">'
+                    + '    <div class="d-flex align-items-center justify-content-between gap-2 mb-2">'
+                    + '      <span class="badge bg-neutral-100 text-neutral-800 text-xs fw-semibold">Pertemuan Ke-' + row.pertemuan_ke + '</span>'
+                    + '      <span class="badge bg-primary-50 text-primary-700 px-8 py-2 radius-4 text-xs fw-bold">' + row.label_kelas + '</span>'
+                    + '    </div>'
+                    + '    <div class="fw-bold text-primary-900 text-sm text-truncate">' + row.nama_mapel + '</div>'
+                    + '    <div class="d-flex align-items-center justify-content-between gap-2 text-xs text-secondary-light mt-1">'
+                    + '      <div><iconify-icon icon="solar:calendar-linear" class="me-1"></iconify-icon>' + row.hari + ', ' + row.tanggal + '</div>'
+                    + '      <div class="text-primary-600 d-flex align-items-center gap-1"><span class="fw-semibold">Detail</span><iconify-icon icon="solar:alt-arrow-down-linear" class="accordion-arrow-icon text-sm"></iconify-icon></div>'
+                    + '    </div>'
+                    + (guruHtml ? '    <div>' + guruHtml + '</div>' : '')
+                    + '  </div>'
+                    + '</div>'
+                    + '<div id="' + accordionId + '" class="collapse" data-bs-parent="#jurnal-mobile-container">'
+                    + '  <div class="card-body p-16 bg-neutral-50 border-top">'
+                    + '    <div class="mb-12">'
+                    + '      <span class="text-secondary-light d-block text-xs mb-2 fw-semibold">Materi &amp; Pokok Bahasan:</span>'
+                    + '      <div class="text-sm fw-semibold text-neutral-900 text-wrap bg-white p-10 radius-6 border">'
+                    + (row.materi || '<em class="text-secondary-light text-xs">- Tidak ada materi -</em>')
+                    + '      </div>'
+                    + '    </div>'
+                    + '    <div class="row g-2 mb-12">'
+                    + '      <div class="col-12">'
+                    + '        <span class="text-secondary-light d-block text-xs mb-1 fw-semibold">Hambatan KBM:</span>'
+                    + hambHtml
+                    + '      </div>'
+                    + '      <div class="col-12 mt-2">'
+                    + '        <span class="text-secondary-light d-block text-xs mb-1 fw-semibold">Pemecahan Masalah:</span>'
+                    + pecHtml
+                    + '      </div>'
+                    + '    </div>'
+                    + '    <div class="pt-12 border-top">'
+                    + '      <span class="text-secondary-light d-block text-xs mb-2 fw-semibold">Presensi Siswa:</span>'
+                    + '      <div class="d-flex gap-2 flex-wrap">'
+                    + '        <span class="badge bg-success-focus text-success-main radius-4 px-10 py-6 text-xs"><strong>Hadir:</strong> ' + row.absensi_h + '</span>'
+                    + '        <span class="badge bg-info-focus text-info-main radius-4 px-10 py-6 text-xs"><strong>Izin:</strong> ' + row.absensi_i + '</span>'
+                    + '        <span class="badge bg-warning-focus text-warning-main radius-4 px-10 py-6 text-xs"><strong>Sakit:</strong> ' + row.absensi_s + '</span>'
+                    + '        <span class="badge bg-danger-focus text-danger-main radius-4 px-10 py-6 text-xs"><strong>Alpa:</strong> ' + row.absensi_a + '</span>'
+                    + '      </div>'
+                    + '    </div>'
+                    + '  </div>'
+                    + '</div>'
+                    + '</div>';
+            }).join('');
+        }
+
         totalBadge.textContent = data.length + ' Kegiatan KBM';
     }
 
@@ -289,12 +388,14 @@
         const params = getFilters();
         spin(tableLoad, true);
         tbody.style.opacity = '0.4';
+        if (mobileContainer) mobileContainer.style.opacity = '0.4';
         const qs = buildQS(params);
         fetch(AJAX_DATA_URL + (qs ? '?' + qs : ''))
             .then(function(r){ return r.json(); })
             .then(function(res) {
                 spin(tableLoad, false);
                 tbody.style.opacity = '1';
+                if (mobileContainer) mobileContainer.style.opacity = '1';
                 renderTable(res.data || [], res.is_admin);
                 if ((res.total || 0) > 0) {
                     cetakBtn.href = CETAK_BASE_URL + (qs ? '?' + qs : '');
@@ -303,7 +404,11 @@
                     cetakBtn.classList.add('d-none'); cetakBtn.classList.remove('d-flex');
                 }
             })
-            .catch(function(){ spin(tableLoad, false); tbody.style.opacity = '1'; });
+            .catch(function(){
+                spin(tableLoad, false);
+                tbody.style.opacity = '1';
+                if (mobileContainer) mobileContainer.style.opacity = '1';
+            });
     }
 
     // ── Load Guru (Admin) ─────────────────────────────────────────────
@@ -374,6 +479,7 @@
             resetSelect(selMapel, '— Pilih ' + (IS_ADMIN ? 'Guru' : 'Tahun') + ' dulu —');
             resetSelect(selRombel, '— Pilih Mapel dulu —');
             tbody.innerHTML = PLACEHOLDER_HTML;
+            if (mobileContainer) mobileContainer.innerHTML = MOBILE_PLACEHOLDER_HTML;
             totalBadge.textContent = '0 Kegiatan KBM';
             cetakBtn.classList.add('d-none'); cetakBtn.classList.remove('d-flex');
             return;
@@ -430,6 +536,7 @@
             resetSelect(selMapel, '— Pilih ' + (IS_ADMIN ? 'Guru' : 'Tahun') + ' dulu —');
             resetSelect(selRombel, '— Pilih Mapel dulu —');
             tbody.innerHTML = PLACEHOLDER_HTML;
+            if (mobileContainer) mobileContainer.innerHTML = MOBILE_PLACEHOLDER_HTML;
             totalBadge.textContent = '0 Kegiatan KBM';
             cetakBtn.classList.add('d-none'); cetakBtn.classList.remove('d-flex');
         });

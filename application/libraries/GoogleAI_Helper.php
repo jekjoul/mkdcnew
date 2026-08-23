@@ -284,4 +284,196 @@ class GoogleAI_Helper
 
         return $media_data;
     }
+
+    /**
+     * Helper to extract plain text from DOCX file
+     */
+    public function extractDocxText($filepath)
+    {
+        if (!is_file($filepath)) {
+            return '';
+        }
+
+        if (class_exists('ZipArchive')) {
+            $zip = new ZipArchive();
+            if ($zip->open($filepath) === TRUE) {
+                if (($index = $zip->locateName('word/document.xml')) !== false) {
+                    $data = $zip->getFromIndex($index);
+                    $zip->close();
+                    $data = str_replace('</w:p>', "\n", $data);
+                    $text = strip_tags($data);
+                    return trim(preg_replace('/[ \t]+/', ' ', $text));
+                }
+                $zip->close();
+            }
+        }
+
+        // Fallback
+        $raw = @file_get_contents($filepath);
+        return trim(preg_replace('/[ \t]+/', ' ', strip_tags($raw)));
+    }
+
+    /**
+     * Extract learning topics / TP from ATP text using Gemini AI
+     */
+    public function extractTopicsFromAtp($atpText, $subjectName, $classLevel)
+    {
+        @set_time_limit(180);
+        @ini_set('max_execution_time', 180);
+
+        if (empty($this->api_key) || $this->api_key === '0') {
+            return ['error' => 'API Key Google AI belum dikonfigurasikan di Pengaturan API.'];
+        }
+
+        $trimmed_atp = substr($atpText, 0, 8000);
+
+        $prompt = "Anda adalah pakar kurikulum nasional Indonesia (Kurikulum Merdeka). "
+            . "Berikut adalah isi dokumen Alur Tujuan Pembelajaran (ATP) untuk mata pelajaran '{$subjectName}' kelas '{$classLevel}':\n"
+            . "--- DOKUMEN ATP ---\n{$trimmed_atp}\n--- AKHIR DOKUMEN ATP ---\n\n"
+            . "Tugas Anda: Analisislah isi dokumen ATP di atas, kemudian ekstrak daftar bab / topik bahasan materi / Tujuan Pembelajaran (TP) yang layak dibuatkan masing-masing 1 dokumen Modul Ajar (RPP) mandiri secara berurutan. "
+            . "Jika ada pembagian Bab, Unit, atau Lingkup Materi, buatlah per Bab/Unit tersebut. "
+            . "Keluaran HARUS berupa RAW JSON array of objects tanpa markdown formatting dengan struktur persis berikut: "
+            . "\n["
+            . "\n  {"
+            . "\n    \"judul\": \"Bab 1: Judul Materi / TP...\","
+            . "\n    \"deskripsi\": \"Ringkasan lingkup materi atau tujuan pembelajaran yang dibahas pada modul ini...\""
+            . "\n  }"
+            . "\n]";
+
+        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$this->model}:generateContent?key=" . $this->api_key;
+
+        $payload = [
+            'contents' => [
+                [
+                    'parts' => [
+                        ['text' => $prompt]
+                    ]
+                ]
+            ],
+            'generationConfig' => [
+                'responseMimeType' => 'application/json'
+            ]
+        ];
+
+        $ch = curl_init($url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
+        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 60);
+
+        $output = curl_exec($ch);
+        $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if (!$output || $http_code !== 200) {
+            $res = json_decode($output, true);
+            $msg = isset($res['error']['message']) ? $res['error']['message'] : 'Gagal menghubungi Google AI API.';
+            return ['error' => $msg];
+        }
+
+        $res = json_decode($output, true);
+        $raw_text = isset($res['candidates'][0]['content']['parts'][0]['text']) ? $res['candidates'][0]['content']['parts'][0]['text'] : '';
+        $clean_json = trim($raw_text);
+
+        if (preg_match('/^```(?:json)?\s*(.*?)\s*```$/is', $clean_json, $matches)) {
+            $clean_json = trim($matches[1]);
+        }
+
+        $topics = json_decode($clean_json, true);
+        if (!is_array($topics)) {
+            return ['error' => 'Format JSON ekstraksi materi tidak valid: ' . substr($clean_json, 0, 150)];
+        }
+
+        return $topics;
+    }
+
+    /**
+     * Generate HTML Modul Ajar single topic
+     */
+    public function generateModulHtmlSingle($subjectName, $classLevel, $topic, $atpContext = "")
+    {
+        @set_time_limit(180);
+        @ini_set('max_execution_time', 180);
+
+        if (empty($this->api_key) || $this->api_key === '0') {
+            return ['error' => 'API Key Google AI belum dikonfigurasikan di Pengaturan API.'];
+        }
+
+        $context_str = "";
+        if (!empty($atpContext)) {
+            $short_atp = substr($atpContext, 0, 3000);
+            $context_str = "\nSebagai rujukan kurikulum dan TP yang berkesinambungan, berikut kutipan Alur Tujuan Pembelajaran (ATP):\n{$short_atp}\n";
+        }
+
+        $prompt = "Anda adalah pakar pendidik Kurikulum Merdeka di Indonesia. "
+                . "Buatlah satu Modul Ajar (RPP) interaktif yang mendalam untuk kelas '{$classLevel}' "
+                . "mata pelajaran '{$subjectName}' dengan topik spesifik '{$topic}'. "
+                . $context_str
+                . "\n\nPastikan dokumen memuat struktur dan urutan judul persis seperti berikut (jangan ada yang terlewat): "
+                . "\nINFORMASI UMUM"
+                . "\nI. IDENTITAS MODUL"
+                . "\nII. KOMPETENSI AWAL"
+                . "\nIII. PROFIL PELAJAR PANCASILA"
+                . "\nIV. SARANA DAN PRASARANA"
+                . "\nV. TARGET MURID"
+                . "\nVI. MODEL PEMBELAJARAN"
+                . "\n\nKOMPONEN INTI"
+                . "\nI. TUJUAN PEMBELAJARAN"
+                . "\nII. PEMAHAMAN BERMAKNA"
+                . "\nIII. PERTANYAAN PEMANTIK"
+                . "\nIV. KEGIATAN PEMBELAJARAN (Terdiri dari Kegiatan Pendahuluan, Inti, Penutup)"
+                . "\nV. ASESMEN (Beserta Rubrik Penilaian)"
+                . "\nVI. PENGAYAAN DAN REMEDIAL"
+                . "\nVII. REFLEKSI GURU DAN MURID"
+                . "\n\nLAMPIRAN-LAMPIRAN"
+                . "\nLAMPIRAN 1 LEMBAR KERJA MURID (LKM)"
+                . "\nLAMPIRAN 2 BAHAN BACAAN GURU DAN MURID"
+                . "\nLAMPIRAN 3 GLOSARIUM"
+                . "\nLAMPIRAN 4 DAFTAR PUSTAKA"
+                . "\n\nKeluaran HARUS berupa HTML terstruktur rapi menggunakan heading (h1, h2, h3, h4), list (ul, ol), dan tabel yang menarik untuk dibaca. "
+                . "PENTING: Di dalam seluruh isi dokumen, hindari penggunaan istilah/kata 'peserta didik' atau 'siswa', ganti/gunakan kata 'murid' sebagai gantinya. "
+                . "Jangan gunakan pembungkus markdown code block (```html), kirimkan teks HTML mentah saja.";
+
+        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$this->model}:generateContent?key=" . $this->api_key;
+        $payload = [
+            'contents' => [['parts' => [['text' => $prompt]]]]
+        ];
+
+        $ch = curl_init($url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
+        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 90);
+
+        $output = curl_exec($ch);
+        $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if (!$output || $http_code !== 200) {
+            $res = json_decode($output, true);
+            $msg = isset($res['error']['message']) ? $res['error']['message'] : 'Gagal menghubungi Google AI API.';
+            return ['error' => $msg];
+        }
+
+        $res = json_decode($output, true);
+        $html_content = isset($res['candidates'][0]['content']['parts'][0]['text']) ? $res['candidates'][0]['content']['parts'][0]['text'] : '';
+        $html_content = trim($html_content);
+        if (strpos($html_content, '```') === 0) {
+            $html_content = preg_replace('/^```(?:html)?|```$/i', '', $html_content);
+            $html_content = trim($html_content);
+        }
+
+        if (empty($html_content)) {
+            return ['error' => 'AI mengembalikan konten kosong.'];
+        }
+
+        return ['html' => $html_content];
+    }
 }
+

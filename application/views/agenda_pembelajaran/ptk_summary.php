@@ -181,6 +181,8 @@
                                         <?php echo html_escape('[' . $tp_label . '] ' . $amp->nama_tingkat . ' ' . $amp->nama_rombel . ' - ' . $amp->nama_mapel . ' (' . $amp->nama_ptk . ')'); ?>
                                     </option>
                                 <?php endforeach; ?>
+                            <?php else: ?>
+                                <option value="" disabled>-- Semua penugasan mata pelajaran sudah dibuat agendanya --</option>
                             <?php endif; ?>
                         </select>
                         <span class="text-xs text-secondary-light mt-4 d-block">Pilihan penugasan disesuaikan berdasarkan Tahun Pelajaran &amp; Semester yang dipilih di atas.</span>

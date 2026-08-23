@@ -2,22 +2,20 @@
 <?php include viewPath('includes/header'); ?>
 
 <div class="dashboard-main-body">
-    <!-- Breadcrumb -->
-    <div class="d-none d-sm-block d-flex flex-wrap align-items-center justify-content-between gap-3 ">
-        <div>
-            <h6 class="fw-semibold mb-0 text-primary-light">Daftar Agenda Pembelajaran Saya</h6>
-            <p class="text-secondary-light text-sm mb-0">Kelola dan pantau seluruh rencana serta pelaksanaan KBM harian Anda.</p>
-        </div>
-        <ul class="d-flex align-items-center gap-2">
-            <li class="fw-medium">
-                <a href="<?php echo url('dashboard') ?>" class="d-flex align-items-center gap-1 hover-text-primary">
-                    <iconify-icon icon="solar:home-smile-angle-outline" class="icon text-lg"></iconify-icon>
-                    Dashboard
+    <!-- Breadcrumb & Action Header -->
+    <div class="card mb-24 radius-12 border-0 shadow-xs">
+        <div class="card-body p-20 d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div>
+                <h5 class="fw-bold mb-1 text-primary-900">Daftar Agenda Pembelajaran Saya</h5>
+                <p class="text-secondary-light text-sm mb-0">Kelola dan pantau seluruh rencana serta pelaksanaan KBM harian Anda.</p>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <a href="<?php echo url('guru/pengaturan_agenda') ?>" class="btn btn-primary-600 text-white radius-8 px-16 py-8 d-flex align-items-center gap-2 fw-semibold shadow-xs">
+                    <iconify-icon icon="solar:settings-bold" class="text-lg"></iconify-icon>
+                    Pengaturan / Buat Judul Agenda
                 </a>
-            </li>
-            <li>-</li>
-            <li class="fw-medium text-secondary-light">Agenda Pembelajaran</li>
-        </ul>
+            </div>
+        </div>
     </div>
 
     <!-- Alert Flash Data -->
@@ -82,6 +80,23 @@
             </div>
         </div>
     <?php endif; ?>
+
+    <?php if ($total_agenda === 0): ?>
+        <div class="alert alert-info border border-info-200 radius-12 p-20 mb-24 d-flex align-items-start gap-3 shadow-xs">
+            <div class="w-48-px h-48-px bg-info-100 text-info-600 rounded-circle d-flex align-items-center justify-content-center flex-shrink-0">
+                <iconify-icon icon="solar:info-circle-bold" class="text-2xl"></iconify-icon>
+            </div>
+            <div class="flex-grow-1">
+                <h6 class="fw-bold text-info-900 mb-4">Jadwal Pertemuan KBM Harian Belum Digenerate</h6>
+                <p class="text-sm text-info-800 mb-12">
+                    Setelah membuat Judul Agenda di <strong>Pengaturan Agenda Mapel</strong>, silakan buka menu <strong>Kelola Agenda</strong> pada mapel tersebut, kemudian klik <strong>"Generate Agenda KBM Otomatis"</strong> atau tambah pertemuan secara manual agar seluruh jadwal mengajar harian muncul di halaman ini.
+                </p>
+                <a href="<?php echo url('guru/pengaturan_agenda') ?>" class="btn btn-sm btn-info text-white radius-8 px-16 py-8 d-inline-flex align-items-center gap-2 fw-semibold">
+                    <iconify-icon icon="solar:settings-bold" class="text-base"></iconify-icon> Buka Pengaturan Agenda Mapel Saya
+                </a>
+            </div>
+        </div>
+    <?php endif; ?>
     <div class="row g-3 mb-24 mt-10">
         <div class="col-md-3 col-6">
             <div class="card border-0 radius-12 bg-primary-50 p-20 d-flex align-items-center flex-row justify-content-between">
@@ -89,7 +104,7 @@
                     <span class="text-xs text-primary-600 fw-semibold text-uppercase">Total Agenda</span>
                     <h3 class="mb-0 text-primary-900 fw-bold mt-1"><?php echo $total_agenda ?></h3>
                 </div>
-                <div class="d-none d-sm-block w-48-px h-48-px bg-primary-600 rounded-circle d-flex align-items-center justify-content-center text-white">
+                <div class="d-none d-sm-flex w-48-px h-48-px bg-primary-600 rounded-circle align-items-center justify-content-center text-white">
                     <iconify-icon icon="solar:notebook-bold" class="text-2xl"></iconify-icon>
                 </div>
             </div>
@@ -100,7 +115,7 @@
                     <span class="text-xs text-danger-600 fw-semibold text-uppercase">Terlambat</span>
                     <h3 class="mb-0 text-danger-900 fw-bold mt-1"><?php echo $total_terlambat ?></h3>
                 </div>
-                <div class="d-none d-sm-block w-48-px h-48-px bg-danger-600 rounded-circle d-flex align-items-center justify-content-center text-white">
+                <div class="d-none d-sm-flex w-48-px h-48-px bg-danger-600 rounded-circle align-items-center justify-content-center text-white">
                     <iconify-icon icon="solar:danger-triangle-bold" class="text-2xl"></iconify-icon>
                 </div>
             </div>
@@ -111,7 +126,7 @@
                     <span class="text-xs text-warning-600 fw-semibold text-uppercase">Belum Terlaksana</span>
                     <h3 class="mb-0 text-warning-900 fw-bold mt-1"><?php echo $total_belum ?></h3>
                 </div>
-                <div class="d-none d-sm-block w-48-px h-48-px bg-warning-600 rounded-circle d-flex align-items-center justify-content-center text-white">
+                <div class="d-none d-sm-flex w-48-px h-48-px bg-warning-600 rounded-circle align-items-center justify-content-center text-white">
                     <iconify-icon icon="solar:clock-circle-bold" class="text-2xl"></iconify-icon>
                 </div>
             </div>
@@ -122,7 +137,7 @@
                     <span class="text-xs text-success-600 fw-semibold text-uppercase">Terlaksana</span>
                     <h3 class="mb-0 text-success-900 fw-bold mt-1"><?php echo $total_terlaksana ?></h3>
                 </div>
-                <div class="d-none d-sm-block w-48-px h-48-px bg-success-600 rounded-circle d-flex align-items-center justify-content-center text-white">
+                <div class="d-none d-sm-flex w-48-px h-48-px bg-success-600 rounded-circle align-items-center justify-content-center text-white">
                     <iconify-icon icon="solar:check-circle-bold" class="text-2xl"></iconify-icon>
                 </div>
             </div>
@@ -213,22 +228,124 @@
                 </div>
             </div>
 
+            <?php $bulk_status_url = url((logged('role') == '1' ? 'perangkat_pembelajaran' : 'guru') . '/bulk_update_status_agenda'); ?>
             <div class="tab-content">
                 <!-- TAB 1: BELUM DILAKSANAKAN -->
                 <div class="tab-pane fade show active" id="tab-agenda-belum" role="tabpanel">
-                    <!-- Desktop Table -->
-                    <div class="table-responsive d-none d-md-block">
-                        <table class="table bordered-table align-middle w-100" id="agendaTableBelum">
-                            <thead>
-                                <tr>
-                                    <th>Hari, Tanggal & Jadwal</th>
-                                    <th>Rombel & Mapel</th>
-                                    <th class="text-center" style="width: 140px;">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php if (!empty($agendas_belum)): ?>
-                                    <?php foreach ($agendas_belum as $row): ?>
+                    <form action="<?php echo $bulk_status_url; ?>" method="POST" id="formBulkBelum">
+                        <input type="hidden" name="target_status" id="targetStatusBelum" value="Terlaksana">
+
+                        <!-- Bulk Action Toolbar -->
+                        <div class="bulk-action-bar p-12 mb-16 radius-8 bg-neutral-50 border d-flex align-items-center justify-content-between flex-wrap gap-2 shadow-xs">
+                            <div class="d-flex align-items-center gap-2">
+                                <input type="checkbox" class="form-check-input check-all-belum cursor-pointer" id="checkAllBelumMain">
+                                <label for="checkAllBelumMain" class="form-check-label fw-semibold text-sm mb-0 cursor-pointer">
+                                    Pilih Semua (<span class="count-selected-belum fw-bold text-primary-600">0</span> terpilih)
+                                </label>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <button type="submit" class="btn btn-sm btn-success-600 text-white radius-8 px-16 py-8 d-inline-flex align-items-center gap-2 fw-semibold shadow-xs btn-bulk-belum" disabled onclick="$('#targetStatusBelum').val('Terlaksana'); return confirm('Ubah status agenda yang dipilih menjadi Terlaksana?');">
+                                    <iconify-icon icon="solar:check-circle-bold" class="text-base"></iconify-icon> Tandai Terlaksana
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Desktop Table -->
+                        <div class="table-responsive d-none d-md-block">
+                            <table class="table bordered-table align-middle w-100" id="agendaTableBelum">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 20px;" class="text-center">
+                                            <input type="checkbox" class="form-check-input check-all-belum cursor-pointer">
+                                        </th>
+                                        <th>Hari, Tanggal & Jadwal</th>
+                                        <th>Rombel & Mapel</th>
+                                        <th class="text-center" style="width: 140px;">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php if (!empty($agendas_belum)): ?>
+                                        <?php foreach ($agendas_belum as $row): ?>
+                                            <?php
+                                            $is_past_date = ($row->tanggal < $today_str);
+                                            $is_today     = ($row->tanggal === $today_str);
+                                            $is_late      = false;
+
+                                            if ($is_past_date) {
+                                                $is_late = true;
+                                            } elseif ($is_today && !empty($row->jam_mulai) && $now_time > $row->jam_mulai) {
+                                                $is_late = true;
+                                            }
+                                            $mm = $this->perangkat_model->checkAgendaJadwalMismatch($row);
+                                            ?>
+                                            <tr>
+                                                <td class="text-center">
+                                                    <input type="checkbox" name="agenda_ids[]" value="<?php echo $row->id_agenda; ?>" class="form-check-input check-item-belum cursor-pointer">
+                                                </td>
+                                                <td>
+                                                    <div class="mb-1">
+                                                        <?php if ($row->tanggal === $today_str): ?>
+                                                            <span class="badge bg-warning-50 text-warning-700 radius-4 me-1 fw-bold">HARI INI</span>
+                                                        <?php elseif ($row->tanggal === date('Y-m-d', strtotime('+1 day'))): ?>
+                                                            <span class="badge bg-info-50 text-info-700 radius-4 me-1 fw-bold">BESOK</span>
+                                                        <?php endif; ?><br>
+                                                        <span class="fw-semibold text-primary-light"><?php echo html_escape($row->hari) ?>,</span>
+                                                        <span class="text-xs text-secondary-light"><?php echo date('d M Y', strtotime($row->tanggal)) ?></span>
+                                                    </div>
+
+                                                    <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+                                                        <?php if (!empty($row->jam_mulai)): ?>
+                                                            <span class="fw-bold text-primary-900 text-xs">
+                                                                <?php echo html_escape($row->jam_mulai) ?> - <?php echo html_escape($row->jam_selesai) ?> WIB
+                                                            </span>
+                                                        <?php else: ?>
+                                                            <span class="text-xs text-neutral-400">Belum diatur</span>
+                                                        <?php endif; ?>
+                                                    </div>
+
+                                                    <div>
+                                                        <?php if (!empty($mm['is_mismatch'])): ?>
+                                                            <?php $lbl = (($mm['mismatch_type'] ?? '') === 'time') ? 'Jam KBM Tidak Sesuai' : 'Hari Tidak Sesuai'; ?>
+                                                            <span class="badge bg-warning-focus text-warning-main px-10 py-4 radius-4 d-inline-flex align-items-center gap-1 mb-1" title="<?php echo html_escape($mm['reason']) ?>">
+                                                                <iconify-icon icon="solar:danger-triangle-bold" class="text-xs"></iconify-icon> <?php echo $lbl; ?>
+                                                            </span><br>
+                                                        <?php endif; ?>
+                                                        <?php if ($is_late): ?>
+                                                            <span class="badge bg-danger-focus text-danger-main px-10 py-4 radius-4 d-inline-flex align-items-center gap-1" title="Jadwal mengajar telah lewat tetapi belum dilaksanakan">
+                                                                <iconify-icon icon="solar:danger-triangle-bold" class="text-xs"></iconify-icon> Terlambat
+                                                            </span>
+                                                        <?php elseif ($row->status === 'Libur'): ?>
+                                                            <span class="badge bg-danger-focus text-danger-main px-10 py-4 radius-4">Libur KBM</span>
+                                                        <?php else: ?>
+                                                            <span class="badge bg-neutral-200 text-neutral-700 px-10 py-4 radius-4">Belum Dilaksanakan</span>
+                                                        <?php endif; ?>
+                                                    </div>
+                                                </td>
+
+                                                <td>
+                                                    <span class="badge bg-primary-50 text-primary-600 radius-4 mb-4 d-inline-block"><?php echo html_escape((!empty($row->nama_tingkat) ? $row->nama_tingkat . ' - ' : '') . $row->nama_rombel) ?></span>
+                                                    <div class="fw-semibold text-neutral-800 text-sm"><?php echo html_escape($row->nama_mapel) ?></div>
+                                                    <span class="badge bg-info-100 text-info-600 radius-4">Pert. Ke-<?php echo $row->pertemuan_ke ?></span>
+                                                </td>
+
+                                                <td class="text-center">
+                                                    <?php $detail_route = (logged('role') == '1') ? 'perangkat_pembelajaran/agenda_detail/' : 'guru/agenda_detail/'; ?>
+                                                    <a href="<?php echo url($detail_route . $row->id_agenda) ?>" class="btn btn-sm btn-success-600 text-white radius-8 px-14 py-8 d-inline-flex align-items-center gap-1 fw-semibold shadow-xs">
+                                                        <iconify-icon icon="solar:play-circle-bold" class="text-lg"></iconify-icon> Buka
+                                                    </a>
+                                                </td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    <?php endif; ?>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Mobile Accordion -->
+                        <div class="d-block d-md-none">
+                            <?php if (!empty($agendas_belum)): ?>
+                                <div class="accordion custom-accordion" id="accordionAgendaBelumMobile">
+                                    <?php foreach ($agendas_belum as $i => $row): ?>
                                         <?php
                                         $is_past_date = ($row->tanggal < $today_str);
                                         $is_today     = ($row->tanggal === $today_str);
@@ -239,272 +356,227 @@
                                         } elseif ($is_today && !empty($row->jam_mulai) && $now_time > $row->jam_mulai) {
                                             $is_late = true;
                                         }
-                                        $mm = $this->perangkat_model->checkAgendaJadwalMismatch($row);
+                                        $mm_mob = $this->perangkat_model->checkAgendaJadwalMismatch($row);
+                                        $accordionId = "collapseAgendaBelum" . $row->id_agenda;
+                                        $headingId   = "headingAgendaBelum" . $row->id_agenda;
+                                        $searchableText = strtolower(html_escape($row->hari . ' ' . date('d M Y', strtotime($row->tanggal)) . ' ' . $row->nama_mapel . ' ' . $row->nama_rombel));
                                         ?>
-                                        <tr>
-                                            <td>
-                                                <div class="mb-1">
-                                                    <?php if ($row->tanggal === $today_str): ?>
-                                                        <span class="badge bg-warning-50 text-warning-700 radius-4 me-1 fw-bold">HARI INI</span>
-                                                    <?php elseif ($row->tanggal === date('Y-m-d', strtotime('+1 day'))): ?>
-                                                        <span class="badge bg-info-50 text-info-700 radius-4 me-1 fw-bold">BESOK</span>
-                                                    <?php endif; ?><br>
-                                                    <span class="fw-semibold text-primary-light"><?php echo html_escape($row->hari) ?>,</span>
-                                                    <span class="text-xs text-secondary-light"><?php echo date('d M Y', strtotime($row->tanggal)) ?></span>
-                                                </div>
-
-                                                <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
-                                                    <?php if (!empty($row->jam_mulai)): ?>
-                                                        <span class="fw-bold text-primary-900 text-xs">
-                                                            <?php echo html_escape($row->jam_mulai) ?> - <?php echo html_escape($row->jam_selesai) ?> WIB
-                                                        </span>
-                                                    <?php else: ?>
-                                                        <span class="text-xs text-neutral-400">Belum diatur</span>
-                                                    <?php endif; ?>
-                                                </div>
-
-                                                <div>
-                                                    <?php if (!empty($mm['is_mismatch'])): ?>
-                                                        <?php $lbl = (($mm['mismatch_type'] ?? '') === 'time') ? 'Jam KBM Tidak Sesuai' : 'Hari Tidak Sesuai'; ?>
-                                                        <span class="badge bg-warning-focus text-warning-main px-10 py-4 radius-4 d-inline-flex align-items-center gap-1 mb-1" title="<?php echo html_escape($mm['reason']) ?>">
-                                                            <iconify-icon icon="solar:danger-triangle-bold" class="text-xs"></iconify-icon> <?php echo $lbl; ?>
-                                                        </span><br>
-                                                    <?php endif; ?>
-                                                    <?php if ($is_late): ?>
-                                                        <span class="badge bg-danger-focus text-danger-main px-10 py-4 radius-4 d-inline-flex align-items-center gap-1" title="Jadwal mengajar telah lewat tetapi belum dilaksanakan">
-                                                            <iconify-icon icon="solar:danger-triangle-bold" class="text-xs"></iconify-icon> Terlambat
-                                                        </span>
-                                                    <?php elseif ($row->status === 'Libur'): ?>
-                                                        <span class="badge bg-danger-focus text-danger-main px-10 py-4 radius-4">Libur KBM</span>
-                                                    <?php else: ?>
-                                                        <span class="badge bg-neutral-200 text-neutral-700 px-10 py-4 radius-4">Belum Dilaksanakan</span>
-                                                    <?php endif; ?>
-                                                </div>
-                                            </td>
-
-                                            <td>
-                                                <span class="badge bg-primary-50 text-primary-600 radius-4 mb-4 d-inline-block"><?php echo html_escape((!empty($row->nama_tingkat) ? $row->nama_tingkat . ' - ' : '') . $row->nama_rombel) ?></span>
-                                                <div class="fw-semibold text-neutral-800 text-sm"><?php echo html_escape($row->nama_mapel) ?></div>
-                                                <span class="badge bg-info-100 text-info-600 radius-4">Pert. Ke-<?php echo $row->pertemuan_ke ?></span>
-                                            </td>
-
-                                            <td class="text-center">
-                                                <?php $detail_route = (logged('role') == '1') ? 'perangkat_pembelajaran/agenda_detail/' : 'guru/agenda_detail/'; ?>
-                                                <a href="<?php echo url($detail_route . $row->id_agenda) ?>" class="btn btn-sm btn-success-600 text-white radius-8 px-14 py-8 d-inline-flex align-items-center gap-1 fw-semibold shadow-xs">
-                                                    <iconify-icon icon="solar:play-circle-bold" class="text-lg"></iconify-icon> Buka
-                                                </a>
-                                            </td>
-                                        </tr>
-                                    <?php endforeach; ?>
-                                <?php endif; ?>
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <!-- Mobile Accordion -->
-                    <div class="d-block d-md-none">
-                        <?php if (!empty($agendas_belum)): ?>
-                            <div class="accordion custom-accordion" id="accordionAgendaBelumMobile">
-                                <?php foreach ($agendas_belum as $i => $row): ?>
-                                    <?php
-                                    $is_past_date = ($row->tanggal < $today_str);
-                                    $is_today     = ($row->tanggal === $today_str);
-                                    $is_late      = false;
-
-                                    if ($is_past_date) {
-                                        $is_late = true;
-                                    } elseif ($is_today && !empty($row->jam_mulai) && $now_time > $row->jam_mulai) {
-                                        $is_late = true;
-                                    }
-                                    $mm_mob = $this->perangkat_model->checkAgendaJadwalMismatch($row);
-                                    $accordionId = "collapseAgendaBelum" . $row->id_agenda;
-                                    $headingId   = "headingAgendaBelum" . $row->id_agenda;
-                                    $searchableText = strtolower(html_escape($row->hari . ' ' . date('d M Y', strtotime($row->tanggal)) . ' ' . $row->nama_mapel . ' ' . $row->nama_rombel));
-                                    ?>
-                                    <div class="accordion-item border radius-8 mb-12 mobile-agenda-card" data-search="<?php echo $searchableText; ?>">
-                                        <h2 class="accordion-header" id="<?php echo $headingId; ?>">
-                                            <button class="accordion-button collapsed px-16 py-12 text-sm fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#<?php echo $accordionId; ?>" aria-expanded="false">
-                                                <div class="d-flex flex-column gap-1 w-100 me-12">
-                                                    <div class="d-flex align-items-center justify-content-between">
-                                                        <span class="text-primary-600 fw-bold"><?php echo html_escape($row->nama_mapel); ?></span>
-                                                        <div style="position: relative;right: 35px;top: 15px;">
-                                                            <?php if (!empty($mm_mob['is_mismatch'])): ?>
-                                                                <span class="badge bg-warning-focus text-warning-main px-8 py-2 radius-4 text-xs me-1">⚠️ Hari Mismatch</span>
-                                                            <?php endif; ?>
-                                                            <?php if ($is_late): ?>
-                                                                <span class="badge bg-danger-focus text-danger-main px-8 py-2 radius-4 text-xs">Terlambat</span>
-                                                            <?php else: ?>
-                                                                <span class="badge bg-warning-50 text-warning-700 px-8 py-2 radius-4 text-xs">Belum</span>
-                                                            <?php endif; ?>
+                                        <div class="accordion-item border radius-8 mb-12 mobile-agenda-card" data-search="<?php echo $searchableText; ?>">
+                                            <h2 class="accordion-header" id="<?php echo $headingId; ?>">
+                                                <button class="accordion-button collapsed px-16 py-12 text-sm fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#<?php echo $accordionId; ?>" aria-expanded="false">
+                                                    <div class="d-flex flex-column gap-1 w-100 me-12">
+                                                        <div class="d-flex align-items-center justify-content-between">
+                                                            <div class="d-flex align-items-center gap-2">
+                                                                <input type="checkbox" name="agenda_ids[]" value="<?php echo $row->id_agenda; ?>" class="form-check-input check-item-belum cursor-pointer" onclick="event.stopPropagation();">
+                                                                <span class="text-primary-600 fw-bold"><?php echo html_escape($row->nama_mapel); ?></span>
+                                                            </div>
+                                                            <div style="position: relative;right: 35px;top: 15px;">
+                                                                <?php if (!empty($mm_mob['is_mismatch'])): ?>
+                                                                    <span class="badge bg-warning-focus text-warning-main px-8 py-2 radius-4 text-xs me-1">⚠️ Hari Mismatch</span>
+                                                                <?php endif; ?>
+                                                                <?php if ($is_late): ?>
+                                                                    <span class="badge bg-danger-focus text-danger-main px-8 py-2 radius-4 text-xs">Terlambat</span>
+                                                                <?php else: ?>
+                                                                    <span class="badge bg-warning-50 text-warning-700 px-8 py-2 radius-4 text-xs">Belum</span>
+                                                                <?php endif; ?>
+                                                            </div>
+                                                        </div>
+                                                        <div class="d-flex align-items-center gap-12 text-xs text-secondary-light mt-4">
+                                                            <span><?php echo html_escape($row->hari) ?>, <?php echo date('d M Y', strtotime($row->tanggal)) ?></span>
+                                                        </div>
+                                                        <div class="d-flex align-items-center gap-12 text-xs text-secondary-light mt-4">
+                                                            <span><?php echo html_escape((!empty($row->nama_tingkat) ? $row->nama_tingkat . ' - ' : '') . $row->nama_rombel) ?></span>
                                                         </div>
                                                     </div>
-                                                    <div class="d-flex align-items-center gap-12 text-xs text-secondary-light mt-4">
-                                                        <span><?php echo html_escape($row->hari) ?>, <?php echo date('d M Y', strtotime($row->tanggal)) ?></span>
+                                                </button>
+                                            </h2>
+                                            <div id="<?php echo $accordionId; ?>" class="accordion-collapse collapse" aria-labelledby="<?php echo $headingId; ?>" data-bs-parent="#accordionAgendaBelumMobile">
+                                                <div class="accordion-body p-16 bg-neutral-50 radius-bottom-8">
+                                                    <div class="row gy-2 text-xs mb-12">
+                                                        <div class="col-6">
+                                                            <span class="text-secondary-light d-block mb-2">Rombel</span>
+                                                            <span class="fw-semibold text-primary-light"><?php echo html_escape((!empty($row->nama_tingkat) ? $row->nama_tingkat . ' - ' : '') . $row->nama_rombel); ?></span>
+                                                        </div>
+                                                        <div class="col-6">
+                                                            <span class="text-secondary-light d-block mb-2">Pertemuan</span>
+                                                            <span class="fw-semibold text-primary-light">Pert. Ke-<?php echo $row->pertemuan_ke; ?></span>
+                                                        </div>
+                                                        <div class="col-12 mt-8">
+                                                            <span class="text-secondary-light d-block mb-2">Waktu KBM</span>
+                                                            <span class="fw-bold text-primary-900"><?php echo !empty($row->jam_mulai) ? html_escape($row->jam_mulai . ' - ' . $row->jam_selesai . ' WIB') : 'Belum diatur'; ?></span>
+                                                        </div>
                                                     </div>
-                                                    <div class="d-flex align-items-center gap-12 text-xs text-secondary-light mt-4">
-                                                        <span><?php echo html_escape((!empty($row->nama_tingkat) ? $row->nama_tingkat . ' - ' : '') . $row->nama_rombel) ?></span>
-                                                    </div>
-                                                </div>
-                                            </button>
-                                        </h2>
-                                        <div id="<?php echo $accordionId; ?>" class="accordion-collapse collapse" aria-labelledby="<?php echo $headingId; ?>" data-bs-parent="#accordionAgendaBelumMobile">
-                                            <div class="accordion-body p-16 bg-neutral-50 radius-bottom-8">
-                                                <div class="row gy-2 text-xs mb-12">
-                                                    <div class="col-6">
-                                                        <span class="text-secondary-light d-block mb-2">Rombel</span>
-                                                        <span class="fw-semibold text-primary-light"><?php echo html_escape((!empty($row->nama_tingkat) ? $row->nama_tingkat . ' - ' : '') . $row->nama_rombel); ?></span>
-                                                    </div>
-                                                    <div class="col-6">
-                                                        <span class="text-secondary-light d-block mb-2">Pertemuan</span>
-                                                        <span class="fw-semibold text-primary-light">Pert. Ke-<?php echo $row->pertemuan_ke; ?></span>
-                                                    </div>
-                                                    <div class="col-12 mt-8">
-                                                        <span class="text-secondary-light d-block mb-2">Waktu KBM</span>
-                                                        <span class="fw-bold text-primary-900"><?php echo !empty($row->jam_mulai) ? html_escape($row->jam_mulai . ' - ' . $row->jam_selesai . ' WIB') : 'Belum diatur'; ?></span>
-                                                    </div>
-                                                </div>
 
-                                                <div class="mt-16 pt-12 border-top">
-                                                    <?php $detail_route = (logged('role') == '1') ? 'perangkat_pembelajaran/agenda_detail/' : 'guru/agenda_detail/'; ?>
-                                                    <a href="<?php echo url($detail_route . $row->id_agenda) ?>" class="btn btn-success-600 btn-sm text-white radius-8 w-100 d-flex align-items-center justify-content-center gap-2 py-8 fw-semibold">
-                                                        <iconify-icon icon="solar:play-circle-bold" class="text-lg"></iconify-icon> Buka Agenda & Presensi
-                                                    </a>
+                                                    <div class="mt-16 pt-12 border-top">
+                                                        <?php $detail_route = (logged('role') == '1') ? 'perangkat_pembelajaran/agenda_detail/' : 'guru/agenda_detail/'; ?>
+                                                        <a href="<?php echo url($detail_route . $row->id_agenda) ?>" class="btn btn-success-600 btn-sm text-white radius-8 w-100 d-flex align-items-center justify-content-center gap-2 py-8 fw-semibold">
+                                                            <iconify-icon icon="solar:play-circle-bold" class="text-lg"></iconify-icon> Buka Agenda & Presensi
+                                                        </a>
+                                                    </div>
                                                 </div>
                                             </div>
                                         </div>
-                                    </div>
-                                <?php endforeach; ?>
-                            </div>
-                        <?php else: ?>
-                            <div class="text-center py-24 text-secondary-light">
-                                <p class="text-sm">Tidak ada agenda belum dilaksanakan.</p>
-                            </div>
-                        <?php endif; ?>
-                    </div>
+                                    <?php endforeach; ?>
+                                </div>
+                            <?php else: ?>
+                                <div class="text-center py-24 text-secondary-light">
+                                    <p class="text-sm">Tidak ada agenda belum dilaksanakan.</p>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+                    </form>
                 </div>
 
                 <!-- TAB 2: SUDAH DILAKSANAKAN -->
                 <div class="tab-pane fade" id="tab-agenda-sudah" role="tabpanel">
-                    <!-- Desktop Table -->
-                    <div class="table-responsive d-none d-md-block">
-                        <table class="table bordered-table align-middle w-100" id="agendaTableSudah">
-                            <thead>
-                                <tr>
-                                    <th>Hari, Tanggal & Jadwal</th>
-                                    <th>Rombel & Mapel</th>
-                                    <th class="text-center" style="width: 140px;">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php if (!empty($agendas_sudah)): ?>
-                                    <?php foreach ($agendas_sudah as $row): ?>
-                                        <tr>
-                                            <td>
-                                                <div class="mb-1">
-                                                    <?php if ($row->tanggal === $today_str): ?>
-                                                        <span class="badge bg-warning-50 text-warning-700 radius-4 me-1 fw-bold">HARI INI</span>
-                                                    <?php elseif ($row->tanggal === date('Y-m-d', strtotime('+1 day'))): ?>
-                                                        <span class="badge bg-info-50 text-info-700 radius-4 me-1 fw-bold">BESOK</span>
-                                                    <?php endif; ?><br>
-                                                    <span class="fw-semibold text-primary-light"><?php echo html_escape($row->hari) ?>,</span>
-                                                    <span class="text-xs text-secondary-light"><?php echo date('d M Y', strtotime($row->tanggal)) ?></span>
-                                                </div>
+                    <form action="<?php echo $bulk_status_url; ?>" method="POST" id="formBulkSudah">
+                        <input type="hidden" name="target_status" id="targetStatusSudah" value="Belum">
 
-                                                <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
-                                                    <?php if (!empty($row->jam_mulai)): ?>
-                                                        <span class="fw-bold text-primary-900 text-xs">
-                                                            <?php echo html_escape($row->jam_mulai) ?> - <?php echo html_escape($row->jam_selesai) ?> WIB
-                                                        </span>
-                                                    <?php else: ?>
-                                                        <span class="text-xs text-neutral-400">Belum diatur</span>
-                                                    <?php endif; ?>
-                                                </div>
+                        <!-- Bulk Action Toolbar -->
+                        <div class="bulk-action-bar p-12 mb-16 radius-8 bg-neutral-50 border d-flex align-items-center justify-content-between flex-wrap gap-2 shadow-xs">
+                            <div class="d-flex align-items-center gap-2">
+                                <input type="checkbox" class="form-check-input check-all-sudah cursor-pointer" id="checkAllSudahMain">
+                                <label for="checkAllSudahMain" class="form-check-label fw-semibold text-sm mb-0 cursor-pointer">
+                                    Pilih Semua (<span class="count-selected-sudah fw-bold text-warning-600">0</span> terpilih)
+                                </label>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <button type="submit" class="btn btn-sm btn-warning-600 text-white radius-8 px-16 py-8 d-inline-flex align-items-center gap-2 fw-semibold shadow-xs btn-bulk-sudah" disabled onclick="$('#targetStatusSudah').val('Belum'); return confirm('Ubah status agenda yang dipilih menjadi Belum Dilaksanakan?');">
+                                    <iconify-icon icon="solar:clock-circle-bold" class="text-base"></iconify-icon> Tandai Belum Terlaksana
+                                </button>
+                            </div>
+                        </div>
 
-                                                <div>
-                                                    <span class="badge bg-success-focus text-success-main px-10 py-4 radius-4">Terlaksana</span>
-                                                </div>
-                                            </td>
+                        <!-- Desktop Table -->
+                        <div class="table-responsive d-none d-md-block">
+                            <table class="table bordered-table align-middle w-100" id="agendaTableSudah">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 40px;" class="text-center">
+                                            <input type="checkbox" class="form-check-input check-all-sudah cursor-pointer">
+                                        </th>
+                                        <th>Hari, Tanggal & Jadwal</th>
+                                        <th>Rombel & Mapel</th>
+                                        <th class="text-center" style="width: 140px;">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php if (!empty($agendas_sudah)): ?>
+                                        <?php foreach ($agendas_sudah as $row): ?>
+                                            <tr>
+                                                <td class="text-center">
+                                                    <input type="checkbox" name="agenda_ids[]" value="<?php echo $row->id_agenda; ?>" class="form-check-input check-item-sudah cursor-pointer">
+                                                </td>
+                                                <td>
+                                                    <div class="mb-1">
+                                                        <?php if ($row->tanggal === $today_str): ?>
+                                                            <span class="badge bg-warning-50 text-warning-700 radius-4 me-1 fw-bold">HARI INI</span>
+                                                        <?php elseif ($row->tanggal === date('Y-m-d', strtotime('+1 day'))): ?>
+                                                            <span class="badge bg-info-50 text-info-700 radius-4 me-1 fw-bold">BESOK</span>
+                                                        <?php endif; ?><br>
+                                                        <span class="fw-semibold text-primary-light"><?php echo html_escape($row->hari) ?>,</span>
+                                                        <span class="text-xs text-secondary-light"><?php echo date('d M Y', strtotime($row->tanggal)) ?></span>
+                                                    </div>
 
-                                            <td>
-                                                <span class="badge bg-primary-50 text-primary-600 radius-4 mb-4 d-inline-block"><?php echo html_escape((!empty($row->nama_tingkat) ? $row->nama_tingkat . ' - ' : '') . $row->nama_rombel) ?></span>
-                                                <div class="fw-semibold text-neutral-800 text-sm"><?php echo html_escape($row->nama_mapel) ?></div>
-                                                <span class="badge bg-info-100 text-info-600 radius-4">Pert. Ke-<?php echo $row->pertemuan_ke ?></span>
-                                            </td>
+                                                    <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+                                                        <?php if (!empty($row->jam_mulai)): ?>
+                                                            <span class="fw-bold text-primary-900 text-xs">
+                                                                <?php echo html_escape($row->jam_mulai) ?> - <?php echo html_escape($row->jam_selesai) ?> WIB
+                                                            </span>
+                                                        <?php else: ?>
+                                                            <span class="text-xs text-neutral-400">Belum diatur</span>
+                                                        <?php endif; ?>
+                                                    </div>
 
-                                            <td class="text-center">
-                                                <?php $detail_route = (logged('role') == '1') ? 'perangkat_pembelajaran/agenda_detail/' : 'guru/agenda_detail/'; ?>
-                                                <a href="<?php echo url($detail_route . $row->id_agenda) ?>" class="btn btn-sm btn-outline-primary radius-8 px-14 py-8 d-inline-flex align-items-center gap-1 fw-semibold shadow-xs">
-                                                    <iconify-icon icon="solar:eye-bold" class="text-lg"></iconify-icon> Detail
-                                                </a>
-                                            </td>
-                                        </tr>
-                                    <?php endforeach; ?>
-                                <?php endif; ?>
-                            </tbody>
-                        </table>
-                    </div>
+                                                    <div>
+                                                        <span class="badge bg-success-focus text-success-main px-10 py-4 radius-4">Terlaksana</span>
+                                                    </div>
+                                                </td>
 
-                    <!-- Mobile Accordion -->
-                    <div class="d-block d-md-none">
-                        <?php if (!empty($agendas_sudah)): ?>
-                            <div class="accordion custom-accordion" id="accordionAgendaSudahMobile">
-                                <?php foreach ($agendas_sudah as $i => $row): ?>
-                                    <?php
-                                    $accordionId = "collapseAgendaSudah" . $row->id_agenda;
-                                    $headingId   = "headingAgendaSudah" . $row->id_agenda;
-                                    $searchableText = strtolower(html_escape($row->hari . ' ' . date('d M Y', strtotime($row->tanggal)) . ' ' . $row->nama_mapel . ' ' . $row->nama_rombel));
-                                    ?>
-                                    <div class="accordion-item border radius-8 mb-12 mobile-agenda-card" data-search="<?php echo $searchableText; ?>">
-                                        <h2 class="accordion-header" id="<?php echo $headingId; ?>">
-                                            <button class="accordion-button collapsed px-16 py-12 text-sm fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#<?php echo $accordionId; ?>" aria-expanded="false">
-                                                <div class="d-flex flex-column gap-1 w-100 me-12">
-                                                    <div class="d-flex align-items-center justify-content-between">
-                                                        <span class="text-primary-600 fw-bold"><?php echo html_escape($row->nama_mapel); ?></span>
-                                                        <span class="badge bg-success-focus text-success-main px-8 py-2 radius-4 text-xs" style="position: relative;right: 35px;top: 15px;">Terlaksana</span>
-                                                    </div>
-                                                    <div class="d-flex align-items-center gap-12 text-xs text-secondary-light mt-4">
-                                                        <span><?php echo html_escape($row->hari) ?>, <?php echo date('d M Y', strtotime($row->tanggal)) ?></span>
-                                                    </div>
-                                                    <div class="d-flex align-items-center gap-12 text-xs text-secondary-light mt-4">
-                                                        <span><?php echo html_escape((!empty($row->nama_tingkat) ? $row->nama_tingkat . ' - ' : '') . $row->nama_rombel) ?></span>
-                                                    </div>
-                                                </div>
-                                            </button>
-                                        </h2>
-                                        <div id="<?php echo $accordionId; ?>" class="accordion-collapse collapse" aria-labelledby="<?php echo $headingId; ?>" data-bs-parent="#accordionAgendaSudahMobile">
-                                            <div class="accordion-body p-16 bg-neutral-50 radius-bottom-8">
-                                                <div class="row gy-2 text-xs mb-12">
-                                                    <div class="col-6">
-                                                        <span class="text-secondary-light d-block mb-2">Rombel</span>
-                                                        <span class="fw-semibold text-primary-light"><?php echo html_escape((!empty($row->nama_tingkat) ? $row->nama_tingkat . ' - ' : '') . $row->nama_rombel); ?></span>
-                                                    </div>
-                                                    <div class="col-6">
-                                                        <span class="text-secondary-light d-block mb-2">Pertemuan</span>
-                                                        <span class="fw-semibold text-primary-light">Pert. Ke-<?php echo $row->pertemuan_ke; ?></span>
-                                                    </div>
-                                                    <div class="col-12 mt-8">
-                                                        <span class="text-secondary-light d-block mb-2">Waktu KBM</span>
-                                                        <span class="fw-bold text-primary-900"><?php echo !empty($row->jam_mulai) ? html_escape($row->jam_mulai . ' - ' . $row->jam_selesai . ' WIB') : 'Belum diatur'; ?></span>
-                                                    </div>
-                                                </div>
+                                                <td>
+                                                    <span class="badge bg-primary-50 text-primary-600 radius-4 mb-4 d-inline-block"><?php echo html_escape((!empty($row->nama_tingkat) ? $row->nama_tingkat . ' - ' : '') . $row->nama_rombel) ?></span>
+                                                    <div class="fw-semibold text-neutral-800 text-sm"><?php echo html_escape($row->nama_mapel) ?></div>
+                                                    <span class="badge bg-info-100 text-info-600 radius-4">Pert. Ke-<?php echo $row->pertemuan_ke ?></span>
+                                                </td>
 
-                                                <div class="mt-16 pt-12 border-top">
+                                                <td class="text-center">
                                                     <?php $detail_route = (logged('role') == '1') ? 'perangkat_pembelajaran/agenda_detail/' : 'guru/agenda_detail/'; ?>
-                                                    <a href="<?php echo url($detail_route . $row->id_agenda) ?>" class="btn btn-outline-primary btn-sm radius-8 w-100 d-flex align-items-center justify-content-center gap-2 py-8 fw-semibold">
-                                                        <iconify-icon icon="solar:eye-bold" class="text-lg"></iconify-icon> Detail Agenda
+                                                    <a href="<?php echo url($detail_route . $row->id_agenda) ?>" class="btn btn-sm btn-outline-primary radius-8 px-14 py-8 d-inline-flex align-items-center gap-1 fw-semibold shadow-xs">
+                                                        <iconify-icon icon="solar:eye-bold" class="text-lg"></iconify-icon> Detail
                                                     </a>
+                                                </td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    <?php endif; ?>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Mobile Accordion -->
+                        <div class="d-block d-md-none">
+                            <?php if (!empty($agendas_sudah)): ?>
+                                <div class="accordion custom-accordion" id="accordionAgendaSudahMobile">
+                                    <?php foreach ($agendas_sudah as $i => $row): ?>
+                                        <?php
+                                        $accordionId = "collapseAgendaSudah" . $row->id_agenda;
+                                        $headingId   = "headingAgendaSudah" . $row->id_agenda;
+                                        $searchableText = strtolower(html_escape($row->hari . ' ' . date('d M Y', strtotime($row->tanggal)) . ' ' . $row->nama_mapel . ' ' . $row->nama_rombel));
+                                        ?>
+                                        <div class="accordion-item border radius-8 mb-12 mobile-agenda-card" data-search="<?php echo $searchableText; ?>">
+                                            <h2 class="accordion-header" id="<?php echo $headingId; ?>">
+                                                <button class="accordion-button collapsed px-16 py-12 text-sm fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#<?php echo $accordionId; ?>" aria-expanded="false">
+                                                    <div class="d-flex flex-column gap-1 w-100 me-12">
+                                                        <div class="d-flex align-items-center justify-content-between">
+                                                            <div class="d-flex align-items-center gap-2">
+                                                                <input type="checkbox" name="agenda_ids[]" value="<?php echo $row->id_agenda; ?>" class="form-check-input check-item-sudah cursor-pointer" onclick="event.stopPropagation();">
+                                                                <span class="text-primary-600 fw-bold"><?php echo html_escape($row->nama_mapel); ?></span>
+                                                            </div>
+                                                            <span class="badge bg-success-focus text-success-main px-8 py-2 radius-4 text-xs" style="position: relative;right: 35px;top: 15px;">Terlaksana</span>
+                                                        </div>
+                                                        <div class="d-flex align-items-center gap-12 text-xs text-secondary-light mt-4">
+                                                            <span><?php echo html_escape($row->hari) ?>, <?php echo date('d M Y', strtotime($row->tanggal)) ?></span>
+                                                        </div>
+                                                        <div class="d-flex align-items-center gap-12 text-xs text-secondary-light mt-4">
+                                                            <span><?php echo html_escape((!empty($row->nama_tingkat) ? $row->nama_tingkat . ' - ' : '') . $row->nama_rombel) ?></span>
+                                                        </div>
+                                                    </div>
+                                                </button>
+                                            </h2>
+                                            <div id="<?php echo $accordionId; ?>" class="accordion-collapse collapse" aria-labelledby="<?php echo $headingId; ?>" data-bs-parent="#accordionAgendaSudahMobile">
+                                                <div class="accordion-body p-16 bg-neutral-50 radius-bottom-8">
+                                                    <div class="row gy-2 text-xs mb-12">
+                                                        <div class="col-6">
+                                                            <span class="text-secondary-light d-block mb-2">Rombel</span>
+                                                            <span class="fw-semibold text-primary-light"><?php echo html_escape((!empty($row->nama_tingkat) ? $row->nama_tingkat . ' - ' : '') . $row->nama_rombel); ?></span>
+                                                        </div>
+                                                        <div class="col-6">
+                                                            <span class="text-secondary-light d-block mb-2">Pertemuan</span>
+                                                            <span class="fw-semibold text-primary-light">Pert. Ke-<?php echo $row->pertemuan_ke; ?></span>
+                                                        </div>
+                                                        <div class="col-12 mt-8">
+                                                            <span class="text-secondary-light d-block mb-2">Waktu KBM</span>
+                                                            <span class="fw-bold text-primary-900"><?php echo !empty($row->jam_mulai) ? html_escape($row->jam_mulai . ' - ' . $row->jam_selesai . ' WIB') : 'Belum diatur'; ?></span>
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="mt-16 pt-12 border-top">
+                                                        <?php $detail_route = (logged('role') == '1') ? 'perangkat_pembelajaran/agenda_detail/' : 'guru/agenda_detail/'; ?>
+                                                        <a href="<?php echo url($detail_route . $row->id_agenda) ?>" class="btn btn-outline-primary btn-sm radius-8 w-100 d-flex align-items-center justify-content-center gap-2 py-8 fw-semibold">
+                                                            <iconify-icon icon="solar:eye-bold" class="text-lg"></iconify-icon> Detail Agenda
+                                                        </a>
+                                                    </div>
                                                 </div>
                                             </div>
                                         </div>
-                                    </div>
-                                <?php endforeach; ?>
-                            </div>
-                        <?php else: ?>
-                            <div class="text-center py-24 text-secondary-light">
-                                <p class="text-sm">Belum ada agenda yang terlaksana.</p>
-                            </div>
-                        <?php endif; ?>
-                    </div>
+                                    <?php endforeach; ?>
+                                </div>
+                            <?php else: ?>
+                                <div class="text-center py-24 text-secondary-light">
+                                    <p class="text-sm">Belum ada agenda yang terlaksana.</p>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+                    </form>
                 </div>
             </div>
         </div>
@@ -568,22 +640,12 @@ $(document).ready(function() {
         $('#filter-rombel').val('');
     });
 
-    if ($('#table-agenda-pembelajaran').length > 0) {
-        $('#table-agenda-pembelajaran').DataTable({
-            pageLength: 25,
-            order: [],
-            columnDefs: [
-                { orderable: false, targets: 2 }
-            ]
-        });
-    }
-
     if ($('#agendaTableBelum').length > 0) {
         $('#agendaTableBelum').DataTable({
             pageLength: 25,
             order: [],
             columnDefs: [
-                { orderable: false, targets: 2 }
+                { orderable: false, targets: [0, 3] }
             ]
         });
     }
@@ -593,9 +655,59 @@ $(document).ready(function() {
             pageLength: 25,
             order: [],
             columnDefs: [
-                { orderable: false, targets: 2 }
+                { orderable: false, targets: [0, 3] }
             ]
         });
+    }
+
+    // Bulk Select Handlers: Tab Belum
+    function updateBulkBelumState() {
+        var checkedCount = $('#formBulkBelum .check-item-belum:checked').length;
+        var totalCount = $('#formBulkBelum .check-item-belum').length;
+        $('.count-selected-belum').text(checkedCount);
+        $('.btn-bulk-belum').prop('disabled', checkedCount === 0);
+        $('.check-all-belum').prop('checked', totalCount > 0 && checkedCount === totalCount);
+    }
+
+    $(document).on('change', '.check-all-belum', function() {
+        var isChecked = $(this).is(':checked');
+        $('.check-all-belum').prop('checked', isChecked);
+        $('#formBulkBelum .check-item-belum').prop('checked', isChecked);
+        updateBulkBelumState();
+    });
+
+    $(document).on('change', '#formBulkBelum .check-item-belum', function() {
+        updateBulkBelumState();
+    });
+
+    // Bulk Select Handlers: Tab Sudah
+    function updateBulkSudahState() {
+        var checkedCount = $('#formBulkSudah .check-item-sudah:checked').length;
+        var totalCount = $('#formBulkSudah .check-item-sudah').length;
+        $('.count-selected-sudah').text(checkedCount);
+        $('.btn-bulk-sudah').prop('disabled', checkedCount === 0);
+        $('.check-all-sudah').prop('checked', totalCount > 0 && checkedCount === totalCount);
+    }
+
+    $(document).on('change', '.check-all-sudah', function() {
+        var isChecked = $(this).is(':checked');
+        $('.check-all-sudah').prop('checked', isChecked);
+        $('#formBulkSudah .check-item-sudah').prop('checked', isChecked);
+        updateBulkSudahState();
+    });
+
+    $(document).on('change', '#formBulkSudah .check-item-sudah', function() {
+        updateBulkSudahState();
+    });
+
+    // Handle Hash on Load to switch active tab
+    if (window.location.hash) {
+        var targetTab = window.location.hash;
+        if (targetTab === '#tab-agenda-sudah') {
+            $('#tab-sudah-btn').tab('show');
+        } else if (targetTab === '#tab-agenda-belum') {
+            $('#tab-belum-btn').tab('show');
+        }
     }
 
     // Real-time Search untuk Accordion Mobile Agenda Pembelajaran

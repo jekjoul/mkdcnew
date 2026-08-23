@@ -129,7 +129,9 @@ class Login extends CI_Controller {
 			return;
 		}
 
+		$expires_in = isset($token['expires_in']) ? (int)$token['expires_in'] : 3600;
 		$this->session->set_userdata('google_access_token', $token['access_token']);
+		$this->session->set_userdata('google_token_expires_at', time() + $expires_in);
 		$this->users_model->login($user, false);
 		redirect('/', 'refresh');
 	}

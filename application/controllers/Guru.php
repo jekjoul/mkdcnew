@@ -165,6 +165,8 @@ class Guru extends MY_Controller
 
         $this->page_data['upload_modul_url'] = url('guru/upload_modul/' . $id_pembelajaran_mapel);
         $this->page_data['generate_modul_ai_url'] = url('guru/generate_modul_ai/' . $id_pembelajaran_mapel);
+        $this->page_data['generate_modul_batch_url'] = url('guru/generate_modul_batch_ai/' . $id_pembelajaran_mapel);
+        $this->page_data['pindai_atp_url'] = url('guru/pindai_atp_topics/' . $id_pembelajaran_mapel);
         $this->page_data['generate_berkas_ai_url'] = url('guru/generate_berkas_ai/' . $id_pembelajaran_mapel);
         $this->page_data['unduh_modul_url'] = url('guru/unduh_modul/' . $id_pembelajaran_mapel);
         $this->page_data['delete_modul_url'] = url('guru/hapus_modul/' . $id_pembelajaran_mapel);
@@ -196,10 +198,16 @@ class Guru extends MY_Controller
             $fields = [$single_field];
         }
 
+        $this->load->library('GoogleDrive_Helper');
+        if (!$this->googledrive_helper->isTokenValid()) {
+            $this->session->set_flashdata('alert-type', 'danger');
+            $this->session->set_flashdata('alert', 'Aksi ditolak: Masa berlaku token Google Drive Anda telah habis atau belum login Google. Silakan Logout akun Anda terlebih dahulu, kemudian Login kembali menggunakan Google.');
+            redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel);
+            return;
+        }
+
         $uploaded = [];
         $drive_ids = [];
-        $this->load->library('GoogleDrive_Helper');
-
         $drive_error = null;
         $upload_error = null;
 
@@ -210,14 +218,18 @@ class Guru extends MY_Controller
 
             $file_name = $this->uploadFile($field, $id_pembelajaran_mapel);
             if ($file_name) {
-                $uploaded[$field] = $file_name;
-                
-                // Try uploading to Google Drive
                 $filepath = './uploads/perangkat_pembelajaran/' . $file_name;
                 $mime = mime_content_type($filepath);
                 
                 $drive_res = $this->googledrive_helper->uploadFile($filepath, $file_name, $mime, true);
+                
+                // Hapus berkas lokal setelah upload ke Google Drive
+                if (is_file($filepath)) {
+                    @unlink($filepath);
+                }
+
                 if (isset($drive_res['id'])) {
+                    $uploaded[$field] = $file_name;
                     $key_drive = str_replace('file_', '', $field) . '_drive_file_id';
                     $drive_ids[$key_drive] = $drive_res['id'];
                 } elseif (isset($drive_res['error'])) {
@@ -245,11 +257,11 @@ class Guru extends MY_Controller
         $this->activity_model->add(logged('name') . ' (Guru) Menyimpan Berkas Perangkat Pembelajaran untuk #' . $id_pembelajaran_mapel);
         
         if ($drive_error) {
-            $this->session->set_flashdata('alert-type', 'warning');
-            $this->session->set_flashdata('alert', 'Berkas berhasil disimpan di server lokal, tetapi gagal sinkron ke Google Drive. Error: ' . $drive_error);
+            $this->session->set_flashdata('alert-type', 'danger');
+            $this->session->set_flashdata('alert', 'Gagal menyimpan berkas ke Google Drive. Error: ' . $drive_error);
         } else {
             $this->session->set_flashdata('alert-type', 'success');
-            $this->session->set_flashdata('alert', 'Berkas berhasil disimpan dan disinkronkan ke Google Drive.');
+            $this->session->set_flashdata('alert', 'Berkas berhasil diunggah langsung dan disimpan ke Google Drive.');
         }
         
         redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel);
@@ -1233,6 +1245,14 @@ class Guru extends MY_Controller
             show_404();
         }
 
+        $this->load->library('GoogleDrive_Helper');
+        if (!$this->googledrive_helper->isTokenValid()) {
+            $this->session->set_flashdata('alert-type', 'danger');
+            $this->session->set_flashdata('alert', 'Generate AI ditolak: Masa berlaku token Google Drive Anda telah habis atau belum login Google. Silakan Logout akun Anda terlebih dahulu, kemudian Login kembali menggunakan Google.');
+            redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel);
+            return;
+        }
+
         $field = post('field');
         $valid_fields = [
             'file_cp' => ['name' => 'Capaian Pembelajaran (CP)', 'ext' => 'docx', 'type' => 'word'],
@@ -1272,11 +1292,24 @@ class Guru extends MY_Controller
             $prev_file_name = $perangkat ? $perangkat->$prev_field : null;
             if ($prev_file_name) {
                 $prev_path = './uploads/perangkat_pembelajaran/' . $prev_file_name;
+                $temp_prev = false;
+                $prev_key_drive = str_replace('file_', '', $prev_field) . '_drive_file_id';
+                $prev_drive_id = !empty($perangkat->$prev_key_drive) ? $perangkat->$prev_key_drive : null;
+
+                if (!is_file($prev_path) && $prev_drive_id) {
+                    $prev_path = sys_get_temp_dir() . '/prev_doc_' . time() . '_' . $prev_file_name;
+                    $this->googledrive_helper->downloadGoogleFile($prev_drive_id, $prev_path);
+                    $temp_prev = true;
+                }
+
                 if (is_file($prev_path)) {
                     $raw_prev = file_get_contents($prev_path);
                     $clean_prev = strip_tags($raw_prev);
                     $clean_prev = preg_replace('/\s+/', ' ', $clean_prev);
                     $clean_prev = substr($clean_prev, 0, 3000);
+                    if ($temp_prev) {
+                        @unlink($prev_path);
+                    }
                     
                     $prev_doc_name = $valid_fields[$prev_field]['name'];
                     $prev_file_context = "\nSebagai referensi wajib, Anda HARUS menyelaraskan isinya agar merujuk/berkesinambungan dengan berkas sebelumnya yaitu '{$prev_doc_name}' berikut:\n--- BACAAN DOKUMEN SEBELUMNYA ---\n{$clean_prev}\n--- AKHIR DOKUMEN SEBELUMNYA ---\n";
@@ -1447,6 +1480,11 @@ class Guru extends MY_Controller
         $this->load->library('GoogleDrive_Helper');
         $drive_res = $this->googledrive_helper->uploadFile($filepath, $file_name, 'application/msword', true);
 
+        // Hapus berkas lokal setelah upload ke Google Drive
+        if (is_file($filepath)) {
+            @unlink($filepath);
+        }
+
         $uploaded = [$field => $file_name];
         
         $drive_error = null;
@@ -1466,11 +1504,11 @@ class Guru extends MY_Controller
             $this->session->set_flashdata('alert', 'Gagal menyimpan data ke database SQL! Masalah: ' . $db_err_msg);
         } else {
             if ($drive_error) {
-                $this->session->set_flashdata('alert-type', 'warning');
-                $this->session->set_flashdata('alert', $field_info['name'] . ' berhasil digenerate secara lokal, tetapi gagal disinkronkan ke Google Drive. Masalah: ' . $drive_error);
+                $this->session->set_flashdata('alert-type', 'danger');
+                $this->session->set_flashdata('alert', 'Gagal menyimpan berkas ke Google Drive. Error: ' . $drive_error);
             } else {
                 $this->session->set_flashdata('alert-type', 'success');
-                $this->session->set_flashdata('alert', $field_info['name'] . ' baru berhasil digenerate oleh AI, disimpan ke Drive, dan siap diedit online.');
+                $this->session->set_flashdata('alert', $field_info['name'] . ' baru berhasil digenerate oleh AI dan disimpan langsung ke Google Drive.');
             }
         }
         redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel);
@@ -1484,9 +1522,25 @@ class Guru extends MY_Controller
             return $this->notLinked();
         }
 
+        $this->load->library('GoogleDrive_Helper');
+        if (!$this->googledrive_helper->isTokenValid()) {
+            $this->session->set_flashdata('alert-type', 'danger');
+            $this->session->set_flashdata('alert', 'Unggah Modul Ajar ditolak: Masa berlaku token Google Drive Anda telah habis atau belum login Google. Silakan Logout akun Anda terlebih dahulu, kemudian Login kembali menggunakan Google.');
+            redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');
+            return;
+        }
+
         $item = $this->perangkat_model->getPembelajaranMapel($id_pembelajaran_mapel);
         if (!$item || (int) $item->id_ptk !== (int) $ptk->id_ptk) {
             show_404();
+        }
+
+        $perangkat = $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
+        if (!$perangkat || empty($perangkat->file_atp)) {
+            $this->session->set_flashdata('alert-type', 'danger');
+            $this->session->set_flashdata('alert', 'Unggah Modul Ajar ditolak: Anda harus mengunggah atau membuat berkas Alur Tujuan Pembelajaran (ATP) terlebih dahulu.');
+            redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');
+            return;
         }
 
         $label = post('label') ?: 'Modul Ajar';
@@ -1495,19 +1549,32 @@ class Guru extends MY_Controller
             $this->session->set_flashdata('alert-type', 'danger');
             $this->session->set_flashdata('alert', 'Gagal mengunggah berkas modul ajar.');
             redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');
+            return;
         }
 
         $filepath = './uploads/perangkat_pembelajaran/' . $file_name;
         $mime = mime_content_type($filepath);
         
-        $this->load->library('GoogleDrive_Helper');
         $drive_res = $this->googledrive_helper->uploadFile($filepath, $file_name, $mime, true);
+        
+        // Hapus berkas lokal setelah upload ke Google Drive
+        if (is_file($filepath)) {
+            @unlink($filepath);
+        }
+
         $drive_file_id = isset($drive_res['id']) ? $drive_res['id'] : null;
+
+        if (!$drive_file_id) {
+            $this->session->set_flashdata('alert-type', 'danger');
+            $this->session->set_flashdata('alert', 'Gagal mengunggah berkas ke Google Drive: ' . ($drive_res['error'] ?? 'Koneksi terputus.'));
+            redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');
+            return;
+        }
 
         $this->perangkat_model->saveModulAjar($id_pembelajaran_mapel, $file_name, $drive_file_id, $label);
 
         $this->session->set_flashdata('alert-type', 'success');
-        $this->session->set_flashdata('alert', 'Modul Ajar berhasil diupload dan disinkronkan ke Google Drive.');
+        $this->session->set_flashdata('alert', 'Modul Ajar berhasil diupload langsung ke Google Drive.');
         redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');
     }
 
@@ -1586,20 +1653,42 @@ class Guru extends MY_Controller
             return $this->notLinked();
         }
 
+        $this->load->library('GoogleDrive_Helper');
+        if (!$this->googledrive_helper->isTokenValid()) {
+            $this->session->set_flashdata('alert-type', 'danger');
+            $this->session->set_flashdata('alert', 'Generate Modul Ajar ditolak: Masa berlaku token Google Drive Anda telah habis atau belum login Google. Silakan Logout akun Anda terlebih dahulu, kemudian Login kembali menggunakan Google.');
+            redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');
+            return;
+        }
+
         $item = $this->perangkat_model->getPembelajaranMapel($id_pembelajaran_mapel);
         if (!$item || (int) $item->id_ptk !== (int) $ptk->id_ptk) {
             show_404();
         }
 
         $perangkat = $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
-        $atp_file = $perangkat ? $perangkat->file_atp : null;
+        if (!$perangkat || empty($perangkat->file_atp)) {
+            $this->session->set_flashdata('alert-type', 'danger');
+            $this->session->set_flashdata('alert', 'Generate Modul Ajar ditolak: Berkas Alur Tujuan Pembelajaran (ATP) belum diunggah.');
+            redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');
+            return;
+        }
 
+        $atp_file = $perangkat ? $perangkat->file_atp : null;
         $atp_text = "";
         if ($atp_file) {
             $atp_path = './uploads/perangkat_pembelajaran/' . $atp_file;
+            $temp_atp = false;
+            if (!is_file($atp_path) && !empty($perangkat->atp_drive_file_id)) {
+                $atp_path = sys_get_temp_dir() . '/atp_modul_' . time() . '_' . $atp_file;
+                $this->googledrive_helper->downloadGoogleFile($perangkat->atp_drive_file_id, $atp_path);
+                $temp_atp = true;
+            }
             if (is_file($atp_path)) {
-                if (strpos($atp_file, '.docx') !== false) {
-                    $atp_text = "Telah ada berkas ATP di server lokal dengan nama berkas " . $atp_file;
+                $this->load->library('GoogleAI_Helper');
+                $atp_text = $this->googleai_helper->extractDocxText($atp_path);
+                if ($temp_atp) {
+                    @unlink($atp_path);
                 }
             }
         }
@@ -1607,14 +1696,32 @@ class Guru extends MY_Controller
         $topic = post('topic') ?: 'Materi Pokok Pertemuan Pertama';
 
         $prompt = "Anda adalah pakar pendidik Kurikulum Merdeka di Indonesia. "
-                . "Buatlah satu Rencana Pelaksanaan Pembelajaran (RPP) / Modul Ajar interaktif yang mendalam untuk kelas '{$item->nama_tingkat}' "
+                . "Buatlah satu Modul Ajar (RPP) interaktif yang mendalam untuk kelas '{$item->nama_tingkat}' "
                 . "mata pelajaran '{$item->nama_mapel}' dengan topik spesifik '{$topic}'. "
-                . "Fokus pada struktur baku Kurikulum Merdeka yang mencakup: "
-                . "1. Informasi Umum (Identitas, Kompetensi Awal, Profil Pelajar Pancasila, Sarpras, Target Murid). "
-                . "2. Komponen Inti (Tujuan Pembelajaran, Pemahaman Bermakna, Pertanyaan Pemantik, Kegiatan Pembelajaran Pembuka-Inti-Penutup, Asesmen). "
-                . "3. Lampiran (Lembar Kerja Murid - LKM, Bahan Bacaan Guru & Murid, Glosarium, Daftar Pustaka). "
-                . "Keluaran HARUS berupa HTML terstruktur rapi menggunakan heading (h1, h2, h3), list (ul, ol), dan tabel yang menarik untuk dibaca. "
-                . "PENTING: Di dalam seluruh isi dokumen, hindari penggunaan istilah/kata 'peserta didik', ganti/gunakan kata 'murid' sebagai gantinya. "
+                . (!empty($atp_text) ? "\nSebagai rujukan kurikulum dan TP yang berkesinambungan, berikut kutipan Alur Tujuan Pembelajaran (ATP):\n" . substr($atp_text, 0, 3000) . "\n" : "")
+                . "\n\nPastikan dokumen memuat struktur dan urutan judul persis seperti berikut (jangan ada yang terlewat): "
+                . "\nINFORMASI UMUM"
+                . "\nI. IDENTITAS MODUL"
+                . "\nII. KOMPETENSI AWAL"
+                . "\nIII. PROFIL PELAJAR PANCASILA"
+                . "\nIV. SARANA DAN PRASARANA"
+                . "\nV. TARGET MURID"
+                . "\nVI. MODEL PEMBELAJARAN"
+                . "\n\nKOMPONEN INTI"
+                . "\nI. TUJUAN PEMBELAJARAN"
+                . "\nII. PEMAHAMAN BERMAKNA"
+                . "\nIII. PERTANYAAN PEMANTIK"
+                . "\nIV. KEGIATAN PEMBELAJARAN (Terdiri dari Kegiatan Pendahuluan, Inti, Penutup)"
+                . "\nV. ASESMEN (Beserta Rubrik Penilaian)"
+                . "\nVI. PENGAYAAN DAN REMEDIAL"
+                . "\nVII. REFLEKSI GURU DAN MURID"
+                . "\n\nLAMPIRAN-LAMPIRAN"
+                . "\nLAMPIRAN 1 LEMBAR KERJA MURID (LKM)"
+                . "\nLAMPIRAN 2 BAHAN BACAAN GURU DAN MURID"
+                . "\nLAMPIRAN 3 GLOSARIUM"
+                . "\nLAMPIRAN 4 DAFTAR PUSTAKA"
+                . "\n\nKeluaran HARUS berupa HTML terstruktur rapi menggunakan heading (h1, h2, h3, h4), list (ul, ol), dan tabel yang menarik untuk dibaca. "
+                . "PENTING: Di dalam seluruh isi dokumen, hindari penggunaan istilah/kata 'peserta didik' atau 'siswa', ganti/gunakan kata 'murid' sebagai gantinya. "
                 . "Jangan gunakan pembungkus markdown code block (```html), kirimkan teks HTML mentah saja.";
 
         $this->load->library('GoogleAI_Helper');
@@ -1624,6 +1731,7 @@ class Guru extends MY_Controller
             $this->session->set_flashdata('alert-type', 'danger');
             $this->session->set_flashdata('alert', 'API Key Google AI belum dikonfigurasi di Pengaturan API.');
             redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');
+            return;
         }
 
         $model_name = setting('google_ai_model') ?: 'gemini-3.1-flash-lite';
@@ -1649,6 +1757,7 @@ class Guru extends MY_Controller
             $this->session->set_flashdata('alert-type', 'danger');
             $this->session->set_flashdata('alert', 'Gagal memproses Google AI (Gemini) untuk Modul Ajar.');
             redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');
+            return;
         }
 
         $res = json_decode($output, true);
@@ -1663,6 +1772,7 @@ class Guru extends MY_Controller
             $this->session->set_flashdata('alert-type', 'danger');
             $this->session->set_flashdata('alert', 'AI mengembalikan konten kosong.');
             redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');
+            return;
         }
 
         $clean_label = preg_replace('/[^a-zA-Z0-9_\-\s]/', '', $topic);
@@ -1676,21 +1786,188 @@ class Guru extends MY_Controller
 
         file_put_contents($filepath, $word_html);
 
-        $this->load->library('GoogleDrive_Helper');
         $drive_res = $this->googledrive_helper->uploadFile($filepath, $file_name, 'application/msword', true);
         
+        // Hapus berkas lokal setelah upload ke Google Drive
+        if (is_file($filepath)) {
+            @unlink($filepath);
+        }
+
         $drive_file_id = isset($drive_res['id']) ? $drive_res['id'] : null;
         $drive_error = isset($drive_res['error']) ? $drive_res['error'] : null;
 
-        $this->perangkat_model->saveModulAjar($id_pembelajaran_mapel, $file_name, $drive_file_id, 'Modul: ' . $topic);
-
         if (!$drive_file_id) {
-            $this->session->set_flashdata('alert-type', 'warning');
-            $this->session->set_flashdata('alert', 'Modul Ajar berhasil digenerate lokal, namun gagal disinkronkan ke Google Drive untuk Edit Online. Masalah: ' . ($drive_error ?: 'Google Drive tidak terhubung.'));
+            $this->session->set_flashdata('alert-type', 'danger');
+            $this->session->set_flashdata('alert', 'Gagal menyimpan Modul Ajar ke Google Drive: ' . ($drive_error ?: 'Google Drive tidak terhubung.'));
         } else {
+            $this->perangkat_model->saveModulAjar($id_pembelajaran_mapel, $file_name, $drive_file_id, 'Modul: ' . $topic);
             $this->session->set_flashdata('alert-type', 'success');
-            $this->session->set_flashdata('alert', 'Modul Ajar / RPP baru berhasil digenerate oleh AI, disimpan ke Drive, dan siap diedit online.');
+            $this->session->set_flashdata('alert', 'Modul Ajar / RPP baru berhasil digenerate oleh AI dan disimpan langsung ke Google Drive.');
         }
+        redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');
+    }
+
+    public function pindai_atp_topics($id_pembelajaran_mapel)
+    {
+        header('Content-Type: application/json');
+        $ptk = $this->currentPtk();
+        if (!$ptk) {
+            echo json_encode(['status' => false, 'message' => 'Akun PTK Anda tidak terhubung.']);
+            return;
+        }
+
+        $this->load->library('GoogleDrive_Helper');
+        if (!$this->googledrive_helper->isTokenValid()) {
+            echo json_encode(['status' => false, 'message' => 'Masa berlaku token Google Drive telah habis atau belum login Google. Silakan login ulang via akun Google.']);
+            return;
+        }
+
+        $item = $this->perangkat_model->getPembelajaranMapel($id_pembelajaran_mapel);
+        if (!$item || (int) $item->id_ptk !== (int) $ptk->id_ptk) {
+            echo json_encode(['status' => false, 'message' => 'Data pembelajaran tidak ditemukan atau bukan hak akses Anda.']);
+            return;
+        }
+
+        $perangkat = $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
+        if (!$perangkat || empty($perangkat->file_atp)) {
+            echo json_encode(['status' => false, 'message' => 'Berkas Alur Tujuan Pembelajaran (ATP) belum diunggah di tab Berkas Perangkat.']);
+            return;
+        }
+
+        $atp_path = './uploads/perangkat_pembelajaran/' . $perangkat->file_atp;
+        $temp_downloaded = false;
+        if (!is_file($atp_path) && !empty($perangkat->atp_drive_file_id)) {
+            $atp_path = sys_get_temp_dir() . '/atp_scan_' . time() . '_' . $perangkat->file_atp;
+            $this->googledrive_helper->downloadGoogleFile($perangkat->atp_drive_file_id, $atp_path);
+            $temp_downloaded = true;
+        }
+
+        $this->load->library('GoogleAI_Helper');
+        $atp_text = $this->googleai_helper->extractDocxText($atp_path);
+
+        if ($temp_downloaded && is_file($atp_path)) {
+            @unlink($atp_path);
+        }
+
+        if (empty($atp_text)) {
+            echo json_encode(['status' => false, 'message' => 'Gagal membaca teks berkas ATP atau berkas kosong. Pastikan berkas berformat DOCX yang valid di Google Drive.']);
+            return;
+        }
+
+        $res = $this->googleai_helper->extractTopicsFromAtp($atp_text, $item->nama_mapel, $item->nama_tingkat);
+        if (isset($res['error'])) {
+            echo json_encode(['status' => false, 'message' => $res['error']]);
+            return;
+        }
+
+        echo json_encode(['status' => true, 'topics' => $res]);
+    }
+
+    public function generate_modul_batch_ai($id_pembelajaran_mapel)
+    {
+        postAllowed();
+        $ptk = $this->currentPtk();
+        if (!$ptk) {
+            return $this->notLinked();
+        }
+
+        @set_time_limit(300);
+        @ini_set('max_execution_time', 300);
+
+        $this->load->library('GoogleDrive_Helper');
+        if (!$this->googledrive_helper->isTokenValid()) {
+            $this->session->set_flashdata('alert-type', 'danger');
+            $this->session->set_flashdata('alert', 'Generate Modul Ajar Batch ditolak: Masa berlaku token Google Drive Anda telah habis atau belum login Google. Silakan Logout akun Anda terlebih dahulu, kemudian Login kembali menggunakan Google.');
+            redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');
+            return;
+        }
+
+        $item = $this->perangkat_model->getPembelajaranMapel($id_pembelajaran_mapel);
+        if (!$item || (int) $item->id_ptk !== (int) $ptk->id_ptk) {
+            show_404();
+        }
+
+        $perangkat = $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
+        if (!$perangkat || empty($perangkat->file_atp)) {
+            $this->session->set_flashdata('alert-type', 'danger');
+            $this->session->set_flashdata('alert', 'Generate Modul Ajar Batch ditolak: Berkas Alur Tujuan Pembelajaran (ATP) belum diunggah.');
+            redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');
+            return;
+        }
+
+        $topics = post('topics');
+        if (empty($topics) || !is_array($topics)) {
+            $this->session->set_flashdata('alert-type', 'warning');
+            $this->session->set_flashdata('alert', 'Tidak ada topik/materi yang dipilih untuk digenerate.');
+            redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');
+            return;
+        }
+
+        $atp_path = './uploads/perangkat_pembelajaran/' . $perangkat->file_atp;
+        $temp_downloaded = false;
+        if (!is_file($atp_path) && !empty($perangkat->atp_drive_file_id)) {
+            $atp_path = sys_get_temp_dir() . '/atp_batch_' . time() . '_' . $perangkat->file_atp;
+            $this->googledrive_helper->downloadGoogleFile($perangkat->atp_drive_file_id, $atp_path);
+            $temp_downloaded = true;
+        }
+
+        $this->load->library('GoogleAI_Helper');
+        $atp_text = $this->googleai_helper->extractDocxText($atp_path);
+
+        if ($temp_downloaded && is_file($atp_path)) {
+            @unlink($atp_path);
+        }
+
+        $success_count = 0;
+        $fail_count = 0;
+
+        foreach ($topics as $topic) {
+            $topic = trim($topic);
+            if (empty($topic)) continue;
+
+            $ai_res = $this->googleai_helper->generateModulHtmlSingle($item->nama_mapel, $item->nama_tingkat, $topic, $atp_text);
+            if (isset($ai_res['error']) || empty($ai_res['html'])) {
+                $fail_count++;
+                continue;
+            }
+
+            $html_content = $ai_res['html'];
+            $clean_label = preg_replace('/[^a-zA-Z0-9_\-\s]/', '', $topic);
+            $file_name = 'modul_ajar_' . time() . '_' . rand(100, 999) . '_' . str_replace(' ', '_', strtolower(substr($clean_label, 0, 30))) . '.docx';
+            $filepath = './uploads/perangkat_pembelajaran/' . $file_name;
+
+            $word_html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">'
+                       . '<head><meta charset="utf-8"><title>' . html_escape($topic) . '</title>'
+                       . '<style>body { font-family: "Calibri", sans-serif; font-size: 11pt; line-height: 1.5; } h1 { font-size: 18pt; color: #1f4e78; } h2 { font-size: 14pt; color: #2e74b5; } h3 { font-size: 12pt; color: #5b9bd5; } table { border-collapse: collapse; width: 100%; margin: 12px 0; } th, td { border: 1px solid #a6a6a6; padding: 8px; text-align: left; } th { background-color: #f2f2f2; }</style></head>'
+                       . '<body>' . $html_content . '</body></html>';
+
+            file_put_contents($filepath, $word_html);
+
+            $drive_res = $this->googledrive_helper->uploadFile($filepath, $file_name, 'application/msword', true);
+            
+            // Hapus berkas lokal setelah upload ke Google Drive
+            if (is_file($filepath)) {
+                @unlink($filepath);
+            }
+
+            $drive_file_id = isset($drive_res['id']) ? $drive_res['id'] : null;
+
+            if ($drive_file_id) {
+                $this->perangkat_model->saveModulAjar($id_pembelajaran_mapel, $file_name, $drive_file_id, 'Modul: ' . $topic);
+                $success_count++;
+            } else {
+                $fail_count++;
+            }
+        }
+
+        if ($success_count > 0) {
+            $this->session->set_flashdata('alert-type', 'success');
+            $this->session->set_flashdata('alert', "Berhasil men-generate {$success_count} berkas Modul Ajar / RPP baru langsung ke Google Drive." . ($fail_count > 0 ? " ({$fail_count} materi gagal)." : ""));
+        } else {
+            $this->session->set_flashdata('alert-type', 'danger');
+            $this->session->set_flashdata('alert', 'Gagal men-generate Modul Ajar ke Google Drive. Silakan periksa koneksi Google Drive dan Google AI API Anda.');
+        }
+
         redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');
     }
 
@@ -1807,6 +2084,66 @@ class Guru extends MY_Controller
         $this->session->set_flashdata('alert-type', 'success');
         $this->session->set_flashdata('alert', 'Status agenda berhasil diperbarui.');
         redirect($this->agent->referrer() ?: 'guru/agenda');
+    }
+
+    public function bulk_update_status_agenda()
+    {
+        postAllowed();
+        $ptk = $this->currentPtk();
+        if (!$ptk) {
+            return $this->notLinked();
+        }
+
+        $agenda_ids = $this->input->post('agenda_ids');
+        $target_status = $this->input->post('target_status') ?: 'Terlaksana';
+
+        if (empty($agenda_ids) || !is_array($agenda_ids)) {
+            $this->session->set_flashdata('alert-type', 'warning');
+            $this->session->set_flashdata('alert', 'Pilih minimal satu agenda untuk diubah statusnya.');
+            redirect('guru/agenda');
+            return;
+        }
+
+        if (!in_array($target_status, ['Terlaksana', 'Belum'], true)) {
+            $this->session->set_flashdata('alert-type', 'danger');
+            $this->session->set_flashdata('alert', 'Status target tidak valid.');
+            redirect('guru/agenda');
+            return;
+        }
+
+        $sanitized_ids = array_map('intval', $agenda_ids);
+
+        // Pastikan hanya update agenda milik PTK yang bersangkutan
+        $valid_agendas = $this->db->select('ap.id_agenda')
+            ->from('agenda_pembelajaran ap')
+            ->join('pembelajaran_mapel pm', 'pm.id_pembelajaran_mapel = ap.id_pembelajaran_mapel')
+            ->where_in('ap.id_agenda', $sanitized_ids)
+            ->group_start()
+                ->where('pm.id_ptk', (int) $ptk->id_ptk)
+                ->or_where('pm.id_ptk_pemilik', (int) $ptk->id_ptk)
+                ->or_where('pm.id_ptk_takeover', (int) $ptk->id_ptk)
+            ->group_end()
+            ->get()->result_array();
+
+        if (!empty($valid_agendas)) {
+            $valid_ids = array_column($valid_agendas, 'id_agenda');
+            $this->db->where_in('id_agenda', $valid_ids)
+                ->update('agenda_pembelajaran', [
+                    'status'     => $target_status,
+                    'updated_at' => date('Y-m-d H:i:s')
+                ]);
+
+            $count = count($valid_ids);
+            $status_label = ($target_status === 'Terlaksana') ? 'Terlaksana' : 'Belum Dilaksanakan';
+            $this->session->set_flashdata('alert-type', 'success');
+            $this->session->set_flashdata('alert', "Berhasil mengubah status {$count} agenda menjadi \"{$status_label}\".");
+        } else {
+            $this->session->set_flashdata('alert-type', 'danger');
+            $this->session->set_flashdata('alert', 'Tidak ada agenda valid yang dapat diubah statusnya.');
+        }
+
+        $active_tab = ($target_status === 'Terlaksana') ? '#tab-agenda-sudah' : '#tab-agenda-belum';
+        redirect('guru/agenda' . $active_tab);
     }
 
     public function rekap_absensi_agenda()

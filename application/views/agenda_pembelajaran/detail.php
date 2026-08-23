@@ -7,9 +7,19 @@
     .item-swapped-highlight td {
         background-color: #fef08a !important; /* Vibrant soft yellow highlight on every cell */
     }
+    .item-swapped-highlight.draggable-row-mobile {
+        background-color: #fef08a !important;
+        transition: background-color 0.4s ease-in-out;
+    }
     .item-swapped-highlight {
         outline: 2px solid #eab308 !important;
         outline-offset: -2px !important;
+    }
+    .accordion-toggle-area[aria-expanded="true"] .accordion-arrow-icon {
+        transform: rotate(180deg);
+    }
+    .accordion-arrow-icon {
+        transition: transform 0.25s ease;
     }
 </style>
 
@@ -151,7 +161,7 @@
                 </div>
             <?php else: ?>
                 <!-- TAMPILAN FIXED READ-ONLY DENGAN TOMBOL EDIT PER ITEM -->
-                <div class="table-responsive">
+                <div class="table-responsive d-none d-md-block">
                     <table class="table bordered-table align-middle w-100 mb-0">
                         <thead>
                             <tr class="bg-neutral-100">
@@ -233,7 +243,7 @@
                                         if ($row->status === 'Terlaksana'): ?>
                                             <span class="badge bg-success-100 text-success-700 px-8 py-4 radius-4 text-xs fw-bold">Terlaksana</span>
                                         <?php elseif ($is_past): ?>
-                                            <span class="badge bg-danger-focus text-danger-main px-8 py-4 radius-4 text-xs fw-bold d-inline-flex align-items-center gap-1" title="Pertemuan telah lewat tanggal jadwal tetapi belum ditandai terlaksana">
+                                            <span class="badge bg-danger-focus text-danger-main px-8 py-4 radius-4 text-xs fw-bold" title="Pertemuan telah lewat tanggal jadwal tetapi belum ditandai terlaksana">
                                                 <iconify-icon icon="solar:danger-triangle-bold" class="text-xs"></iconify-icon> Terlambat
                                             </span>
                                         <?php else: ?>
@@ -252,6 +262,115 @@
                             <?php endforeach; ?>
                         </tbody>
                     </table>
+                </div>
+
+                <!-- Tampilan Mobile Accordion (Card Style) -->
+                <div class="d-block d-md-none" id="agendaAccordionMobile">
+                    <?php foreach ($agenda as $idx_row => $row): ?>
+                        <?php
+                        $media_items = json_decode($row->media_files ?: '[]', true) ?: [];
+                        $raw_materi = !empty($row->materi) ? strip_tags($row->materi) : '';
+                        $preview_materi = mb_strlen($raw_materi) > 100 ? mb_substr($raw_materi, 0, 100) . '...' : $raw_materi;
+                        $is_past = ($row->tanggal < date('Y-m-d')) || ($row->tanggal === date('Y-m-d') && !empty($row->jam_mulai) && date('H:i') > $row->jam_mulai);
+                        $accordionId = "collapseItem" . $row->id_agenda;
+                        $headingId   = "headingItem" . $row->id_agenda;
+                        ?>
+                        <div class="card border radius-12 mb-12 shadow-xs draggable-row-mobile overflow-hidden" data-id-agenda="<?php echo $row->id_agenda; ?>">
+                            <div class="card-header bg-white p-14 d-flex align-items-center justify-content-between gap-3 border-bottom-0">
+                                <!-- Tombol Geser di Mobile -->
+                                <div class="d-flex flex-column gap-1 flex-shrink-0">
+                                    <button type="button" 
+                                            data-action-url="<?php echo url('agenda_pembelajaran/move_up/' . $row->id_agenda); ?>"
+                                            class="btn btn-xs btn-outline-primary p-2 radius-4 btn-action-move-up-mobile <?php echo $idx_row === 0 ? 'disabled opacity-50' : ''; ?>" 
+                                            <?php echo $idx_row === 0 ? 'disabled' : ''; ?> 
+                                            title="Geser ke Atas">
+                                        <iconify-icon icon="solar:alt-arrow-up-bold" class="text-xs d-block" style="pointer-events: none;"></iconify-icon>
+                                    </button>
+                                    <button type="button" 
+                                            data-action-url="<?php echo url('agenda_pembelajaran/move_down/' . $row->id_agenda); ?>"
+                                            class="btn btn-xs btn-outline-primary p-2 radius-4 btn-action-move-down-mobile <?php echo $idx_row === count($agenda) - 1 ? 'disabled opacity-50' : ''; ?>" 
+                                            <?php echo $idx_row === count($agenda) - 1 ? 'disabled' : ''; ?> 
+                                            title="Geser ke Bawah">
+                                        <iconify-icon icon="solar:alt-arrow-down-bold" class="text-xs d-block" style="pointer-events: none;"></iconify-icon>
+                                    </button>
+                                </div>
+                                
+                                <!-- Area Klik Accordion Toggle -->
+                                <div class="flex-grow-1 cursor-pointer accordion-toggle-area collapsed" data-bs-toggle="collapse" data-bs-target="#<?php echo $accordionId; ?>" aria-expanded="false" style="min-width: 0;">
+                                    <div class="d-flex align-items-center justify-content-between gap-2 mb-4">
+                                        <span class="fw-bold text-primary-600 pertemuan-ke-cell-mobile text-sm">Pert. Ke-<?php echo $row->pertemuan_ke ?></span>
+                                        <span class="status-cell-mobile flex-shrink-0">
+                                            <?php if ($row->status === 'Terlaksana'): ?>
+                                                <span class="badge bg-success-100 text-success-700 px-8 py-4 radius-4 text-xs fw-bold">Terlaksana</span>
+                                            <?php elseif ($is_past): ?>
+                                                <span class="badge bg-danger-focus text-danger-main px-8 py-4 radius-4 text-xs fw-bold" title="Terlambat">Terlambat</span>
+                                            <?php else: ?>
+                                                <span class="badge bg-warning-100 text-warning-700 px-8 py-4 radius-4 text-xs fw-bold">Belum</span>
+                                            <?php endif; ?>
+                                        </span>
+                                    </div>
+                                    <div class="d-flex align-items-center justify-content-between gap-2 text-xs text-secondary-light">
+                                        <div class="text-truncate">
+                                            <span class="hari-text-mobile fw-semibold text-neutral-800"><?php echo html_escape($row->hari) ?></span>, 
+                                            <span class="tgl-text-mobile"><?php echo date('d M Y', strtotime($row->tanggal)) ?></span>
+                                        </div>
+                                        <div class="d-flex align-items-center gap-1 text-primary-600 flex-shrink-0">
+                                            <span class="text-xs fw-semibold">Detail</span>
+                                            <iconify-icon icon="solar:alt-arrow-down-linear" class="text-sm accordion-arrow-icon"></iconify-icon>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div id="<?php echo $accordionId; ?>" class="collapse" data-bs-parent="#agendaAccordionMobile">
+                                <div class="card-body p-16 bg-neutral-50 border-top">
+                                    <div class="mb-12">
+                                        <span class="text-secondary-light d-block text-xs mb-2 fw-semibold">Waktu KBM</span>
+                                        <span class="text-sm fw-bold text-neutral-800 jam-text-mobile"><?php echo html_escape($row->jam_mulai ?: '-') ?> - <?php echo html_escape($row->jam_selesai ?: '-') ?></span>
+                                        <span class="badge bg-neutral-200 text-neutral-800 text-xs ms-2 jp-text-mobile"><?php echo $row->jumlah_jam ?: 0 ?> JP</span>
+                                    </div>
+                                    
+                                    <div class="mb-12">
+                                        <span class="text-secondary-light d-block text-xs mb-2 fw-semibold">Materi &amp; Pokok Bahasan</span>
+                                        <div class="text-sm fw-semibold text-primary-900 text-wrap">
+                                            <?php echo !empty($preview_materi) ? html_escape($preview_materi) : '<em class="text-secondary-light text-xs">- belum diisi -</em>'; ?>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="mb-16">
+                                        <span class="text-secondary-light d-block text-xs mb-2 fw-semibold">Media Pembelajaran</span>
+                                        <?php if (!empty($media_items)): ?>
+                                            <div class="d-flex flex-wrap gap-2">
+                                                <?php foreach ($media_items as $media): ?>
+                                                    <?php if (isset($media['type']) && $media['type'] === 'file'): ?>
+                                                        <a href="<?php echo base_url('uploads/agenda_media/' . $media['file_name']); ?>" target="_blank" class="badge bg-primary-50 text-primary-700 border border-primary-200 px-8 py-4 radius-4 text-xs d-inline-flex align-items-center gap-1 text-truncate" style="max-width: 100%;" title="<?php echo html_escape($media['title']); ?>">
+                                                            <iconify-icon icon="solar:document-bold" class="text-sm flex-shrink-0"></iconify-icon>
+                                                            <span class="text-truncate"><?php echo html_escape($media['title']); ?></span>
+                                                        </a>
+                                                    <?php elseif (isset($media['type']) && $media['type'] === 'link'): ?>
+                                                        <a href="<?php echo html_escape($media['url']); ?>" target="_blank" class="badge bg-info-50 text-info-700 border border-info-200 px-8 py-4 radius-4 text-xs d-inline-flex align-items-center gap-1 text-truncate" style="max-width: 100%;" title="<?php echo html_escape($media['url']); ?>">
+                                                            <iconify-icon icon="solar:link-bold" class="text-sm flex-shrink-0"></iconify-icon>
+                                                            <span class="text-truncate"><?php echo html_escape($media['title'] ?: 'Link Media'); ?></span>
+                                                        </a>
+                                                    <?php endif; ?>
+                                                <?php endforeach; ?>
+                                            </div>
+                                        <?php else: ?>
+                                            <span class="text-xs text-secondary-light">- Tidak ada -</span>
+                                        <?php endif; ?>
+                                    </div>
+                                    
+                                    <div class="d-flex justify-content-end border-top pt-12">
+                                        <button type="button" 
+                                                class="btn btn-sm btn-primary-600 radius-8 px-12 py-6 text-xs d-inline-flex align-items-center gap-1 btn-trigger-edit-item"
+                                                data-agenda='<?php echo html_escape(json_encode($row)); ?>'>
+                                            <iconify-icon icon="solar:pen-bold" class="text-sm"></iconify-icon> Edit Item
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
                 </div>
             <?php endif; ?>
         </div>
@@ -625,44 +744,92 @@
 
     function refreshSlotLabelsInDom() {
         var tbody = document.getElementById('agendaTableBody');
-        if (!tbody) return;
+        if (tbody) {
+            var rows = tbody.querySelectorAll('tr.draggable-row');
+            rows.forEach(function(row, index) {
+                var slot = originalSlots[index];
+                if (slot) {
+                    var cellKe = row.querySelector('.pertemuan-ke-cell');
+                    var cellHari = row.querySelector('.hari-text');
+                    var cellTgl = row.querySelector('.tgl-text');
+                    var cellJam = row.querySelector('.jam-text');
+                    var cellJp = row.querySelector('.jp-text');
 
-        var rows = tbody.querySelectorAll('tr.draggable-row');
-        rows.forEach(function(row, index) {
-            var slot = originalSlots[index];
-            if (slot) {
-                var cellKe = row.querySelector('.pertemuan-ke-cell');
-                var cellHari = row.querySelector('.hari-text');
-                var cellTgl = row.querySelector('.tgl-text');
-                var cellJam = row.querySelector('.jam-text');
-                var cellJp = row.querySelector('.jp-text');
-
-                if (cellKe) cellKe.textContent = slot.pertemuan_ke;
-                if (cellHari) cellHari.textContent = slot.hari;
-                if (cellTgl) cellTgl.textContent = slot.tanggal_fmt;
-                if (cellJam) cellJam.textContent = slot.jam_text;
-                if (cellJp) cellJp.textContent = slot.jp_text;
-            }
-
-            var btnUp = row.querySelector('.btn-action-move-up');
-            var btnDown = row.querySelector('.btn-action-move-down');
-
-            if (btnUp) {
-                if (index === 0) {
-                    btnUp.classList.add('disabled', 'opacity-50');
-                } else {
-                    btnUp.classList.remove('disabled', 'opacity-50');
+                    if (cellKe) cellKe.textContent = slot.pertemuan_ke;
+                    if (cellHari) cellHari.textContent = slot.hari;
+                    if (cellTgl) cellTgl.textContent = slot.tanggal_fmt;
+                    if (cellJam) cellJam.textContent = slot.jam_text;
+                    if (cellJp) cellJp.textContent = slot.jp_text;
                 }
-            }
 
-            if (btnDown) {
-                if (index === rows.length - 1) {
-                    btnDown.classList.add('disabled', 'opacity-50');
-                } else {
-                    btnDown.classList.remove('disabled', 'opacity-50');
+                var btnUp = row.querySelector('.btn-action-move-up');
+                var btnDown = row.querySelector('.btn-action-move-down');
+
+                if (btnUp) {
+                    if (index === 0) {
+                        btnUp.classList.add('disabled', 'opacity-50');
+                        btnUp.setAttribute('disabled', 'disabled');
+                    } else {
+                        btnUp.classList.remove('disabled', 'opacity-50');
+                        btnUp.removeAttribute('disabled');
+                    }
                 }
-            }
-        });
+
+                if (btnDown) {
+                    if (index === rows.length - 1) {
+                        btnDown.classList.add('disabled', 'opacity-50');
+                        btnDown.setAttribute('disabled', 'disabled');
+                    } else {
+                        btnDown.classList.remove('disabled', 'opacity-50');
+                        btnDown.removeAttribute('disabled');
+                    }
+                }
+            });
+        }
+
+        var accordionContainer = document.getElementById('agendaAccordionMobile');
+        if (accordionContainer) {
+            var mobRows = accordionContainer.querySelectorAll('.draggable-row-mobile');
+            mobRows.forEach(function(row, index) {
+                var slot = originalSlots[index];
+                if (slot) {
+                    var cellKe = row.querySelector('.pertemuan-ke-cell-mobile');
+                    var cellHari = row.querySelector('.hari-text-mobile');
+                    var cellTgl = row.querySelector('.tgl-text-mobile');
+                    var cellJam = row.querySelector('.jam-text-mobile');
+                    var cellJp = row.querySelector('.jp-text-mobile');
+
+                    if (cellKe) cellKe.textContent = 'Pert. Ke-' + slot.pertemuan_ke;
+                    if (cellHari) cellHari.textContent = slot.hari;
+                    if (cellTgl) cellTgl.textContent = slot.tanggal_fmt;
+                    if (cellJam) cellJam.textContent = slot.jam_text;
+                    if (cellJp) cellJp.textContent = slot.jp_text;
+                }
+
+                var btnUp = row.querySelector('.btn-action-move-up-mobile');
+                var btnDown = row.querySelector('.btn-action-move-down-mobile');
+
+                if (btnUp) {
+                    if (index === 0) {
+                        btnUp.classList.add('disabled', 'opacity-50');
+                        btnUp.setAttribute('disabled', 'disabled');
+                    } else {
+                        btnUp.classList.remove('disabled', 'opacity-50');
+                        btnUp.removeAttribute('disabled');
+                    }
+                }
+
+                if (btnDown) {
+                    if (index === mobRows.length - 1) {
+                        btnDown.classList.add('disabled', 'opacity-50');
+                        btnDown.setAttribute('disabled', 'disabled');
+                    } else {
+                        btnDown.classList.remove('disabled', 'opacity-50');
+                        btnDown.removeAttribute('disabled');
+                    }
+                }
+            });
+        }
     }
 
     function highlightSwappedPair(tr1, tr2) {
@@ -676,8 +843,8 @@
     $(document).ready(function() {
         captureOriginalSlots();
 
-        // AJAX Handler Panah Atas
-        $(document).on('click', '.btn-action-move-up', function(e) {
+        // AJAX Handler Panah Atas (Desktop & Mobile)
+        $(document).on('click', '.btn-action-move-up, .btn-action-move-up-mobile', function(e) {
             if (e) {
                 e.preventDefault();
                 e.stopPropagation();
@@ -687,15 +854,30 @@
             var targetUrl = $(this).data('action-url');
             if (!targetUrl) return false;
 
-            var tr = this.closest('tr');
-            if (!tr) return false;
-            var prevTr = tr.previousElementSibling;
-            if (prevTr && prevTr.classList.contains('draggable-row')) {
+            var isMobile = $(this).hasClass('btn-action-move-up-mobile');
+            var itemSelector = isMobile ? '.draggable-row-mobile' : 'tr.draggable-row';
+            var item = this.closest(itemSelector);
+            if (!item) return false;
+            
+            var prevItem = item.previousElementSibling;
+            if (prevItem && prevItem.classList.contains(isMobile ? 'draggable-row-mobile' : 'draggable-row')) {
                 // Swap DOM nodes secara fisik
-                tr.parentNode.insertBefore(tr, prevTr);
+                item.parentNode.insertBefore(item, prevItem);
 
-                // Berikan animasi sorot kuning menyala selama 3 detik pada KEDUA baris yang ditukar
-                highlightSwappedPair(tr, prevTr);
+                // Swap corresponding item in the other view
+                var agendaId = $(item).data('id-agenda');
+                var otherSelector = isMobile ? 'tr.draggable-row' : '.draggable-row-mobile';
+                var otherItem = document.querySelector(otherSelector + '[data-id-agenda="' + agendaId + '"]');
+                if (otherItem) {
+                    var otherPrevItem = otherItem.previousElementSibling;
+                    if (otherPrevItem && otherPrevItem.classList.contains(isMobile ? 'draggable-row' : 'draggable-row-mobile')) {
+                        otherItem.parentNode.insertBefore(otherItem, otherPrevItem);
+                        highlightSwappedPair(otherItem, otherPrevItem);
+                    }
+                }
+
+                // Berikan animasi sorot kuning menyala
+                highlightSwappedPair(item, prevItem);
 
                 refreshSlotLabelsInDom();
 
@@ -725,8 +907,8 @@
             }
         });
 
-        // AJAX Handler Panah Bawah
-        $(document).on('click', '.btn-action-move-down', function(e) {
+        // AJAX Handler Panah Bawah (Desktop & Mobile)
+        $(document).on('click', '.btn-action-move-down, .btn-action-move-down-mobile', function(e) {
             if (e) {
                 e.preventDefault();
                 e.stopPropagation();
@@ -736,15 +918,30 @@
             var targetUrl = $(this).data('action-url');
             if (!targetUrl) return false;
 
-            var tr = this.closest('tr');
-            if (!tr) return false;
-            var nextTr = tr.nextElementSibling;
-            if (nextTr && nextTr.classList.contains('draggable-row')) {
+            var isMobile = $(this).hasClass('btn-action-move-down-mobile');
+            var itemSelector = isMobile ? '.draggable-row-mobile' : 'tr.draggable-row';
+            var item = this.closest(itemSelector);
+            if (!item) return false;
+            
+            var nextItem = item.nextElementSibling;
+            if (nextItem && nextItem.classList.contains(isMobile ? 'draggable-row-mobile' : 'draggable-row')) {
                 // Swap DOM nodes secara fisik
-                tr.parentNode.insertBefore(nextTr, tr);
+                item.parentNode.insertBefore(nextItem, item);
 
-                // Berikan animasi sorot kuning menyala selama 3 detik pada KEDUA baris yang ditukar
-                highlightSwappedPair(tr, nextTr);
+                // Swap corresponding item in the other view
+                var agendaId = $(item).data('id-agenda');
+                var otherSelector = isMobile ? 'tr.draggable-row' : '.draggable-row-mobile';
+                var otherItem = document.querySelector(otherSelector + '[data-id-agenda="' + agendaId + '"]');
+                if (otherItem) {
+                    var otherNextItem = otherItem.nextElementSibling;
+                    if (otherNextItem && otherNextItem.classList.contains(isMobile ? 'draggable-row' : 'draggable-row-mobile')) {
+                        otherItem.parentNode.insertBefore(otherNextItem, otherItem);
+                        highlightSwappedPair(otherItem, otherNextItem);
+                    }
+                }
+
+                // Berikan animasi sorot kuning menyala
+                highlightSwappedPair(item, nextItem);
 
                 refreshSlotLabelsInDom();
 

@@ -1,6 +1,8 @@
 <?php
 $this->load->helper('text');
-defined('BASEPATH') or exit('No direct script access allowed'); ?>
+defined('BASEPATH') or exit('No direct script access allowed'); 
+$has_atp = ($perangkat && !empty($perangkat->file_atp));
+?>
 <?php include viewPath('includes/header'); ?>
 
 <div class="dashboard-main-body">
@@ -62,6 +64,32 @@ defined('BASEPATH') or exit('No direct script access allowed'); ?>
             </div>
         </div>
     </div>
+<?php
+$CI =& get_instance();
+$CI->load->library('GoogleDrive_Helper');
+$is_google_connected = $CI->googledrive_helper->isTokenValid();
+$token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
+?>
+
+    <?php if (!$is_google_connected): ?>
+        <div class="alert alert-warning bg-warning-50 border-warning-200 radius-8 p-12 mb-24 d-flex flex-wrap flex-md-nowrap align-items-center justify-content-between gap-3" role="alert">
+            <div class="d-flex align-items-center gap-2 text-xs text-warning-900">
+                <iconify-icon icon="solar:shield-warning-bold" class="text-xl text-warning-600 flex-shrink-0"></iconify-icon>
+                <span><strong>Sesi Google Drive Habis:</strong> Berkas perangkat disimpan ke Google Drive masing-masing PTK. Silakan <strong>Logout</strong> akun terlebih dahulu, lalu <strong>Login Google</strong> kembali agar sesi aktif.</span>
+            </div>
+            <a href="<?php echo site_url('logout'); ?>" class="btn btn-xs btn-outline-danger radius-6 px-12 py-6 fw-bold d-inline-flex align-items-center gap-1 flex-shrink-0 text-nowrap shadow-xs">
+                <iconify-icon icon="solar:logout-2-bold"></iconify-icon> Logout Sekarang
+            </a>
+        </div>
+    <?php else: ?>
+        <div class="alert alert-success bg-success-50 border-success-200 radius-8 p-12 mb-24 d-flex flex-wrap flex-md-nowrap align-items-center justify-content-between gap-2" role="alert">
+            <div class="d-flex align-items-center gap-2 text-xs text-success-900">
+                <iconify-icon icon="solar:cloud-check-bold" class="text-xl text-success-600 flex-shrink-0"></iconify-icon>
+                <span><strong>Google Drive PTK Terhubung:</strong> Berkas perangkat pembelajaran disimpan langsung ke Google Drive masing-masing PTK (Masa berlaku token: <strong><?php echo max(1, floor($token_remaining / 60)); ?> menit</strong> tersisa).</span>
+            </div>
+            <span class="badge bg-success-600 text-white radius-4 px-8 py-4 text-2xs fw-semibold flex-shrink-0 text-nowrap">Drive Active</span>
+        </div>
+    <?php endif; ?>
 
     <!-- Navigation Tabs -->
     <ul class="nav nav-tabs border-bottom mb-24 gap-2" id="perangkatTabs" role="tablist">
@@ -72,7 +100,11 @@ defined('BASEPATH') or exit('No direct script access allowed'); ?>
         </li>
         <li class="nav-item" role="presentation">
             <button class="nav-link btn btn-outline-primary radius-8 px-20 py-10" id="modul-tab" data-bs-toggle="tab" data-bs-target="#tab-modul" type="button" role="tab">
-                <iconify-icon icon="solar:document-text-linear" class="me-1"></iconify-icon> Modul Ajar / RPP
+                <iconify-icon icon="<?php echo $has_atp ? 'solar:document-text-linear' : 'solar:lock-bold'; ?>" class="me-1 <?php echo !$has_atp ? 'text-warning-600' : ''; ?>"></iconify-icon> 
+                Modul Ajar / RPP
+                <?php if (!$has_atp): ?>
+                    <span class="badge bg-warning-100 text-warning-700 ms-1 text-2xs">Wajib Ada ATP</span>
+                <?php endif; ?>
             </button>
         </li>
     </ul>
@@ -225,18 +257,25 @@ defined('BASEPATH') or exit('No direct script access allowed'); ?>
                                                      }
                                                  }
                                                  ?>
-
                                                  <div class="d-flex flex-column gap-2">
                                                      <?php echo form_open_multipart($save_berkas_url, ['class' => 'd-flex align-items-center gap-8']); ?>
                                                      <input type="hidden" name="single_field" value="<?php echo $field ?>">
-                                                     <input type="file" name="<?php echo $field ?>" required class="form-control radius-8 form-control-sm w-auto scan-enabled" accept="<?php echo $cfg['accept'] ?>">
-                                                     <button type="submit" class="btn btn-sm btn-primary-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1">
+                                                     <input type="file" name="<?php echo $field ?>" required class="form-control radius-8 form-control-sm w-auto scan-enabled" accept="<?php echo $cfg['accept'] ?>" <?php echo !$is_google_connected ? 'disabled' : ''; ?>>
+                                                     <button type="submit" class="btn btn-sm btn-primary-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1" <?php echo !$is_google_connected ? 'disabled title="Akun Google Drive belum terhubung / sesi habis"' : ''; ?>>
                                                          <iconify-icon icon="lucide:upload-cloud"></iconify-icon> Upload
                                                      </button>
                                                      <?php echo form_close(); ?>
 
                                                      <div class="d-flex align-items-center gap-8">
-                                                         <?php if ($can_generate_ai): ?>
+                                                         <?php if (!$is_google_connected): ?>
+                                                             <button type="button" 
+                                                                 disabled 
+                                                                 title="Google Drive belum terhubung atau sesi telah kedaluwarsa"
+                                                                 class="btn btn-sm btn-light text-muted radius-8 px-12 py-8 d-inline-flex align-items-center gap-1">
+                                                                 <iconify-icon icon="solar:lock-bold" class="text-xs"></iconify-icon>
+                                                                 Generate via AI (Drive Terkunci)
+                                                             </button>
+                                                         <?php elseif ($can_generate_ai): ?>
                                                               <?php if ($cfg['key'] === 'kisi_sts' || $cfg['key'] === 'kisi_sas'): ?>
                                                                   <button type="button" 
                                                                       data-field="<?php echo html_escape($field) ?>"
@@ -374,14 +413,22 @@ defined('BASEPATH') or exit('No direct script access allowed'); ?>
                                             <div class="d-flex flex-column gap-2">
                                                 <?php echo form_open_multipart($save_berkas_url, ['class' => 'd-flex flex-column gap-2']); ?>
                                                 <input type="hidden" name="single_field" value="<?php echo $field ?>">
-                                                <input type="file" name="<?php echo $field ?>" required class="form-control radius-8 form-control-sm w-100 scan-enabled" accept="<?php echo $cfg['accept'] ?>">
-                                                <button type="submit" class="btn btn-sm btn-primary-600 radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 w-100">
+                                                <input type="file" name="<?php echo $field ?>" required class="form-control radius-8 form-control-sm w-100 scan-enabled" accept="<?php echo $cfg['accept'] ?>" <?php echo !$is_google_connected ? 'disabled' : ''; ?>>
+                                                <button type="submit" class="btn btn-sm btn-primary-600 radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 w-100" <?php echo !$is_google_connected ? 'disabled title="Akun Google Drive belum terhubung / sesi habis"' : ''; ?>>
                                                     <iconify-icon icon="lucide:upload-cloud"></iconify-icon> Upload
                                                 </button>
                                                 <?php echo form_close(); ?>
 
                                                 <div class="mt-2">
-                                                    <?php if ($can_generate_ai): ?>
+                                                    <?php if (!$is_google_connected): ?>
+                                                        <button type="button" 
+                                                            disabled 
+                                                            title="Google Drive belum terhubung atau sesi telah kedaluwarsa"
+                                                            class="btn btn-sm btn-light text-muted radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 w-100">
+                                                            <iconify-icon icon="solar:lock-bold" class="text-xs"></iconify-icon>
+                                                            Generate via AI (Drive Terkunci)
+                                                        </button>
+                                                    <?php elseif ($can_generate_ai): ?>
                                                          <?php if ($cfg['key'] === 'kisi_sts' || $cfg['key'] === 'kisi_sas'): ?>
                                                              <button type="button" 
                                                                  data-field="<?php echo html_escape($field) ?>"
@@ -422,250 +469,280 @@ defined('BASEPATH') or exit('No direct script access allowed'); ?>
                 </div>
             </div>
     </div><!-- /tab-berkas -->
-
-
     <!-- ============================================================ -->
     <!-- TAB 2: Modul Ajar / RPP (Multifile & AI Generator)           -->
     <!-- ============================================================ -->
     <div class="tab-pane fade" id="tab-modul" role="tabpanel">
         
-        <!-- Info bersama -->
-        <div class="alert bg-info-focus text-info-main border border-info-200 radius-12 p-16 d-flex align-items-start gap-12 mb-24">
-            <iconify-icon icon="lucide:info" class="icon text-xl flex-shrink-0 mt-1"></iconify-icon>
-            <div class="text-sm">
-                <strong>Informasi:</strong> Dokumen Modul Ajar / RPP mendukung penyimpanan lebih dari 1 file. 
-                Anda dapat mengunggah berkas secara manual atau merumuskannya langsung via **Google AI** berdasarkan berkas ATP yang telah diunggah sebelumnya. 
-                Modul Ajar yang digenerate AI akan disimpan langsung ke Google Drive sebagai dokumen DOCX yang dapat Anda **Edit Online**.
+        <?php if (!$has_atp): ?>
+            <!-- State ketika ATP belum diupload: Menu Modul Ajar Terkunci / Dinonaktifkan -->
+            <div class="card border-0 shadow-sm radius-12 border border-warning-300 bg-warning-50 p-32 text-center my-12">
+                <div class="w-64-px h-64-px bg-warning-100 text-warning-700 rounded-circle d-inline-flex align-items-center justify-content-center mb-16 mx-auto">
+                    <iconify-icon icon="solar:lock-bold" class="text-3xl"></iconify-icon>
+                </div>
+                <h5 class="fw-bold text-warning-900 mb-8">Menu Modul Ajar Masih Terkunci</h5>
+                <p class="text-secondary-light text-sm max-w-600-px mx-auto mb-20">
+                    Berdasarkan standar Kurikulum Merdeka, penyusunan <strong>Modul Ajar / RPP</strong> berlandaskan dokumen <strong>Alur Tujuan Pembelajaran (ATP)</strong>. 
+                    Silakan unggah atau buat berkas <strong>Alur Tujuan Pembelajaran (ATP)</strong> terlebih dahulu pada tab <strong>Berkas Perangkat</strong> untuk membuka pembuatan Modul Ajar.
+                </p>
+                <div>
+                    <button type="button" class="btn btn-primary-600 radius-8 px-20 py-10 fw-bold d-inline-flex align-items-center gap-2" onclick="new bootstrap.Tab(document.querySelector('#berkas-tab')).show();">
+                        <iconify-icon icon="solar:folder-with-files-linear" class="text-lg"></iconify-icon>
+                        Buka Tab Berkas Perangkat &amp; Upload ATP
+                    </button>
+                </div>
             </div>
-        </div>
+        <?php else: ?>
+            <!-- Info bersama -->
+            <div class="alert bg-info-focus text-info-main border border-info-200 radius-12 p-16 d-flex align-items-start gap-12 mb-24">
+                <iconify-icon icon="lucide:info" class="icon text-xl flex-shrink-0 mt-1"></iconify-icon>
+                <div class="text-sm">
+                    <strong>Informasi:</strong> Dokumen Modul Ajar / RPP mendukung penyimpanan lebih dari 1 berkas. 
+                    Anda dapat mengunggah berkas secara manual, membuat per topik via **Google AI**, atau men-generate seluruh bab/materi sekaligus secara otomatis (**Batch**) dari berkas ATP yang telah diunggah.
+                </div>
+            </div>
 
-        <div class="row gy-4">
-            <!-- Kolom Kiri: Daftar File Modul Ajar -->
-            <div class="col-lg-7">
-                <div class="card border-0 shadow-sm radius-12 h-100">
-                    <div class="card-header bg-transparent border-bottom p-24">
-                        <h6 class="mb-0 text-primary-light">Daftar Modul Ajar / RPP Aktif</h6>
-                    </div>
-                    <div class="card-body p-24">
-                        <!-- Desktop Table View -->
-                        <div class="table-responsive w-100 d-none d-md-block">
-                            <table class="table bordered-table align-middle w-100" id="modulAjarTable" style="width: 100% !important;">
-                                <thead>
-                                    <tr>
-                                        <th width="40" class="text-center">No</th>
-                                        <th>Nama Modul / Rencana Kegiatan</th>
-                                        <th width="150" class="text-center">Aksi</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <?php 
-                                    $no_modul = 1;
-                                    foreach ($modul_ajar_list as $modul): 
-                                    ?>
-                                        <tr>
-                                            <td class="text-center fw-semibold"><?php echo $no_modul++ ?></td>
-                                            <td>
-                                                <span class="fw-semibold text-primary-light d-block"><?php echo html_escape($modul->label) ?></span>
-                                                <span class="text-muted text-xs d-block mt-4" style="word-break: break-all;">
-                                                    <iconify-icon icon="lucide:file-text" class="align-middle"></iconify-icon> 
-                                                    <?php echo html_escape($modul->nama_file) ?>
-                                                </span>
-                                            </td>
-                                            <td>
-                                                <div class="d-flex align-items-center gap-8 justify-content-center">
-                                                    <?php if ($modul->drive_file_id): ?>
-                                                        <button type="button"
-                                                            class="btn btn-xs btn-info-100 text-info-600 radius-8 p-8 d-inline-flex align-items-center btn-preview-doc"
-                                                            title="Lihat (Preview)"
-                                                            data-drive-id="<?php echo html_escape($modul->drive_file_id) ?>"
-                                                            data-title="<?php echo html_escape($modul->label) ?>">
-                                                            <iconify-icon icon="lucide:eye"></iconify-icon>
-                                                        </button>
-
-                                                        <?php 
-                                                        $drive_url = 'https://docs.google.com/document/d/' . html_escape($modul->drive_file_id) . '/edit';
-                                                        ?>
-                                                        <a href="<?php echo $drive_url ?>"
-                                                            target="_blank"
-                                                            title="Edit Online"
-                                                            class="btn btn-xs btn-success-100 text-success-600 radius-8 p-8 d-inline-flex align-items-center">
-                                                            <iconify-icon icon="logos:google-drive"></iconify-icon>
-                                                        </a>
-                                                    <?php endif; ?>
-
-                                                    <a href="<?php echo $unduh_modul_url . '/' . $modul->id_modul ?>"
-                                                        title="Unduh (.docx)"
-                                                        class="btn btn-xs btn-secondary-100 text-secondary-600 radius-8 p-8 d-inline-flex align-items-center">
-                                                        <iconify-icon icon="lucide:download"></iconify-icon>
-                                                    </a>
-
-                                                    <a href="<?php echo $delete_modul_url . '/' . $modul->id_modul ?>"
-                                                        title="Hapus"
-                                                        onclick="return confirm('Apakah Anda yakin ingin menghapus berkas modul ajar ini? Berkas lokal dan Google Drive akan dihapus secara permanen.')"
-                                                        class="btn btn-xs btn-danger-100 text-danger-600 radius-8 p-8 d-inline-flex align-items-center">
-                                                        <iconify-icon icon="lucide:trash-2"></iconify-icon>
-                                                    </a>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    <?php endforeach; ?>
-
-                                    <?php if (empty($modul_ajar_list)): ?>
-                                        <tr>
-                                            <td></td>
-                                            <td class="text-center py-24 text-secondary-light text-sm">
-                                                Belum ada file Modul Ajar / RPP yang diunggah atau digenerate.
-                                            </td>
-                                            <td></td>
-                                        </tr>
-                                    <?php endif; ?>
-                                </tbody>
-                            </table>
+            <div class="row gy-4">
+                <!-- Kolom Kiri: Daftar File Modul Ajar -->
+                <div class="col-lg-7">
+                    <div class="card border-0 shadow-sm radius-12 h-100">
+                        <div class="card-header bg-transparent border-bottom p-24 d-flex justify-content-between align-items-center">
+                            <h6 class="mb-0 text-primary-light">Daftar Modul Ajar / RPP Aktif</h6>
+                            <span class="badge bg-primary-50 text-primary-700 border border-primary-200 px-8 py-4 radius-6 text-xs font-semibold">
+                                <?php echo count($modul_ajar_list); ?> Berkas
+                            </span>
                         </div>
-
-                        <!-- Mobile Accordion View -->
-                        <div class="accordion d-block d-md-none" id="accordionModulAjar">
-                            <?php if (!empty($modul_ajar_list)): ?>
-                                <?php 
-                                $m_no_modul = 1;
-                                foreach ($modul_ajar_list as $modul): 
-                                ?>
-                                    <div class="accordion-item border radius-12 mb-12 shadow-xs overflow-hidden">
-                                        <h2 class="accordion-header" id="headingModul<?php echo $modul->id_modul ?>">
-                                            <button class="accordion-button <?php echo ($m_no_modul === 1) ? '' : 'collapsed'; ?> bg-base text-primary-light px-16 py-12" 
-                                                    type="button" 
-                                                    data-bs-toggle="collapse" 
-                                                    data-bs-target="#collapseModul<?php echo $modul->id_modul ?>" 
-                                                    aria-expanded="<?php echo ($m_no_modul === 1) ? 'true' : 'false'; ?>" 
-                                                    aria-controls="collapseModul<?php echo $modul->id_modul ?>">
-                                                <div class="w-100 me-2">
-                                                    <span class="fw-bold text-primary-900 text-sm d-block"><?php echo html_escape($modul->label) ?></span>
-                                                    <span class="text-muted text-xs d-block mt-2" style="word-break: break-all;">
+                        <div class="card-body p-24">
+                            <!-- Desktop Table View -->
+                            <div class="table-responsive w-100 d-none d-md-block">
+                                <table class="table bordered-table align-middle w-100" id="modulAjarTable" style="width: 100% !important;">
+                                    <thead>
+                                        <tr>
+                                            <th width="40" class="text-center">No</th>
+                                            <th>Nama Modul / Rencana Kegiatan</th>
+                                            <th width="150" class="text-center">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php 
+                                        $no_modul = 1;
+                                        foreach ($modul_ajar_list as $modul): 
+                                        ?>
+                                            <tr>
+                                                <td class="text-center fw-semibold"><?php echo $no_modul++ ?></td>
+                                                <td>
+                                                    <span class="fw-semibold text-primary-light d-block"><?php echo html_escape($modul->label) ?></span>
+                                                    <span class="text-muted text-xs d-block mt-4" style="word-break: break-all;">
                                                         <iconify-icon icon="lucide:file-text" class="align-middle"></iconify-icon> 
                                                         <?php echo html_escape($modul->nama_file) ?>
                                                     </span>
-                                                </div>
-                                            </button>
-                                        </h2>
-                                        <div id="collapseModul<?php echo $modul->id_modul ?>" 
-                                             class="accordion-collapse collapse <?php echo ($m_no_modul === 1) ? 'show' : ''; ?>" 
-                                             aria-labelledby="headingModul<?php echo $modul->id_modul ?>" 
-                                             data-bs-parent="#accordionModulAjar">
-                                            <div class="accordion-body bg-neutral-50 p-16">
-                                                <div class="d-flex align-items-center gap-8 justify-content-center flex-wrap">
-                                                    <?php if ($modul->drive_file_id): ?>
-                                                        <button type="button"
-                                                            class="btn btn-sm btn-info-100 text-info-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1 btn-preview-doc flex-grow-1 justify-content-center"
-                                                            title="Lihat (Preview)"
-                                                            data-drive-id="<?php echo html_escape($modul->drive_file_id) ?>"
-                                                            data-title="<?php echo html_escape($modul->label) ?>">
-                                                            <iconify-icon icon="lucide:eye"></iconify-icon> Lihat
-                                                        </button>
+                                                </td>
+                                                <td>
+                                                    <div class="d-flex align-items-center gap-8 justify-content-center">
+                                                        <?php if ($modul->drive_file_id): ?>
+                                                            <button type="button"
+                                                                class="btn btn-xs btn-info-100 text-info-600 radius-8 p-8 d-inline-flex align-items-center btn-preview-doc"
+                                                                title="Lihat (Preview)"
+                                                                data-drive-id="<?php echo html_escape($modul->drive_file_id) ?>"
+                                                                data-title="<?php echo html_escape($modul->label) ?>">
+                                                                <iconify-icon icon="lucide:eye"></iconify-icon>
+                                                            </button>
 
-                                                        <?php $drive_url = 'https://docs.google.com/document/d/' . html_escape($modul->drive_file_id) . '/edit'; ?>
-                                                        <a href="<?php echo $drive_url ?>"
-                                                            target="_blank"
-                                                            title="Edit Online"
-                                                            class="btn btn-sm btn-success-100 text-success-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1 flex-grow-1 justify-content-center">
-                                                            <iconify-icon icon="logos:google-drive"></iconify-icon> Edit Online
+                                                            <?php 
+                                                            $drive_url = 'https://docs.google.com/document/d/' . html_escape($modul->drive_file_id) . '/edit';
+                                                            ?>
+                                                            <a href="<?php echo $drive_url ?>"
+                                                                target="_blank"
+                                                                title="Edit Online"
+                                                                class="btn btn-xs btn-success-100 text-success-600 radius-8 p-8 d-inline-flex align-items-center">
+                                                                <iconify-icon icon="logos:google-drive"></iconify-icon>
+                                                            </a>
+                                                        <?php endif; ?>
+
+                                                        <a href="<?php echo $unduh_modul_url . '/' . $modul->id_modul ?>"
+                                                            title="Unduh (.docx)"
+                                                            class="btn btn-xs btn-secondary-100 text-secondary-600 radius-8 p-8 d-inline-flex align-items-center">
+                                                            <iconify-icon icon="lucide:download"></iconify-icon>
                                                         </a>
-                                                    <?php endif; ?>
 
-                                                    <a href="<?php echo $unduh_modul_url . '/' . $modul->id_modul ?>"
-                                                        title="Unduh (.docx)"
-                                                        class="btn btn-sm btn-secondary-100 text-secondary-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1 flex-grow-1 justify-content-center">
-                                                        <iconify-icon icon="lucide:download"></iconify-icon> Unduh
-                                                    </a>
+                                                        <a href="<?php echo $delete_modul_url . '/' . $modul->id_modul ?>"
+                                                            title="Hapus"
+                                                            onclick="return confirm('Apakah Anda yakin ingin menghapus berkas modul ajar ini? Berkas lokal dan Google Drive akan dihapus secara permanen.')"
+                                                            class="btn btn-xs btn-danger-100 text-danger-600 radius-8 p-8 d-inline-flex align-items-center">
+                                                            <iconify-icon icon="lucide:trash-2"></iconify-icon>
+                                                        </a>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        <?php endforeach; ?>
 
-                                                    <a href="<?php echo $delete_modul_url . '/' . $modul->id_modul ?>"
-                                                        title="Hapus"
-                                                        onclick="return confirm('Apakah Anda yakin ingin menghapus berkas modul ajar ini? Berkas lokal dan Google Drive akan dihapus secara permanen.')"
-                                                        class="btn btn-sm btn-danger-100 text-danger-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1 flex-grow-1 justify-content-center">
-                                                        <iconify-icon icon="lucide:trash-2"></iconify-icon> Hapus
-                                                    </a>
+                                        <?php if (empty($modul_ajar_list)): ?>
+                                            <tr>
+                                                <td></td>
+                                                <td class="text-center py-24 text-secondary-light text-sm">
+                                                    Belum ada file Modul Ajar / RPP yang diunggah atau digenerate.
+                                                </td>
+                                                <td></td>
+                                            </tr>
+                                        <?php endif; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- Mobile Accordion View -->
+                            <div class="accordion d-block d-md-none" id="accordionModulAjar">
+                                <?php if (!empty($modul_ajar_list)): ?>
+                                    <?php 
+                                    $m_no_modul = 1;
+                                    foreach ($modul_ajar_list as $modul): 
+                                    ?>
+                                        <div class="accordion-item border radius-12 mb-12 shadow-xs overflow-hidden">
+                                            <h2 class="accordion-header" id="headingModul<?php echo $modul->id_modul ?>">
+                                                <button class="accordion-button <?php echo ($m_no_modul === 1) ? '' : 'collapsed'; ?> bg-base text-primary-light px-16 py-12" 
+                                                        type="button" 
+                                                        data-bs-toggle="collapse" 
+                                                        data-bs-target="#collapseModul<?php echo $modul->id_modul ?>" 
+                                                        aria-expanded="<?php echo ($m_no_modul === 1) ? 'true' : 'false'; ?>" 
+                                                        aria-controls="collapseModul<?php echo $modul->id_modul ?>">
+                                                    <div class="w-100 me-2">
+                                                        <span class="fw-bold text-primary-900 text-sm d-block"><?php echo html_escape($modul->label) ?></span>
+                                                        <span class="text-muted text-xs d-block mt-2" style="word-break: break-all;">
+                                                            <iconify-icon icon="lucide:file-text" class="align-middle"></iconify-icon> 
+                                                            <?php echo html_escape($modul->nama_file) ?>
+                                                        </span>
+                                                    </div>
+                                                </button>
+                                            </h2>
+                                            <div id="collapseModul<?php echo $modul->id_modul ?>" 
+                                                 class="accordion-collapse collapse <?php echo ($m_no_modul === 1) ? 'show' : ''; ?>" 
+                                                 aria-labelledby="headingModul<?php echo $modul->id_modul ?>" 
+                                                 data-bs-parent="#accordionModulAjar">
+                                                <div class="accordion-body bg-neutral-50 p-16">
+                                                    <div class="d-flex align-items-center gap-8 justify-content-center flex-wrap">
+                                                        <?php if ($modul->drive_file_id): ?>
+                                                            <button type="button"
+                                                                class="btn btn-sm btn-info-100 text-info-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1 btn-preview-doc flex-grow-1 justify-content-center"
+                                                                title="Lihat (Preview)"
+                                                                data-drive-id="<?php echo html_escape($modul->drive_file_id) ?>"
+                                                                data-title="<?php echo html_escape($modul->label) ?>">
+                                                                <iconify-icon icon="lucide:eye"></iconify-icon> Lihat
+                                                            </button>
+
+                                                            <?php $drive_url = 'https://docs.google.com/document/d/' . html_escape($modul->drive_file_id) . '/edit'; ?>
+                                                            <a href="<?php echo $drive_url ?>"
+                                                                target="_blank"
+                                                                title="Edit Online"
+                                                                class="btn btn-sm btn-success-100 text-success-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1 flex-grow-1 justify-content-center">
+                                                                <iconify-icon icon="logos:google-drive"></iconify-icon> Edit Online
+                                                            </a>
+                                                        <?php endif; ?>
+
+                                                        <a href="<?php echo $unduh_modul_url . '/' . $modul->id_modul ?>"
+                                                            title="Unduh (.docx)"
+                                                            class="btn btn-sm btn-secondary-100 text-secondary-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1 flex-grow-1 justify-content-center">
+                                                            <iconify-icon icon="lucide:download"></iconify-icon> Unduh
+                                                        </a>
+
+                                                        <a href="<?php echo $delete_modul_url . '/' . $modul->id_modul ?>"
+                                                            title="Hapus"
+                                                            onclick="return confirm('Apakah Anda yakin ingin menghapus berkas modul ajar ini? Berkas lokal dan Google Drive akan dihapus secara permanen.')"
+                                                            class="btn btn-sm btn-danger-100 text-danger-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1 flex-grow-1 justify-content-center">
+                                                            <iconify-icon icon="lucide:trash-2"></iconify-icon> Hapus
+                                                        </a>
+                                                    </div>
                                                 </div>
                                             </div>
                                         </div>
+                                    <?php $m_no_modul++; endforeach; ?>
+                                <?php else: ?>
+                                    <div class="text-center text-neutral-400 py-24 bg-base radius-12 border">
+                                        <iconify-icon icon="lucide:file-text" style="font-size: 28px;"></iconify-icon>
+                                        <div class="mt-4 text-xs">Belum ada file Modul Ajar / RPP yang diunggah atau digenerate.</div>
                                     </div>
-                                <?php $m_no_modul++; endforeach; ?>
-                            <?php else: ?>
-                                <div class="text-center text-neutral-400 py-24 bg-base radius-12 border">
-                                    <iconify-icon icon="lucide:file-text" style="font-size: 28px;"></iconify-icon>
-                                    <div class="mt-4 text-xs">Belum ada file Modul Ajar / RPP yang diunggah atau digenerate.</div>
-                                </div>
-                            <?php endif; ?>
+                                <?php endif; ?>
+                            </div>
                         </div>
                     </div>
                 </div>
-            </div>
 
-            <!-- Kolom Kanan: Upload Manual & AI Generator -->
-            <div class="col-lg-5">
-                <div class="d-flex flex-column gap-4">
-                    
-                    <!-- Box 1: Upload Manual -->
-                    <div class="card border-0 shadow-sm radius-12">
-                        <div class="card-header bg-transparent border-bottom p-24">
-                            <h6 class="mb-0 text-primary-light">Upload Modul Ajar Manual</h6>
-                        </div>
-                        <div class="card-body p-24">
-                            <?php echo form_open_multipart($upload_modul_url); ?>
-                            <div class="mb-16">
-                                <label class="form-label text-sm fw-semibold text-secondary-light">Nama / Label Modul</label>
-                                <input type="text" name="label" required placeholder="Contoh: Modul Ajar Pertemuan 1 - Algoritma" class="form-control radius-8">
-                            </div>
-                            <div class="mb-20">
-                                <label class="form-label text-sm fw-semibold text-secondary-light">Pilih File (.docx saja)</label>
-                                <input type="file" name="file_modul_rpp" required class="form-control radius-8" accept=".docx">
-                            </div>
-                            <button type="submit" class="btn btn-primary-600 w-100 radius-8 py-10 d-inline-flex align-items-center justify-content-center gap-1">
-                                <iconify-icon icon="lucide:upload-cloud"></iconify-icon> Unggah Berkas
-                            </button>
-                            <?php echo form_close(); ?>
-                        </div>
-                    </div>
-
-                    <!-- Box 2: AI Generator -->
-                    <div class="card border-0 shadow-sm radius-12 border border-success-200">
-                        <div class="card-header bg-success-50 border-bottom border-success-100 p-24">
-                            <h6 class="mb-0 text-success-800 d-inline-flex align-items-center gap-1">
-                                <iconify-icon icon="logos:google-gemini" class="align-middle"></iconify-icon>
-                                Google AI Modul Ajar Generator
-                            </h6>
-                        </div>
-                        <div class="card-body p-24">
-                            <?php 
-                            $has_atp = $perangkat && !empty($perangkat->file_atp); 
-                            if (!$has_atp):
-                            ?>
-                                <div class="text-center py-16">
-                                    <iconify-icon icon="lucide:alert-circle" class="text-warning-600 text-3xl mb-8"></iconify-icon>
-                                    <p class="text-xs text-secondary-light mb-0">
-                                        Untuk menggunakan generator AI, silakan upload file **Alur Tujuan Pembelajaran (ATP)** terlebih dahulu di tab **Berkas Perangkat**.
-                                    </p>
+                <!-- Kolom Kanan: 1. Batch AI dari ATP, 2. AI Per Topik, 3. Upload Manual -->
+                <div class="col-lg-5">
+                    <div class="d-flex flex-column gap-4">
+                        
+                        <!-- Box 1: Batch Generator AI dari ATP (Fitur Utama) -->
+                        <div class="card border-0 shadow-sm radius-12 border border-success-300 bg-success-50">
+                            <div class="card-body p-24">
+                                <div class="d-flex align-items-center gap-2 mb-8">
+                                    <span class="badge bg-success-600 text-white radius-6 px-8 py-4 text-xs font-bold d-inline-flex align-items-center gap-1">
+                                        <iconify-icon icon="logos:google-gemini"></iconify-icon> AI Auto Batch
+                                    </span>
+                                    <span class="text-xs text-success-800 fw-semibold">Rekomendasi</span>
                                 </div>
-                            <?php else: ?>
+                                <h6 class="text-success-900 fw-bold mb-6">Generate Modul Ajar dari ATP (Batch)</h6>
+                                <p class="text-xs text-secondary-light mb-16">
+                                    AI akan memindai berkas ATP yang telah diunggah, mendeteksi daftar materi/TP pokok, lalu membuatkan seluruh berkas Modul Ajar (.docx) sekaligus ke Google Drive.
+                                </p>
+                                <button type="button" 
+                                    class="btn btn-success-600 text-white w-100 radius-8 py-10 fw-bold d-inline-flex align-items-center justify-content-center gap-2 <?php echo !$is_google_connected ? 'disabled' : ''; ?>" 
+                                    <?php echo !$is_google_connected ? 'disabled title="Google Drive belum terhubung / expired"' : 'data-bs-toggle="modal" data-bs-target="#modalBatchModulATP"'; ?>>
+                                    <iconify-icon icon="solar:magic-stick-bold" class="text-lg"></iconify-icon>
+                                    Pindai ATP &amp; Generate Batch Modul
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Box 2: AI Generator Satuan (Manual Topik) -->
+                        <div class="card border-0 shadow-sm radius-12 border border-neutral-200">
+                            <div class="card-header bg-transparent border-bottom p-20">
+                                <h6 class="mb-0 text-primary-light text-sm fw-bold d-inline-flex align-items-center gap-1">
+                                    <iconify-icon icon="logos:google-gemini" class="align-middle"></iconify-icon>
+                                    Generate AI Modul Ajar (Topik Tertentu)
+                                </h6>
+                            </div>
+                            <div class="card-body p-20">
                                 <?php echo form_open($generate_modul_ai_url); ?>
-                                <div class="mb-20">
-                                    <label class="form-label text-sm fw-semibold text-secondary-light">Topik / Bahasan Pembelajaran</label>
-                                    <textarea name="topic" required rows="3" placeholder="Contoh: Pengenalan struktur percabangan If-Else pada bahasa Python dengan studi kasus lampu lalu lintas..." class="form-control radius-8"></textarea>
-                                    <div class="text-xs text-secondary-light mt-4">Tulis topik secara mendalam agar AI dapat menyusun RPP / Modul Ajar yang lengkap dan detail.</div>
+                                <div class="mb-16">
+                                    <label class="form-label text-xs fw-semibold text-secondary-light">Topik / Bahasan Pembelajaran</label>
+                                    <textarea name="topic" required rows="2" placeholder="Contoh: Pengenalan struktur percabangan If-Else pada bahasa Python..." class="form-control radius-8 text-xs" <?php echo !$is_google_connected ? 'disabled' : ''; ?>></textarea>
                                 </div>
                                 <button type="submit" 
                                     data-label="Modul Ajar / RPP"
+                                    <?php echo !$is_google_connected ? 'disabled title="Google Drive belum terhubung / expired"' : ''; ?>
                                     onclick="return confirm('AI akan menyusun modul ajar interaktif lengkap dan menyimpannya langsung ke Google Drive sebagai berkas DOCX. Lanjutkan?')"
-                                    class="btn btn-success-600 w-100 radius-8 py-10 d-inline-flex align-items-center justify-content-center gap-1 trigger-ai">
+                                    class="btn btn-outline-success w-100 radius-8 py-8 text-xs fw-bold d-inline-flex align-items-center justify-content-center gap-1 <?php echo $is_google_connected ? 'trigger-ai' : 'disabled'; ?>">
                                     <iconify-icon icon="logos:google-gemini" class="align-middle"></iconify-icon>
-                                    Generate via Google AI
+                                    Generate Satuan via Google AI
                                 </button>
                                 <?php echo form_close(); ?>
-                            <?php endif; ?>
+                            </div>
                         </div>
-                    </div>
 
+                        <!-- Box 3: Upload Manual -->
+                        <div class="card border-0 shadow-sm radius-12">
+                            <div class="card-header bg-transparent border-bottom p-20">
+                                <h6 class="mb-0 text-primary-light text-sm fw-bold">Upload Modul Ajar Manual</h6>
+                            </div>
+                            <div class="card-body p-20">
+                                <?php echo form_open_multipart($upload_modul_url); ?>
+                                <div class="mb-12">
+                                    <label class="form-label text-xs fw-semibold text-secondary-light">Nama / Label Modul</label>
+                                    <input type="text" name="label" required placeholder="Contoh: Modul Ajar Bab 1" class="form-control radius-8 text-xs" <?php echo !$is_google_connected ? 'disabled' : ''; ?>>
+                                </div>
+                                <div class="mb-16">
+                                    <label class="form-label text-xs fw-semibold text-secondary-light">Pilih File (.docx saja)</label>
+                                    <input type="file" name="file_modul_rpp" required class="form-control radius-8 text-xs" accept=".docx" <?php echo !$is_google_connected ? 'disabled' : ''; ?>>
+                                </div>
+                                <button type="submit" class="btn btn-primary-600 w-100 radius-8 py-8 text-xs fw-bold d-inline-flex align-items-center justify-content-center gap-1" <?php echo !$is_google_connected ? 'disabled title="Google Drive belum terhubung / expired"' : ''; ?>>
+                                    <iconify-icon icon="lucide:upload-cloud"></iconify-icon> Unggah Berkas
+                                </button>
+                                <?php echo form_close(); ?>
+                            </div>
+                        </div>
+
+                    </div>
                 </div>
             </div>
-        </div>
+        <?php endif; ?>
 
     </div><!-- /tab-modul -->
 
@@ -906,6 +983,80 @@ defined('BASEPATH') or exit('No direct script access allowed'); ?>
             const modulTabBtn = new bootstrap.Tab(document.querySelector('#modul-tab'));
             modulTabBtn.show();
         }
+
+        // Script Batch Modul Ajar dari ATP
+        let atpTopicsScanned = false;
+        window.pindaiMateriATP = function() {
+            $('#atpScanLoading').removeClass('d-none');
+            $('#atpScanError').addClass('d-none');
+            $('#atpScanContent').addClass('d-none');
+            $('#btnSubmitBatchModul').addClass('d-none');
+
+            $.ajax({
+                url: '<?php echo isset($pindai_atp_url) ? $pindai_atp_url : ''; ?>',
+                type: 'GET',
+                dataType: 'json',
+                success: function(res) {
+                    $('#atpScanLoading').addClass('d-none');
+                    if (res.status && res.topics && res.topics.length > 0) {
+                        let html = '';
+                        res.topics.forEach(function(item, idx) {
+                            let title = typeof item === 'object' ? (item.judul || item.topic || item.title || JSON.stringify(item)) : item;
+                            let desc = typeof item === 'object' && item.deskripsi ? item.deskripsi : '';
+                            html += `
+                                <div class="p-12 border radius-8 bg-white d-flex align-items-start gap-12 topic-item">
+                                    <input class="form-check-input mt-1 cursor-pointer topic-checkbox" type="checkbox" name="topics[]" value="${$('<div/>').text(title).html()}" id="topicCheck_${idx}" checked onchange="updateSelectedTopicCount();">
+                                    <label class="form-check-label cursor-pointer w-100 mb-0" for="topicCheck_${idx}">
+                                        <strong class="text-sm text-primary-900 d-block">${$('<div/>').text(title).html()}</strong>
+                                        ${desc ? `<span class="text-xs text-secondary-light d-block mt-1">${$('<div/>').text(desc).html()}</span>` : ''}
+                                    </label>
+                                </div>
+                            `;
+                        });
+                        $('#atpTopicsList').html(html);
+                        $('#atpScanContent').removeClass('d-none');
+                        $('#btnSubmitBatchModul').removeClass('d-none');
+                        atpTopicsScanned = true;
+                        updateSelectedTopicCount();
+                    } else {
+                        $('#atpScanErrorMsg').text(res.message || 'Tidak ada topik materi yang dapat diekstrak dari dokumen ATP.');
+                        $('#atpScanError').removeClass('d-none');
+                    }
+                },
+                error: function(xhr, status, error) {
+                    $('#atpScanLoading').addClass('d-none');
+                    $('#atpScanErrorMsg').text('Terjadi kesalahan jaringan atau server saat memindai berkas ATP.');
+                    $('#atpScanError').removeClass('d-none');
+                }
+            });
+        };
+
+        window.toggleSelectAllTopics = function(master) {
+            $('.topic-checkbox').prop('checked', $(master).is(':checked'));
+            updateSelectedTopicCount();
+        };
+
+        window.updateSelectedTopicCount = function() {
+            const total = $('.topic-checkbox').length;
+            const checked = $('.topic-checkbox:checked').length;
+            $('#selectedTopicsCount').text(checked + ' dari ' + total + ' Terpilih');
+            $('#checkAllAtpTopics').prop('checked', total > 0 && checked === total);
+            if (checked === 0) {
+                $('#btnSubmitBatchModul').prop('disabled', true);
+            } else {
+                $('#btnSubmitBatchModul').prop('disabled', false);
+            }
+        };
+
+        $('#modalBatchModulATP').on('show.bs.modal', function() {
+            if (!atpTopicsScanned) {
+                pindaiMateriATP();
+            }
+        });
+
+        $('#formBatchModulATP').on('submit', function() {
+            $('#btnSubmitBatchModul').prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span> Sedang Menyusun Modul Ajar...');
+        });
 
         // Initialize DataTable for agenda
         if ($('#agendaTable').length > 0) {
@@ -1253,6 +1404,85 @@ defined('BASEPATH') or exit('No direct script access allowed'); ?>
                 <button type="submit" id="btn-submit-kisi-ai" class="btn btn-success radius-8 px-20 py-10">
                     <iconify-icon icon="logos:google-gemini" class="align-middle me-1"></iconify-icon>
                     Generate via AI
+                </button>
+            </div>
+            <?php echo form_close(); ?>
+        </div>
+    </div>
+</div>
+
+<!-- ================================================================ -->
+<!-- Modal: Generate Modul Ajar Batch Berdasarkan ATP (AI)            -->
+<!-- ================================================================ -->
+<div class="modal fade" id="modalBatchModulATP" tabindex="-1" aria-labelledby="modalBatchModulATPLabel" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content radius-12 border-0 shadow-lg">
+            <div class="modal-header bg-success-600 text-white radius-top-12">
+                <h6 class="modal-title text-white d-flex align-items-center gap-2" id="modalBatchModulATPLabel">
+                    <iconify-icon icon="logos:google-gemini" class="align-middle"></iconify-icon>
+                    Generate Modul Ajar Batch dari ATP
+                </h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <?php echo form_open(isset($generate_modul_batch_url) ? $generate_modul_batch_url : '', ['id' => 'formBatchModulATP']); ?>
+            <div class="modal-body p-24">
+                <!-- State 1: Scanning Loading State -->
+                <div id="atpScanLoading" class="text-center py-40">
+                    <div class="spinner-border text-success mb-16" style="width: 3rem; height: 3rem;" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <h6 class="fw-bold text-primary-900 mb-6">AI Sedang Memindai Dokumen ATP...</h6>
+                    <p class="text-xs text-secondary-light mb-0">Menganalisis isi berkas Alur Tujuan Pembelajaran untuk memetakan bab/lingkup materi...</p>
+                </div>
+
+                <!-- State 2: Error State -->
+                <div id="atpScanError" class="alert alert-danger radius-8 p-16 d-none" role="alert">
+                    <div class="d-flex align-items-center gap-2 mb-8">
+                        <iconify-icon icon="solar:danger-circle-bold" class="text-xl text-danger-600"></iconify-icon>
+                        <strong class="text-sm">Gagal Memindai Dokumen ATP</strong>
+                    </div>
+                    <p id="atpScanErrorMsg" class="text-xs mb-12"></p>
+                    <button type="button" class="btn btn-sm btn-outline-danger radius-8 px-12" onclick="pindaiMateriATP();">
+                        <iconify-icon icon="solar:restart-bold" class="me-1"></iconify-icon> Coba Pindai Ulang
+                    </button>
+                </div>
+
+                <!-- State 3: Topic List Selection -->
+                <div id="atpScanContent" class="d-none">
+                    <div class="alert alert-success bg-success-50 border-success-200 radius-8 p-16 mb-20 text-sm text-success-900 d-flex align-items-start gap-2">
+                        <iconify-icon icon="solar:info-circle-bold" class="text-xl text-success-600 flex-shrink-0 mt-2"></iconify-icon>
+                        <div>
+                            AI berhasil mendeteksi materi/TP dari dokumen ATP. Silakan pilih bab/materi yang ingin digenerate secara otomatis (masing-masing akan dibuatkan 1 dokumen DOCX tersimpan di Drive):
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center mb-12">
+                        <div class="form-check">
+                            <input class="form-check-input cursor-pointer" type="checkbox" id="checkAllAtpTopics" checked onchange="toggleSelectAllTopics(this);">
+                            <label class="form-check-label text-xs fw-bold cursor-pointer text-primary-900" for="checkAllAtpTopics">
+                                Pilih Semua Materi
+                            </label>
+                        </div>
+                        <span class="badge bg-primary-50 text-primary-700 border border-primary-200 radius-6 px-10 py-4 text-xs font-semibold" id="selectedTopicsCount">
+                            0 Terpilih
+                        </span>
+                    </div>
+
+                    <div id="atpTopicsList" class="d-flex flex-column gap-2 mb-20" style="max-height: 280px; overflow-y: auto;">
+                        <!-- Injected via JS -->
+                    </div>
+
+                    <div class="p-12 bg-neutral-50 radius-8 border text-xs text-secondary-light">
+                        <iconify-icon icon="solar:info-square-bold" class="me-1 text-primary-600 align-middle"></iconify-icon>
+                        <strong>Catatan:</strong> Setiap modul ajar yang dicentang akan digenerate lengkap (Komponen Inti, Asesmen, Rubrik, dan Lembar Kerja Murid) lalu disinkronkan ke Google Drive sekolah.
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer bg-neutral-50 radius-bottom-12 p-16">
+                <button type="button" class="btn btn-outline-secondary radius-8 px-16" data-bs-dismiss="modal">Batal</button>
+                <button type="submit" id="btnSubmitBatchModul" class="btn btn-success-600 radius-8 px-20 fw-bold d-inline-flex align-items-center gap-1 text-white d-none" onclick="return confirm('AI akan menyusun beberapa Modul Ajar sekaligus dan mengunggahnya ke Google Drive. Proses ini dapat memakan waktu 30-90 detik. Lanjutkan?')">
+                    <iconify-icon icon="solar:magic-stick-bold" class="text-lg"></iconify-icon>
+                    Generate Modul Terpilih
                 </button>
             </div>
             <?php echo form_close(); ?>

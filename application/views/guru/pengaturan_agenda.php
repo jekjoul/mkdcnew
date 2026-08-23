@@ -102,9 +102,15 @@
                                             <a href="<?php echo url('agenda_pembelajaran/detail/' . $row->id_pembelajaran_mapel) ?>" class="btn btn-sm btn-primary-600 d-inline-flex align-items-center gap-1 radius-8 px-12">
                                                 <iconify-icon icon="solar:calendar-date-bold"></iconify-icon> Kelola Agenda
                                             </a>
-                                            <a href="<?php echo url('agenda_pembelajaran/hapus_header/' . $row->id_pembelajaran_mapel) ?>" onclick="return confirm('Apakah Anda yakin ingin menghapus Agenda Pembelajaran ini?');" class="btn btn-sm btn-outline-danger radius-8 px-8" title="Hapus Agenda">
-                                                <iconify-icon icon="solar:trash-bin-trash-bold"></iconify-icon>
-                                            </a>
+                                            <?php if ((int) $row->terlaksana > 0): ?>
+                                                <button type="button" class="btn btn-sm btn-outline-secondary radius-8 px-8 opacity-50" title="Tidak dapat dihapus karena ada <?php echo $row->terlaksana; ?> pertemuan yang sudah terlaksana" disabled>
+                                                    <iconify-icon icon="solar:trash-bin-trash-bold"></iconify-icon>
+                                                </button>
+                                            <?php else: ?>
+                                                <a href="<?php echo url('agenda_pembelajaran/hapus_header/' . $row->id_pembelajaran_mapel) ?>" onclick="return confirm('Apakah Anda yakin ingin menghapus Agenda Pembelajaran ini?');" class="btn btn-sm btn-outline-danger radius-8 px-8" title="Hapus Agenda">
+                                                    <iconify-icon icon="solar:trash-bin-trash-bold"></iconify-icon>
+                                                </a>
+                                            <?php endif; ?>
                                         </div>
                                     </td>
                                 </tr>
@@ -159,9 +165,15 @@
                                             </div>
                                         </div>
                                         <div class="mt-16 pt-12 border-top d-flex align-items-center justify-content-between">
-                                            <a href="<?php echo url('agenda_pembelajaran/hapus_header/' . $row->id_pembelajaran_mapel) ?>" onclick="return confirm('Hapus Agenda Pembelajaran ini?');" class="btn btn-outline-danger btn-sm radius-8 px-10 text-xs">
-                                                <iconify-icon icon="solar:trash-bin-trash-bold"></iconify-icon> Hapus
-                                            </a>
+                                            <?php if ((int) $row->terlaksana > 0): ?>
+                                                <button type="button" class="btn btn-outline-secondary btn-sm radius-8 px-10 text-xs opacity-50" title="Tidak dapat dihapus karena ada pertemuan yang sudah terlaksana" disabled>
+                                                    <iconify-icon icon="solar:trash-bin-trash-bold"></iconify-icon> Hapus
+                                                </button>
+                                            <?php else: ?>
+                                                <a href="<?php echo url('agenda_pembelajaran/hapus_header/' . $row->id_pembelajaran_mapel) ?>" onclick="return confirm('Hapus Agenda Pembelajaran ini?');" class="btn btn-outline-danger btn-sm radius-8 px-10 text-xs">
+                                                    <iconify-icon icon="solar:trash-bin-trash-bold"></iconify-icon> Hapus
+                                                </a>
+                                            <?php endif; ?>
                                             <a href="<?php echo url('agenda_pembelajaran/detail/' . $row->id_pembelajaran_mapel) ?>" class="btn btn-primary-600 btn-sm radius-8 px-16 py-6 text-xs d-inline-flex align-items-center gap-1">
                                                 <iconify-icon icon="solar:calendar-date-bold"></iconify-icon> Kelola Agenda
                                             </a>
@@ -233,6 +245,8 @@
                                         <?php echo html_escape('[' . $amp->tahun_pelajaran . ' - Sem ' . $amp->semester . '] ' . $amp->nama_tingkat . ' ' . $amp->nama_rombel . ' - ' . $amp->nama_mapel); ?>
                                     </option>
                                 <?php endforeach; ?>
+                            <?php else: ?>
+                                <option value="" disabled>-- Semua penugasan mata pelajaran sudah dibuat agendanya --</option>
                             <?php endif; ?>
                         </select>
                         <span class="text-xs text-secondary-light mt-4 d-block">Pilihan ini diambil dari penugasan mata pelajaran yang Anda ampu di semester aktif.</span>

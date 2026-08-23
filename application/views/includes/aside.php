@@ -79,6 +79,7 @@
                                     Agenda Pembelajaran Saya
                                 </a>
                             </li>
+                           
                             <li>
                                 <a href="<?php echo url('guru/rekap_absensi_agenda') ?>">
                                     <i class="ri-circle-fill circle-icon text-primary-main w-auto"></i>
@@ -89,6 +90,12 @@
                                 <a href="<?php echo url('jurnal_guru') ?>">
                                     <i class="ri-circle-fill circle-icon text-primary-main w-auto"></i>
                                     Jurnal KBM Guru
+                                </a>
+                            </li>
+                             <li>
+                                <a href="<?php echo url('guru/pengaturan_agenda') ?>">
+                                    <i class="ri-circle-fill circle-icon text-warning-main w-auto"></i>
+                                    Pengaturan Agenda Mapel
                                 </a>
                             </li>
                         </ul>
@@ -132,12 +139,12 @@
                     </li>
                 <?php endif; ?>
                 <?php if (hasPermissions('menu_perangkat_guru')): ?>
-                    <li>
+                    <!-- <li>
                         <a href="<?php echo url('guru/pengaturan_agenda') ?>">
                             <iconify-icon icon="solar:settings-linear" class="menu-icon"></iconify-icon>
                             <span>Pengaturan Agenda</span>
                         </a>
-                    </li>
+                    </li> -->
                 <?php endif; ?>
 
                 <?php if (hasPermissions('kedisiplinan_add') || hasPermissions('menu_kedisiplinan')): ?>
