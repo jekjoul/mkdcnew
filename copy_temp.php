@@ -1,4 +1,0 @@
-<?php
-// Scratch copy script
-
-

@@ -20,7 +20,7 @@ if ($this->db->table_exists('user_roles')) {
     <div class="row gy-4 justify-content-center">
         <div class="col-lg-8">
             <div class="card">
-                <div class="card-header bg-danger-600 text-white">
+                <div class="card-header bg-info-900 text-white">
                     <h6 class="text-light mb-0">Form Input Pelanggaran Siswa Baru</h6>
                 </div>
                 <div class="card-body">

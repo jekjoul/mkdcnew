@@ -5,7 +5,7 @@
     <div class="row gy-4 mb-24">
         <div class="col-lg-4">
             <div class="card h-100">
-                <div class="card-header py-16 px-24 bg-info-600">
+                <div class="card-header py-16 px-24 bg-info-900">
                     <h6 class="text-light mb-0">Calon Siswa</h6>
                 </div>
                 <div class="card-body">

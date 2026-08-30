@@ -1,6 +1,47 @@
 <?php defined('BASEPATH') or exit('No direct script access allowed'); ?>
 <?php include viewPath('includes/header'); ?>
 
+<?php
+// Formatting Judul Print Rekap Presensi Siswa
+$rombel_name = trim($selected_rombel ?? '');
+$rombel_upper = strtoupper($rombel_name);
+if (empty($rombel_upper)) {
+    $judul_rombel = "PRESENSI SISWA";
+} elseif (strpos($rombel_upper, 'KELAS') === 0) {
+    $judul_rombel = "PRESENSI SISWA " . $rombel_upper;
+} else {
+    $judul_rombel = "PRESENSI SISWA KELAS " . $rombel_upper;
+}
+
+$nama_bulan_str = '';
+if (!empty($selected_month)) {
+    if (!empty($bulan_list)) {
+        foreach ($bulan_list as $bl) {
+            if (isset($bl->bulan_tahun) && $bl->bulan_tahun === $selected_month && !empty($bl->nama_bulan)) {
+                $nama_bulan_str = $bl->nama_bulan;
+                break;
+            }
+        }
+    }
+    if (empty($nama_bulan_str)) {
+        $b_array = [
+            '01' => 'Januari', '02' => 'Februari', '03' => 'Maret',
+            '04' => 'April',   '05' => 'Mei',      '06' => 'Juni',
+            '07' => 'Juli',    '08' => 'Agustus',  '09' => 'September',
+            '10' => 'Oktober', '11' => 'November', '12' => 'Desember'
+        ];
+        $m_part = substr($selected_month, 5, 2);
+        $y_part = substr($selected_month, 0, 4);
+        if (isset($b_array[$m_part])) {
+            $nama_bulan_str = $b_array[$m_part] . ' ' . $y_part;
+        } else {
+            $nama_bulan_str = $selected_month;
+        }
+    }
+}
+$judul_bulan = !empty($nama_bulan_str) ? 'BULAN ' . strtoupper($nama_bulan_str) : '';
+?>
+
 <style type="text/css">
 .table-grid {
     overflow-x: auto;
@@ -96,6 +137,29 @@
 .legend-box { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; font-size: 12px; }
 .legend-color { width: 18px; height: 18px; border-radius: 3px; display: inline-block; }
 
+.print-header {
+    text-align: center;
+    margin-bottom: 20px;
+}
+.print-title {
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 4px;
+    color: #1e293b;
+}
+.print-subtitle {
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 0;
+    color: #475569;
+}
+.print-keterangan {
+    font-size: 11px;
+    color: #475569;
+    padding-top: 10px;
+    border-top: 1px dashed #cbd5e1;
+}
+
 @media print {
     .sidebar-menu, .navbar, .navbar-header, .card-header, .legend-box, .legend-title, .breadcrumb, footer, .btn, .d-flex.flex-wrap.gap-2, .form-check-input, .form-check-label {
         display: none !important;
@@ -113,6 +177,32 @@
     .card {
         border: none !important;
         box-shadow: none !important;
+    }
+    .print-header {
+        display: block !important;
+        margin-bottom: 15px !important;
+        text-align: center !important;
+    }
+    .print-title {
+        font-size: 14pt !important;
+        font-weight: bold !important;
+        color: #000 !important;
+        margin-bottom: 4px !important;
+    }
+    .print-subtitle {
+        font-size: 12pt !important;
+        font-weight: bold !important;
+        color: #000 !important;
+        margin-bottom: 12px !important;
+    }
+    .print-keterangan {
+        display: block !important;
+        font-size: 8.5pt !important;
+        color: #000 !important;
+        margin-top: 10px !important;
+        padding-top: 6px !important;
+        border-top: 1px solid #000 !important;
+        page-break-inside: avoid;
     }
     .table-grid {
         max-height: none !important;
@@ -174,17 +264,20 @@
                             </select>
                         </div>
                         <div class="col-md-4 d-flex align-items-end gap-2">
-                            <button type="submit" class="btn btn-primary-600 text-sm radius-8 px-20">
+                            <button type="submit" class="btn btn-primary-600 text-sm radius-8 px-16">
                                 <iconify-icon icon="solar:filter-linear" class="me-1"></iconify-icon> Tampilkan
                             </button>
-                            <button type="button" onclick="printRekap()" class="btn btn-warning-600 text-sm radius-8 px-20">
+                            <button type="button" onclick="printRekap()" class="btn btn-warning-600 text-sm radius-8 px-16">
                                 <iconify-icon icon="solar:printer-linear" class="me-1"></iconify-icon> Cetak
                             </button>
-                            <button type="button" onclick="exportExcel()" class="btn btn-success-600 text-sm radius-8 px-20">
+                            <button type="button" onclick="exportExcel()" class="btn btn-success-600 text-sm radius-8 px-16">
                                 <iconify-icon icon="solar:document-text-linear" class="me-1"></iconify-icon> Excel
                             </button>
+                            <button type="button" data-bs-toggle="modal" data-bs-target="#modalDownloadLembaga" class="btn btn-secondary-600 text-sm radius-8 px-16">
+                                <iconify-icon icon="solar:file-download-bold" class="me-1"></iconify-icon> Unduh Lembaga
+                            </button>
                             <?php if (!empty($selected_rombel)): ?>
-                                <button type="button" data-bs-toggle="modal" data-bs-target="#modalAksiMasal" class="btn btn-danger-600 text-sm radius-8 px-20">
+                                <button type="button" data-bs-toggle="modal" data-bs-target="#modalAksiMasal" class="btn btn-danger-600 text-sm radius-8 px-16">
                                     <iconify-icon icon="solar:users-group-rounded-bold" class="me-1"></iconify-icon> Aksi Masal
                                 </button>
                             <?php endif; ?>
@@ -202,6 +295,16 @@
                 </div>
 
                 <div class="card-body">
+                    <!-- Header Judul Print -->
+                    <?php if (!empty($selected_rombel)): ?>
+                        <div class="print-header text-center mb-20">
+                            <h5 class="fw-bold mb-1 text-uppercase print-title"><?php echo html_escape($judul_rombel) ?></h5>
+                            <?php if (!empty($judul_bulan)): ?>
+                                <h6 class="fw-bold mb-0 text-uppercase print-subtitle"><?php echo html_escape($judul_bulan) ?></h6>
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
+
                     <!-- Legenda -->
                     <div class="d-flex flex-wrap gap-2 mb-16 text-sm">
                         <span class="legend-box"><span class="legend-color cell-hadir"></span> H = Hadir Lengkap</span>
@@ -363,6 +466,18 @@
                                 </tbody>
                             </table>
                         </div>
+
+                        <!-- Keterangan Absen Cetak -->
+                        <div class="print-keterangan mt-16 pt-12">
+                            <span class="fw-bold text-dark me-2">Keterangan Absen:</span>
+                            <span class="me-3"><strong>H</strong> = Hadir Lengkap</span>
+                            <span class="me-3"><strong>D</strong> = Hanya Dhuha</span>
+                            <span class="me-3"><strong>Z</strong> = Hanya Dzuhur</span>
+                            <span class="me-3"><strong>S</strong> = Sakit</span>
+                            <span class="me-3"><strong>I</strong> = Izin</span>
+                            <span class="me-3"><strong>A</strong> = Alfa</span>
+                            <span><strong>L</strong> = Libur</span>
+                        </div>
                     <?php else: ?>
                         <div class="text-center py-40 text-secondary-light">
                             <iconify-icon icon="solar:users-group-two-rounded-linear" style="font-size:40px" class="mb-12 d-block"></iconify-icon>
@@ -474,6 +589,71 @@
     </div>
 </div>
 
+<!-- Modal Download Presensi Per Lembaga (PDF) -->
+<div class="modal fade" id="modalDownloadLembaga" tabindex="-1" aria-labelledby="modalDownloadLembagaLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <form method="get" action="<?php echo url('presensi/download_lembaga_pdf') ?>" target="_blank" class="modal-content">
+            <div class="modal-header bg-secondary-600">
+                <h6 class="modal-title text-light" id="modalDownloadLembagaLabel">
+                    <iconify-icon icon="solar:file-download-bold" class="me-1"></iconify-icon> Unduh Rekap Presensi Seluruh Rombel (Per Lembaga)
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-info text-sm p-12 radius-8 mb-16">
+                    <iconify-icon icon="solar:info-circle-bold" class="me-1"></iconify-icon>
+                    Sistem akan mengunduh satu file PDF gabungan berisi seluruh Rombongan Belajar pada Lembaga yang dipilih untuk bulan terpilih (1 lembar per Rombel).
+                </div>
+
+                <div class="mb-16">
+                    <label class="form-label text-sm fw-bold">Pilih Lembaga</label>
+                    <select class="form-select text-sm radius-8" name="id_lembaga" required>
+                        <option value="">— Pilih Lembaga —</option>
+                        <?php if (!empty($lembaga_list)): ?>
+                            <?php foreach ($lembaga_list as $l): ?>
+                                <option value="<?php echo $l->id_lembaga ?>">
+                                    <?php echo html_escape($l->nama_lembaga) . (!empty($l->nama_lembaga_singkat) ? ' (' . html_escape($l->nama_lembaga_singkat) . ')' : '') ?>
+                                </option>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </select>
+                </div>
+
+                <div class="mb-16">
+                    <label class="form-label text-sm fw-bold">Bulan (Tahun Pelajaran Aktif)</label>
+                    <select class="form-select text-sm radius-8" name="bulan_tahun" required>
+                        <option value="">— Pilih Bulan —</option>
+                        <?php if (!empty($bulan_list)): ?>
+                            <?php foreach ($bulan_list as $bl): ?>
+                                <option value="<?php echo $bl->bulan_tahun ?>"
+                                    <?php echo ($selected_month ?? '') == $bl->bulan_tahun ? 'selected' : '' ?>>
+                                    <?php echo html_escape($bl->nama_bulan ?? $bl->bulan_tahun) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </select>
+                </div>
+
+                <div class="mb-0">
+                    <div class="form-check form-switch d-inline-flex align-items-center">
+                        <input class="form-check-input me-2" type="checkbox" name="show_menginduk" value="1" id="showMengindukLembagaPdf"
+                            <?php echo (!empty($show_menginduk)) ? 'checked' : '' ?>>
+                        <label class="form-check-label text-xs fw-medium" for="showMengindukLembagaPdf">
+                            Sertakan Siswa Menginduk (Kelas Jauh)
+                        </label>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-secondary text-sm" data-bs-dismiss="modal">Batal</button>
+                <button type="submit" class="btn btn-primary text-sm">
+                    <iconify-icon icon="solar:file-download-bold" class="me-1"></iconify-icon> Unduh PDF
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <?php include viewPath('includes/footer'); ?>
 <script>
 function openEditModal(tipeUser, idUser, nama, tanggal, currentStatus, currentKet) {
@@ -521,11 +701,15 @@ function exportExcel() {
     });
 
     var html = clonedTable.outerHTML;
+    var printHeader = document.querySelector(".print-header");
+    var headerHtml = printHeader ? printHeader.outerHTML : "";
+    var printKet = document.querySelector(".print-keterangan");
+    var ketHtml = printKet ? printKet.outerHTML : "";
     
     // Tambahkan style dasar agar border dan format sel terlihat rapi di Excel
-    var style = "<style>table { border-collapse: collapse; } th, td { border: 1px solid #999; text-align: center; padding: 4px; } .sticky-col-2 { text-align: left; } th { background-color: #f2f2f2; }</style>";
+    var style = "<style>table { border-collapse: collapse; } th, td { border: 1px solid #999; text-align: center; padding: 4px; } .sticky-col-2 { text-align: left; } th { background-color: #f2f2f2; } .print-header { text-align: center; margin-bottom: 12px; font-family: sans-serif; } .print-title { font-size: 14pt; font-weight: bold; } .print-subtitle { font-size: 12pt; font-weight: bold; } .print-keterangan { font-size: 9.5pt; margin-top: 10px; font-family: sans-serif; }</style>";
     
-    var blob = new Blob([style + html], {
+    var blob = new Blob([style + headerHtml + html + ketHtml], {
         type: "application/vnd.ms-excel"
     });
     

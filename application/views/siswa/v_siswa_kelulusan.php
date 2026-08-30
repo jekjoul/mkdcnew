@@ -15,7 +15,7 @@ defined('BASEPATH') or exit('No direct script access allowed'); ?>
             <?php endif; ?>
 
             <div class="card basic-data-table">
-                <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-3 bg-info-600">
+                <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-3 bg-info-900">
                     <div class="d-flex flex-wrap align-items-center gap-3">
                         <h6 class="text-light">Kelulusan Kolektif Siswa (Kelas 9 & 12)</h6>
                     </div>

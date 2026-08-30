@@ -11,6 +11,31 @@ class GoogleDrive_Helper
     }
 
     /**
+     * Check if active Google OAuth access token is valid and not expired
+     */
+    public function isTokenValid()
+    {
+        $token = $this->getAccessToken();
+        return !empty($token);
+    }
+
+    /**
+     * Get remaining seconds before token expires
+     */
+    public function getTokenRemainingSeconds()
+    {
+        $token = $this->getAccessToken();
+        if (empty($token)) {
+            return 0;
+        }
+        $expires_at = $this->CI->session->userdata('google_token_expires_at');
+        if (empty($expires_at)) {
+            return 3600;
+        }
+        return max(0, $expires_at - time());
+    }
+
+    /**
      * Get or refresh Access Token using OAuth Client Credentials
      */
     public function getAccessToken()
@@ -18,20 +43,25 @@ class GoogleDrive_Helper
         $this->CI->load->config('google_oauth');
         
         $client_id = setting('google_client_id') ? setting('google_client_id') : $this->CI->config->item('google_oauth_client_id');
-        $client_secret = setting('google_client_secret') ? setting('google_client_secret') : '';
-
-        // If not configured, return null
+        
         if (empty($client_id)) {
             return null;
         }
 
-        // We can check if user has active google session with access token
         $access_token = $this->CI->session->userdata('google_access_token');
-        if ($access_token) {
-            return $access_token;
+        if (empty($access_token)) {
+            return null;
         }
 
-        return null;
+        // Check expiration time (with 30-second safety buffer)
+        $expires_at = $this->CI->session->userdata('google_token_expires_at');
+        if (!empty($expires_at) && time() >= ($expires_at - 30)) {
+            $this->CI->session->unset_userdata('google_access_token');
+            $this->CI->session->unset_userdata('google_token_expires_at');
+            return null;
+        }
+
+        return $access_token;
     }
 
     /**
@@ -224,6 +254,23 @@ class GoogleDrive_Helper
 
         if ($http_code === 200 && $data) {
             file_put_contents($localPath, $data);
+            return true;
+        }
+
+        // Fallback for raw binary files (not converted to Google Docs)
+        $alt_url = "https://www.googleapis.com/drive/v3/files/{$fileId}?alt=media";
+        $ch = curl_init($alt_url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Authorization: Bearer ' . $accessToken]);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 30);
+        $alt_data = curl_exec($ch);
+        $alt_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($alt_code === 200 && $alt_data) {
+            file_put_contents($localPath, $alt_data);
             return true;
         }
 

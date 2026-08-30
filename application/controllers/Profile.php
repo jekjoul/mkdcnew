@@ -357,7 +357,9 @@ class Profile extends MY_Controller
 			'email_verified' => 1
 		]);
 
+		$expires_in = isset($token['expires_in']) ? (int)$token['expires_in'] : 3600;
 		$this->session->set_userdata('google_access_token', $token['access_token']);
+		$this->session->set_userdata('google_token_expires_at', time() + $expires_in);
 
 		// Register to Google Console Audience (Simulate Google API call/log)
 		$this->registerAudienceToConsole($profile);
@@ -378,6 +380,7 @@ class Profile extends MY_Controller
 		]);
 
 		$this->session->unset_userdata('google_access_token');
+		$this->session->unset_userdata('google_token_expires_at');
 		$this->activity_model->add("User #$id disconnected their Google Account.");
 
 		$this->session->set_flashdata('alert-type', 'success');

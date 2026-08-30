@@ -30,7 +30,7 @@ $is_admin_or_staff = (hasPermissions('siswa_edit') || hasPermissions('menu_buku_
                         </div>
                         <h6 class="mb-0 mt-16"><?php echo $row->nama_siswa ?></h6>
                         <span class="text-secondary-light mb-16"><?php echo ($row->nisn ?: '-') . ' / ' . ($row->nipd ?: '-') ?></span><br>
-                        <div class="d-flex align-items-center justify-content-center gap-2 mb-20">
+                        <div class="d-flex align-items-center justify-content-center gap-2 mb-20 flex-wrap">
                             <span class="badge text-sm fw-semibold bg-dark-info-gradient px-20 py-9 radius-4 text-white"><?php echo $row->rombel ?: '-' ?></span>
                             <?php
                             $CI = &get_instance();
@@ -42,6 +42,21 @@ $is_admin_or_staff = (hasPermissions('siswa_edit') || hasPermissions('menu_buku_
                             if ($menginduk):
                             ?>
                                 <span class="badge text-sm fw-semibold bg-warning-focus text-warning-main px-20 py-9 radius-4" data-bs-toggle="tooltip" title="Menginduk di: <?php echo html_escape($menginduk->nama_kelas_jauh) ?>">Menginduk</span>
+                            <?php endif; ?>
+
+                            <?php
+                            $santri_ponpes = null;
+                            if ($CI->db->table_exists('pesantren_rombel_siswa')) {
+                                $santri_ponpes = $CI->db->select('pr.nama_rombel')
+                                    ->from('pesantren_rombel_siswa prs')
+                                    ->join('pesantren_rombel pr', 'pr.id_pesantren_rombel = prs.id_pesantren_rombel')
+                                    ->where('prs.id_siswa', $row->id_siswa)
+                                    ->where('pr.status', 'Aktif')
+                                    ->get()->row();
+                            }
+                            if ($santri_ponpes):
+                            ?>
+                                <span class="badge text-sm fw-semibold bg-teal-100 text-teal-800 px-20 py-9 radius-4" style="background-color: rgba(13, 148, 136, 0.15); color: #0f766e;" data-bs-toggle="tooltip" title="Rombel Ponpes: <?php echo html_escape($santri_ponpes->nama_rombel) ?>">Santri Ponpes</span>
                             <?php endif; ?>
                         </div>
                     </div>

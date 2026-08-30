@@ -186,6 +186,13 @@ class Agenda_pembelajaran_model extends MY_Model
         $this->db->join('ptk ptk_pemilik', 'ptk_pemilik.id_ptk = pm.id_ptk_pemilik', 'left');
         $this->db->join('ptk ptk_takeover', 'ptk_takeover.id_ptk = pm.id_ptk_takeover', 'left');
 
+        // Filter: Hanya tampilkan penugasan yang BELUM dibuat agendanya
+        $this->db->group_start();
+        $this->db->where('pm.judul_agenda IS NULL', NULL, FALSE);
+        $this->db->or_where("TRIM(pm.judul_agenda) = ''", NULL, FALSE);
+        $this->db->group_end();
+        $this->db->where("NOT EXISTS (SELECT 1 FROM agenda_pembelajaran ap WHERE ap.id_pembelajaran_mapel = pm.id_pembelajaran_mapel)", NULL, FALSE);
+
         if (!empty($id_ptk)) {
             $this->db->group_start();
             $this->db->where('pm.id_ptk', (int) $id_ptk);
@@ -392,60 +399,31 @@ class Agenda_pembelajaran_model extends MY_Model
             return true;
         }
 
-        $pengaturan = $this->db->get_where('jadwal_pelajaran_pengaturan', ['id_pembelajaran' => $target_item->id_pembelajaran])->result();
-        if (empty($pengaturan)) {
-            $pengaturan = $this->db->get_where('jadwal_pelajaran_pengaturan', ['id_pembelajaran' => 0])->result();
-        }
-        $pengaturan_by_day = [];
-        foreach ($pengaturan as $p) {
-            $pengaturan_by_day[strtolower($p->hari)] = $p;
-        }
-
+        // Group slots by day
         $slots_by_day = [];
         foreach ($schedules as $sched) {
-            $day_key = strtolower($sched->hari);
-            $slots_by_day[$day_key][] = $sched->slot_ke;
+            $day_key = strtolower(trim($sched->hari));
+            if (!isset($slots_by_day[$day_key])) {
+                $slots_by_day[$day_key] = [];
+            }
+            $slots_by_day[$day_key][] = (int) $sched->slot_ke;
         }
 
         $scheduled_days = [];
         foreach ($slots_by_day as $day_key => $slots) {
             sort($slots);
+            $min_slot = $slots[0];
+            $max_slot = $slots[count($slots) - 1];
             $jumlah_jam = count($slots);
-            $jam_mulai = '';
-            $jam_selesai = '';
-            $p_day = isset($pengaturan_by_day[$day_key]) ? $pengaturan_by_day[$day_key] : null;
 
-            if ($p_day && !empty($p_day->jam_mulai)) {
-                $istirahat = json_decode($p_day->istirahat_json) ?: [];
-                $istirahat_map = [];
-                foreach ($istirahat as $ist) {
-                    $after_slot = isset($ist->after) ? (int)$ist->after : (isset($ist->setelah_jp_ke) ? (int)$ist->setelah_jp_ke : 0);
-                    $durasi = isset($ist->duration) ? (int)$ist->duration : (isset($ist->durasi_menit) ? (int)$ist->durasi_menit : 0);
-                    if ($after_slot > 0) $istirahat_map[$after_slot] = $durasi;
-                }
-
-                $getSlotTime = function($target_slot) use ($p_day, $istirahat_map) {
-                    $time_sec = strtotime($p_day->jam_mulai);
-                    for ($i = 1; $i < $target_slot; $i++) {
-                        $time_sec += ($p_day->menit_jp * 60);
-                        if (isset($istirahat_map[$i])) {
-                            $time_sec += ($istirahat_map[$i] * 60);
-                        }
-                    }
-                    $end_sec = $time_sec + ($p_day->menit_jp * 60);
-                    return [date('H:i', $time_sec), date('H:i', $end_sec)];
-                };
-
-                $start_info = $getSlotTime($slots[0]);
-                $end_info = $getSlotTime($slots[count($slots) - 1]);
-                $jam_mulai = $start_info[0];
-                $jam_selesai = $end_info[1];
-            }
+            $day_name_cap = ucfirst($day_key);
+            $setting = $this->getJadwalPengaturanPembelajaran($target_item->id_pembelajaran, $day_name_cap);
+            $time_range = $this->calculateSlotTimeRange($setting, $min_slot, $max_slot);
 
             $scheduled_days[$day_key] = [
-                'jumlah_jam' => $jumlah_jam,
-                'jam_mulai' => $jam_mulai,
-                'jam_selesai' => $jam_selesai
+                'jumlah_jam'  => $jumlah_jam,
+                'jam_mulai'   => $time_range['jam_mulai'],
+                'jam_selesai' => $time_range['jam_selesai']
             ];
         }
 
@@ -541,60 +519,31 @@ class Agenda_pembelajaran_model extends MY_Model
 
         if (empty($schedules)) return false;
 
-        $pengaturan = $this->db->get_where('jadwal_pelajaran_pengaturan', ['id_pembelajaran' => $item->id_pembelajaran])->result();
-        if (empty($pengaturan)) {
-            $pengaturan = $this->db->get_where('jadwal_pelajaran_pengaturan', ['id_pembelajaran' => 0])->result();
-        }
-        $pengaturan_by_day = [];
-        foreach ($pengaturan as $p) {
-            $pengaturan_by_day[strtolower($p->hari)] = $p;
-        }
-
+        // Group slots by day
         $slots_by_day = [];
         foreach ($schedules as $sched) {
-            $day_key = strtolower($sched->hari);
-            $slots_by_day[$day_key][] = $sched->slot_ke;
+            $day_key = strtolower(trim($sched->hari));
+            if (!isset($slots_by_day[$day_key])) {
+                $slots_by_day[$day_key] = [];
+            }
+            $slots_by_day[$day_key][] = (int) $sched->slot_ke;
         }
 
         $scheduled_days = [];
         foreach ($slots_by_day as $day_key => $slots) {
             sort($slots);
+            $min_slot = $slots[0];
+            $max_slot = $slots[count($slots) - 1];
             $jumlah_jam = count($slots);
-            $jam_mulai = '';
-            $jam_selesai = '';
-            $p_day = isset($pengaturan_by_day[$day_key]) ? $pengaturan_by_day[$day_key] : null;
 
-            if ($p_day && !empty($p_day->jam_mulai)) {
-                $istirahat = json_decode($p_day->istirahat_json) ?: [];
-                $istirahat_map = [];
-                foreach ($istirahat as $ist) {
-                    $after_slot = isset($ist->after) ? (int)$ist->after : (isset($ist->setelah_jp_ke) ? (int)$ist->setelah_jp_ke : 0);
-                    $durasi = isset($ist->duration) ? (int)$ist->duration : (isset($ist->durasi_menit) ? (int)$ist->durasi_menit : 0);
-                    if ($after_slot > 0) $istirahat_map[$after_slot] = $durasi;
-                }
-
-                $getSlotTime = function($target_slot) use ($p_day, $istirahat_map) {
-                    $time_sec = strtotime($p_day->jam_mulai);
-                    for ($i = 1; $i < $target_slot; $i++) {
-                        $time_sec += ($p_day->menit_jp * 60);
-                        if (isset($istirahat_map[$i])) {
-                            $time_sec += ($istirahat_map[$i] * 60);
-                        }
-                    }
-                    $end_sec = $time_sec + ($p_day->menit_jp * 60);
-                    return [date('H:i', $time_sec), date('H:i', $end_sec)];
-                };
-
-                $start_info = $getSlotTime($slots[0]);
-                $end_info = $getSlotTime($slots[count($slots) - 1]);
-                $jam_mulai = $start_info[0];
-                $jam_selesai = $end_info[1];
-            }
+            $day_name_cap = ucfirst($day_key);
+            $setting = $this->getJadwalPengaturanPembelajaran($item->id_pembelajaran, $day_name_cap);
+            $time_range = $this->calculateSlotTimeRange($setting, $min_slot, $max_slot);
 
             $scheduled_days[$day_key] = [
-                'jumlah_jam' => $jumlah_jam,
-                'jam_mulai' => $jam_mulai,
-                'jam_selesai' => $jam_selesai
+                'jumlah_jam'  => $jumlah_jam,
+                'jam_mulai'   => $time_range['jam_mulai'],
+                'jam_selesai' => $time_range['jam_selesai']
             ];
         }
 
@@ -963,5 +912,104 @@ class Agenda_pembelajaran_model extends MY_Model
         $this->db->trans_complete();
 
         return $this->db->trans_status();
+    }
+
+    /**
+     * Get Pengaturan Kerangka Waktu Mingguan untuk suatu pembelajaran dan hari
+     */
+    public function getJadwalPengaturanPembelajaran($id_pembelajaran, $hari)
+    {
+        $setting = null;
+        if ($this->db->table_exists('jadwal_pelajaran_pengaturan')) {
+            $row = null;
+            if ($id_pembelajaran > 0) {
+                $row = $this->db->get_where('jadwal_pelajaran_pengaturan', [
+                    'id_pembelajaran' => (int) $id_pembelajaran,
+                    'hari'            => $hari
+                ])->row();
+            }
+            if (!$row) {
+                $row = $this->db->get_where('jadwal_pelajaran_pengaturan', [
+                    'id_pembelajaran' => 0,
+                    'hari'            => $hari
+                ])->row();
+            }
+
+            if ($row) {
+                $setting = [
+                    'jam_mulai' => !empty($row->jam_mulai) ? substr($row->jam_mulai, 0, 5) : '07:00',
+                    'menit_jp'  => (int) ($row->menit_jp ?: 40),
+                    'jumlah_jp' => (int) ($row->jumlah_jp ?: 8),
+                    'istirahat' => json_decode($row->istirahat_json ?: '[]', true) ?: []
+                ];
+            }
+        }
+
+        if (!$setting) {
+            $setting = [
+                'jam_mulai' => '07:00',
+                'menit_jp'  => 40,
+                'jumlah_jp' => 8,
+                'istirahat' => [['name' => 'Istirahat', 'after' => 4, 'duration' => 20]]
+            ];
+        }
+
+        return $setting;
+    }
+
+    /**
+     * Hitung Waktu Jam Mulai & Jam Selesai berbasis Slot (Min Slot & Max Slot)
+     */
+    public function calculateSlotTimeRange($setting, $min_slot, $max_slot)
+    {
+        $jam_mulai_str = $setting['jam_mulai'];
+        $menit_jp      = (int) $setting['menit_jp'];
+        
+        $breaks = [];
+        if (!empty($setting['istirahat']) && is_array($setting['istirahat'])) {
+            foreach ($setting['istirahat'] as $b) {
+                if (isset($b['after'], $b['duration'])) {
+                    $breaks[(int) $b['after']] = isset($breaks[(int)$b['after']]) ? $breaks[(int)$b['after']] + (int)$b['duration'] : (int)$b['duration'];
+                }
+            }
+        }
+
+        $parts = explode(':', $jam_mulai_str);
+        $start_minutes = ((int) $parts[0] * 60) + (isset($parts[1]) ? (int) $parts[1] : 0);
+
+        // Calculate start time of min_slot
+        $min_start_min = $start_minutes;
+        if (isset($breaks[0])) {
+            $min_start_min += (int) $breaks[0];
+        }
+        for ($i = 1; $i < $min_slot; $i++) {
+            $min_start_min += $menit_jp;
+            if (isset($breaks[$i])) {
+                $min_start_min += (int) $breaks[$i];
+            }
+        }
+
+        // Calculate end time of max_slot
+        $max_end_min = $start_minutes;
+        if (isset($breaks[0])) {
+            $max_end_min += (int) $breaks[0];
+        }
+        for ($i = 1; $i <= $max_slot; $i++) {
+            $max_end_min += $menit_jp;
+            if (isset($breaks[$i]) && $i < $max_slot) {
+                $max_end_min += (int) $breaks[$i];
+            }
+        }
+
+        $h_start = sprintf('%02d', floor($min_start_min / 60));
+        $m_start = sprintf('%02d', $min_start_min % 60);
+
+        $h_end   = sprintf('%02d', floor($max_end_min / 60));
+        $m_end   = sprintf('%02d', $max_end_min % 60);
+
+        return [
+            'jam_mulai'   => $h_start . ':' . $m_start,
+            'jam_selesai' => $h_end . ':' . $m_end
+        ];
     }
 }

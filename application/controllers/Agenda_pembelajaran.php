@@ -93,18 +93,107 @@ class Agenda_pembelajaran extends MY_Controller
         redirect('agenda_pembelajaran/detail/' . $id_pembelajaran_mapel);
     }
 
+    public function generate_semua_agenda()
+    {
+        postAllowed();
+
+        $userId = logged('id');
+        $user = $this->db->get_where('users', ['id' => $userId])->row();
+        $ptk_id = $user ? (int) $user->id_ptk : 0;
+
+        $user_roles = [];
+        foreach ($this->db->get_where('user_roles', ['user_id' => $userId])->result() as $ur) {
+            $r_row = $this->db->get_where('roles', ['id' => $ur->role_id])->row();
+            if ($r_row) {
+                $user_roles[] = strtolower((string) $r_row->title);
+            }
+        }
+        $is_admin = in_array('admin', $user_roles, true) || logged('role') == 1 || hasPermissions('pembelajaran_list');
+
+        $status_tahun = $this->input->post('status_tahun') === 'Nonaktif' ? 'Tidak Aktif' : 'Aktif';
+        $filter_ptk = (!$is_admin && $ptk_id > 0) ? $ptk_id : (int) $this->input->post('id_ptk');
+
+        $available_mapels = $this->agenda_model->getAvailableMapelForGuru($filter_ptk > 0 ? $filter_ptk : null, $status_tahun);
+
+        $generated_count = 0;
+        foreach ($available_mapels as $amp) {
+            // Pastikan belum ada judul agenda
+            if (!empty($amp->judul_agenda)) {
+                continue;
+            }
+
+            if ($amp->semester == '1' || strtolower($amp->semester) == 'ganjil') {
+                $sem_fmt = 'Semester Ganjil';
+            } elseif ($amp->semester == '2' || strtolower($amp->semester) == 'genap') {
+                $sem_fmt = 'Semester Genap';
+            } else {
+                $sem_fmt = 'Semester ' . $amp->semester;
+            }
+            $tp_label = $amp->tahun_pelajaran . ' ' . $sem_fmt;
+            $label_agenda = trim($tp_label . ' - ' . $amp->nama_tingkat . ' ' . $amp->nama_rombel . ' - ' . $amp->nama_mapel);
+
+            $this->db->where('id_pembelajaran_mapel', $amp->id_pembelajaran_mapel);
+            $this->db->update('pembelajaran_mapel', ['judul_agenda' => $label_agenda]);
+            $generated_count++;
+        }
+
+        if ($generated_count > 0) {
+            $this->session->set_flashdata('alert-type', 'success');
+            $this->session->set_flashdata('alert', 'Berhasil men-generate ' . $generated_count . ' Agenda Pembelajaran Baru secara otomatis.');
+        } else {
+            $this->session->set_flashdata('alert-type', 'info');
+            $this->session->set_flashdata('alert', 'Semua penugasan mata pelajaran sudah memiliki agenda pembelajaran (tidak ada yang perlu digenerate).');
+        }
+
+        $redirect_to = $this->input->post('redirect_to');
+        redirect(!empty($redirect_to) ? $redirect_to : ($status_tahun === 'Tidak Aktif' ? 'agenda_pembelajaran/nonaktif' : 'agenda_pembelajaran'));
+    }
+
     public function hapus_header($id_pembelajaran_mapel = 0)
     {
         $id_pembelajaran_mapel = (int) $id_pembelajaran_mapel;
         if ($id_pembelajaran_mapel > 0) {
-            $this->db->where('id_pembelajaran_mapel', $id_pembelajaran_mapel);
-            $this->db->update('pembelajaran_mapel', ['judul_agenda' => NULL]);
+            // Cek apakah ada item agenda yang sudah berstatus 'Terlaksana'
+            $sudah_terlaksana = $this->db->where('id_pembelajaran_mapel', $id_pembelajaran_mapel)
+                ->where('status', 'Terlaksana')
+                ->count_all_results('agenda_pembelajaran');
 
-            $this->db->where('id_pembelajaran_mapel', $id_pembelajaran_mapel);
-            $this->db->delete('agenda_pembelajaran');
+            if ($sudah_terlaksana > 0) {
+                $this->session->set_flashdata('alert-type', 'danger');
+                $this->session->set_flashdata('alert', 'Agenda Pembelajaran tidak dapat dihapus karena terdapat ' . $sudah_terlaksana . ' pertemuan yang sudah berstatus Terlaksana.');
+            } else {
+                // Hapus berkas / media fisik jika ada
+                $items = $this->db->get_where('agenda_pembelajaran', ['id_pembelajaran_mapel' => $id_pembelajaran_mapel])->result();
+                foreach ($items as $item) {
+                    if (!empty($item->media_files)) {
+                        $files = json_decode($item->media_files, true);
+                        if (is_array($files)) {
+                            foreach ($files as $f) {
+                                if (isset($f['file_path']) && file_exists('./' . $f['file_path'])) {
+                                    @unlink('./' . $f['file_path']);
+                                }
+                            }
+                        }
+                    }
+                }
 
-            $this->session->set_flashdata('alert-type', 'success');
-            $this->session->set_flashdata('alert', 'Agenda Pembelajaran berhasil dihapus.');
+                // 1. Reset judul_agenda di pembelajaran_mapel
+                $this->db->where('id_pembelajaran_mapel', $id_pembelajaran_mapel);
+                $this->db->update('pembelajaran_mapel', ['judul_agenda' => NULL]);
+
+                // 2. Hapus seluruh item pertemuan agenda di agenda_pembelajaran
+                $this->db->where('id_pembelajaran_mapel', $id_pembelajaran_mapel);
+                $this->db->delete('agenda_pembelajaran');
+
+                // 3. Hapus data presensi per agenda jika tabel ada
+                if ($this->db->table_exists('agenda_absensi_siswa')) {
+                    $this->db->where('id_pembelajaran_mapel', $id_pembelajaran_mapel);
+                    $this->db->delete('agenda_absensi_siswa');
+                }
+
+                $this->session->set_flashdata('alert-type', 'success');
+                $this->session->set_flashdata('alert', 'Header agenda pembelajaran dan seluruh item pertemuannya berhasil dihapus.');
+            }
         }
 
         $referer = $this->input->server('HTTP_REFERER');
@@ -233,7 +322,11 @@ class Agenda_pembelajaran extends MY_Controller
         $this->page_data['templates'] = $templates;
         $this->page_data['teachers'] = $teachers;
 
-        $this->page_data['back_url'] = url('agenda_pembelajaran');
+        $userId = logged('id');
+        $user = $this->db->get_where('users', ['id' => $userId])->row();
+        $ptk_id = $user ? (int) $user->id_ptk : 0;
+        $is_admin = (logged('role') == 1) || hasPermissions('pembelajaran_list');
+        $this->page_data['back_url'] = (!$is_admin && $ptk_id > 0) ? url('guru/pengaturan_agenda') : url('agenda_pembelajaran');
         $this->page_data['save_agenda_url'] = url('agenda_pembelajaran/simpan_agenda/' . $id_pembelajaran_mapel);
         $this->page_data['update_judul_url'] = url('agenda_pembelajaran/simpan_judul/' . $id_pembelajaran_mapel);
         $this->page_data['takeover_url'] = url('agenda_pembelajaran/takeover/' . $id_pembelajaran_mapel);
@@ -447,7 +540,8 @@ class Agenda_pembelajaran extends MY_Controller
             $this->session->set_flashdata('alert-type', 'danger');
             $this->session->set_flashdata('alert', 'Gagal generate agenda. Pastikan jadwal pelajaran dan hari aktif telah diatur.');
         }
-        redirect('agenda_pembelajaran/detail/' . $id_pembelajaran_mapel);
+        $redirect_to = $this->input->post('redirect_to');
+        redirect(!empty($redirect_to) ? $redirect_to : 'agenda_pembelajaran/detail/' . $id_pembelajaran_mapel);
     }
 
     public function generate_agenda_ai($id_pembelajaran_mapel)

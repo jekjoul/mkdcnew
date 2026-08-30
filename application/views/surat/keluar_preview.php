@@ -814,6 +814,291 @@
                 </div>
             </div>
 
+        <?php elseif ($surat->jenis_template === 'mutasi_keluar_siswa'): ?>
+            <!-- TAMPILAN PRATINJAU & CETAK SURAT KETERANGAN PINDAH/MUTASI KELUAR SISWA -->
+            <?php
+            $payload = json_decode($surat->isi_surat, true) ?: [];
+            $nama_ortu = isset($payload['nama_ortu']) ? $payload['nama_ortu'] : (!empty($surat->nama_ayah) ? $surat->nama_ayah : (!empty($surat->nama_wali) ? $surat->nama_wali : (!empty($surat->nama_ibu) ? $surat->nama_ibu : '-')));
+            $sekolah_tujuan = isset($payload['sekolah_tujuan']) ? $payload['sekolah_tujuan'] : '-';
+            $alasan_mutasi = isset($payload['alasan_mutasi']) ? $payload['alasan_mutasi'] : 'Permintaan Orang Tua';
+            $nama_lembaga_asal = isset($payload['nama_lembaga_asal']) ? $payload['nama_lembaga_asal'] : ($surat->kop_nama_lembaga ?: $surat->nama_lembaga);
+            ?>
+
+            <!-- KOP SURAT DINAMIS -->
+            <header class="kop" style="border-bottom: 3px double #111827; padding-bottom: 10px; margin-bottom: 24px;">
+                <?php if (!empty($surat->nama_kop)): ?>
+                    <?php 
+                    $logo_kop = !empty($surat->kop_logo) ? url('uploads/kop_logo/' . $surat->kop_logo) : url('assets/images/logodc_round.png');
+                    $logo_kop_kanan = !empty($surat->logo_kanan) ? url('uploads/kop_logo/' . $surat->logo_kanan) : url('assets/images/logodc_round.png');
+                    $sz_naungan = $surat->font_size_naungan ?: 11;
+                    $sz_naungan_2 = $surat->font_size_naungan_2 ?: 11;
+                    $sz_lembaga = $surat->font_size_lembaga ?: 18;
+                    $sz_sub = $surat->font_size_sub ?: 13;
+                    $sz_alamat = $surat->font_size_alamat ?: 9;
+                    $transform_text = ($surat->case_style === 'custom') ? 'none' : 'uppercase';
+                    ?>
+                    
+                    <?php if ($surat->layout_style === 'left_logo'): ?>
+                        <table style="width: 100%; border-collapse: collapse; border: 0;">
+                            <tr>
+                                <td style="width: 80px; vertical-align: middle; text-align: left; padding-right: 15px; border: 0;">
+                                    <img src="<?php echo $logo_kop ?>" alt="Logo" style="max-width: 90px; max-height: 90px;">
+                                </td>
+                                <td style="vertical-align: middle; text-align: left; border: 0;">
+                                    <?php if (!empty($surat->naungan)): ?>
+                                        <div style="font-size: <?php echo $sz_naungan ?>px; font-weight: 550; text-transform: <?php echo $transform_text ?>;"><?php echo html_escape($surat->naungan) ?></div>
+                                    <?php endif; ?>
+                                    <?php if (!empty($surat->naungan_2)): ?>
+                                        <div style="font-size: <?php echo $sz_naungan_2 ?>px; font-weight: 550; text-transform: <?php echo $transform_text ?>;"><?php echo html_escape($surat->naungan_2) ?></div>
+                                    <?php endif; ?>
+                                    <div style="font-size: <?php echo $sz_lembaga ?>px; font-weight: bold; text-transform: <?php echo $transform_text ?>;"><?php echo html_escape($surat->kop_nama_lembaga ?: $surat->nama_lembaga) ?></div>
+                                    <?php if (!empty($surat->sub_nama)): ?>
+                                        <div style="font-size: <?php echo $sz_sub ?>px; font-weight: bold; text-transform: <?php echo $transform_text ?>;"><?php echo html_escape($surat->sub_nama) ?></div>
+                                    <?php endif; ?>
+                                    <?php if (!empty($surat->alamat_kop)): ?>
+                                        <div style="font-size: <?php echo $sz_alamat ?>px; color: #4b5563;"><?php echo html_escape($surat->alamat_kop) ?></div>
+                                    <?php endif; ?>
+                                    <?php if (!empty($surat->kontak)): ?>
+                                        <div style="font-size: <?php echo $sz_alamat ?>px; color: #4b5563;"><?php echo html_escape($surat->kontak) ?></div>
+                                    <?php endif; ?>
+                                </td>
+                            </tr>
+                        </table>
+                    <?php elseif ($surat->layout_style === 'left_logo_center_text'): ?>
+                        <table style="width: 100%; border-collapse: collapse; border: 0;">
+                            <tr>
+                                <td style="width: 75px; vertical-align: middle; text-align: left; padding-right: 10px; border: 0;">
+                                    <img src="<?php echo $logo_kop ?>" alt="Logo Kiri" style="max-width: 90px; max-height: 90px;">
+                                </td>
+                                <td style="vertical-align: middle; text-align: center; border: 0;">
+                                    <?php if (!empty($surat->naungan)): ?>
+                                        <div style="font-size: <?php echo $sz_naungan ?>px; font-weight: 550; text-transform: <?php echo $transform_text ?>;"><?php echo html_escape($surat->naungan) ?></div>
+                                    <?php endif; ?>
+                                    <?php if (!empty($surat->naungan_2)): ?>
+                                        <div style="font-size: <?php echo $sz_naungan_2 ?>px; font-weight: 550; text-transform: <?php echo $transform_text ?>;"><?php echo html_escape($surat->naungan_2) ?></div>
+                                    <?php endif; ?>
+                                    <div style="font-size: <?php echo $sz_lembaga ?>px; font-weight: bold; text-transform: <?php echo $transform_text ?>;"><?php echo html_escape($surat->kop_nama_lembaga ?: $surat->nama_lembaga) ?></div>
+                                    <?php if (!empty($surat->sub_nama)): ?>
+                                        <div style="font-size: <?php echo $sz_sub ?>px; font-weight: bold; text-transform: <?php echo $transform_text ?>;"><?php echo html_escape($surat->sub_nama) ?></div>
+                                    <?php endif; ?>
+                                    <?php if (!empty($surat->alamat_kop)): ?>
+                                        <div style="font-size: <?php echo $sz_alamat ?>px; color: #4b5563;"><?php echo html_escape($surat->alamat_kop) ?></div>
+                                    <?php endif; ?>
+                                    <?php if (!empty($surat->kontak)): ?>
+                                        <div style="font-size: <?php echo $sz_alamat ?>px; color: #4b5563;"><?php echo html_escape($surat->kontak) ?></div>
+                                    <?php endif; ?>
+                                </td>
+                            </tr>
+                        </table>
+                    <?php elseif ($surat->layout_style === 'double_logo'): ?>
+                        <table style="width: 100%; border-collapse: collapse; border: 0;">
+                            <tr>
+                                <td style="width: 65px; vertical-align: middle; text-align: left; padding-right: 10px; border: 0;">
+                                    <img src="<?php echo $logo_kop ?>" alt="Logo Kiri" style="max-width: 85px; max-height: 85px;">
+                                </td>
+                                <td style="vertical-align: middle; text-align: center; border: 0;">
+                                    <?php if (!empty($surat->naungan)): ?>
+                                        <div style="font-size: <?php echo $sz_naungan ?>px; font-weight: 550; text-transform: <?php echo $transform_text ?>;"><?php echo html_escape($surat->naungan) ?></div>
+                                    <?php endif; ?>
+                                    <?php if (!empty($surat->naungan_2)): ?>
+                                        <div style="font-size: <?php echo $sz_naungan_2 ?>px; font-weight: 550; text-transform: <?php echo $transform_text ?>;"><?php echo html_escape($surat->naungan_2) ?></div>
+                                    <?php endif; ?>
+                                    <div style="font-size: <?php echo $sz_lembaga ?>px; font-weight: bold; text-transform: <?php echo $transform_text ?>;"><?php echo html_escape($surat->kop_nama_lembaga ?: $surat->nama_lembaga) ?></div>
+                                    <?php if (!empty($surat->sub_nama)): ?>
+                                        <div style="font-size: <?php echo $sz_sub ?>px; font-weight: bold; text-transform: <?php echo $transform_text ?>;"><?php echo html_escape($surat->sub_nama) ?></div>
+                                    <?php endif; ?>
+                                    <?php if (!empty($surat->alamat_kop)): ?>
+                                        <div style="font-size: <?php echo $sz_alamat ?>px; color: #4b5563;"><?php echo html_escape($surat->alamat_kop) ?></div>
+                                    <?php endif; ?>
+                                    <?php if (!empty($surat->kontak)): ?>
+                                        <div style="font-size: <?php echo $sz_alamat ?>px; color: #4b5563;"><?php echo html_escape($surat->kontak) ?></div>
+                                    <?php endif; ?>
+                                </td>
+                                <td style="width: 65px; vertical-align: middle; text-align: right; padding-left: 10px; border: 0;">
+                                    <img src="<?php echo $logo_kop_kanan ?>" alt="Logo Kanan" style="max-width: 85px; max-height: 85px;">
+                                </td>
+                            </tr>
+                        </table>
+                    <?php else: ?>
+                        <!-- Center Layout -->
+                        <div style="text-align: center; width: 100%;">
+                            <?php if (!empty($surat->naungan)): ?>
+                                <div style="font-size: <?php echo $sz_naungan ?>px; font-weight: 550; text-transform: <?php echo $transform_text ?>;"><?php echo html_escape($surat->naungan) ?></div>
+                            <?php endif; ?>
+                            <?php if (!empty($surat->naungan_2)): ?>
+                                <div style="font-size: <?php echo $sz_naungan_2 ?>px; font-weight: 550; text-transform: <?php echo $transform_text ?>;"><?php echo html_escape($surat->naungan_2) ?></div>
+                            <?php endif; ?>
+                            <div style="font-size: <?php echo $sz_lembaga ?>px; font-weight: bold; text-transform: <?php echo $transform_text ?>;"><?php echo html_escape($surat->kop_nama_lembaga ?: $surat->nama_lembaga) ?></div>
+                            <?php if (!empty($surat->sub_nama)): ?>
+                                <div style="font-size: <?php echo $sz_sub ?>px; font-weight: bold; text-transform: <?php echo $transform_text ?>;"><?php echo html_escape($surat->sub_nama) ?></div>
+                            <?php endif; ?>
+                            <?php if (!empty($surat->alamat_kop)): ?>
+                                <div style="font-size: <?php echo $sz_alamat ?>px; color: #4b5563;"><?php echo html_escape($surat->alamat_kop) ?></div>
+                            <?php endif; ?>
+                            <?php if (!empty($surat->kontak)): ?>
+                                <div style="font-size: <?php echo $sz_alamat ?>px; color: #4b5563;"><?php echo html_escape($surat->kontak) ?></div>
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
+                <?php else: ?>
+                    <table style="width: 100%; border-collapse: collapse; border: 0;">
+                        <tr>
+                            <td style="width: 75px; vertical-align: middle; text-align: left; padding-right: 10px; border: 0;">
+                                <img src="<?php echo url('assets/images/logodc_round.png') ?>" style="max-width: 80px; max-height: 80px;">
+                            </td>
+                            <td style="vertical-align: middle; text-align: center; border: 0; line-height: 1.3;">
+                                <div style="font-size: 14pt; font-weight: bold; text-transform: uppercase;"><?php echo html_escape($surat->nama_lembaga) ?></div>
+                                <div style="font-size: 8.5pt; font-weight: normal;"><?php echo html_escape($surat->alamat_lembaga ?: 'Kabupaten Ciamis') ?></div>
+                            </td>
+                            <td style="width: 75px; vertical-align: middle; text-align: right; padding-left: 10px; border: 0;">
+                                <img src="<?php echo url('assets/images/logodc_round.png') ?>" style="max-width: 75px; max-height: 75px;">
+                            </td>
+                        </tr>
+                    </table>
+                <?php endif; ?>
+            </header>
+
+            <?php 
+            $raw_lembaga = $nama_lembaga_asal ?: ($surat->kop_nama_lembaga ?: $surat->nama_lembaga);
+            $words_l = explode(' ', trim($raw_lembaga));
+            $formatted_words_l = [];
+            foreach ($words_l as $wl) {
+                $ul = strtoupper($wl);
+                if (in_array($ul, ['SMP', 'SMA', 'SMK', 'MTS', 'MA', 'SD', 'MI', 'PPMK', 'SMPMK', 'SMAMK'])) {
+                    $formatted_words_l[] = $ul;
+                } else {
+                    $formatted_words_l[] = ucfirst(strtolower($wl));
+                }
+            }
+            $nama_lembaga_formatted = implode(' ', $formatted_words_l);
+
+            $ptk_first = (!empty($surat->penandatangan) && isset($surat->penandatangan[0])) ? $surat->penandatangan[0] : null;
+            $jabatan_ptk = $ptk_first ? ($ptk_first->jabatan ?: 'Kepala Sekolah') : 'Kepala Sekolah';
+            $jabatan_clean = trim(rtrim($jabatan_ptk, ','));
+            if (empty($jabatan_clean)) {
+                $jabatan_clean = 'Kepala Sekolah';
+            }
+            ?>
+
+            <div style="text-align: center; margin-top: 24px; margin-bottom: 35px;">
+                <h3 style="margin: 0; font-size: 14pt; font-weight: bold; text-decoration: underline; text-transform: uppercase; font-family: 'Times New Roman', serif;">SURAT KETERANGAN PINDAH/MUTASI</h3>
+                <div style="font-size: 12pt; margin-top: 4px;">Nomor : <?php echo $surat->nomor_surat ?></div>
+            </div>
+            
+            <div style="font-size: 12pt; line-height: 1.6; text-align: justify; text-indent: 36pt; margin-bottom: 16px;">
+                Yang bertanda tangan dibawah ini, <?php echo html_escape($jabatan_clean) ?> <?php echo html_escape($nama_lembaga_formatted) ?> menerangkan bahwa :
+            </div>
+
+            <table style="width: 90%; margin-left: 50px; margin-bottom: 20px; font-size: 16px; line-height: 1.8; border-collapse: collapse;">
+                <tr>
+                    <td style="width: 190px; vertical-align: top;">Nama</td>
+                    <td style="width: 15px; vertical-align: top;">:</td>
+                    <td style="font-weight: bold; vertical-align: top;"><?php echo html_escape(@$surat->nama_siswa ?: '-') ?></td>
+                </tr>
+                <tr>
+                    <td style="vertical-align: top;">Tempat tanggal lahir</td>
+                    <td style="vertical-align: top;">:</td>
+                    <td style="vertical-align: top;">
+                        <?php 
+                        $tgl_str = '-';
+                        if (!empty($surat->tanggal_lahir)) {
+                            $months = [1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+                            $t = strtotime($surat->tanggal_lahir);
+                            $m = (int)date('n', $t);
+                            $tgl_str = date('d', $t) . ' ' . (isset($months[$m]) ? $months[$m] : date('F', $t)) . ' ' . date('Y', $t);
+                        }
+                        $tempat = !empty($surat->tempat_lahir) ? $surat->tempat_lahir : '-';
+                        echo html_escape($tempat . ', ' . $tgl_str);
+                        ?>
+                    </td>
+                </tr>
+                <tr>
+                    <td style="vertical-align: top;">Kelas</td>
+                    <td style="vertical-align: top;">:</td>
+                    <td style="vertical-align: top;"><?php echo html_escape(@$surat->rombel ?: '-') ?></td>
+                </tr>
+                <tr>
+                    <td style="vertical-align: top;">NISN</td>
+                    <td style="vertical-align: top;">:</td>
+                    <td style="vertical-align: top;"><?php echo html_escape(@$surat->nisn ?: '-') ?></td>
+                </tr>
+                <tr>
+                    <td style="vertical-align: top;">Nama Orang Tua/Wali</td>
+                    <td style="vertical-align: top;">:</td>
+                    <td style="vertical-align: top;"><?php echo html_escape($nama_ortu ?: '-') ?></td>
+                </tr>
+            </table>
+
+            <div style="font-size: 12pt; line-height: 1.6; text-align: justify; text-indent: 36pt; margin-bottom: 16px;">
+                Menerangkan bahwa nama tersebut di atas, Pindah/Mutasi dari <strong><?php echo html_escape($nama_lembaga_formatted) ?></strong> ke <strong><?php echo html_escape($sekolah_tujuan) ?></strong> dengan alasan <?php echo html_escape($alasan_mutasi) ?>.
+            </div>
+            <div style="font-size: 12pt; line-height: 1.6; text-align: justify; text-indent: 36pt; margin-bottom: 35px;">
+                Demikian Surat Keterangan ini kami buat dengan sebenarnya, dan diberikan kepada yang bersangkutan dipergunakan sebaik-baiknya.
+            </div>
+
+            <!-- TTD Section dengan TTD Digital Overlay Behind/Over Text & Nama Huruf Kapital Semua -->
+            <?php 
+            $months = [1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+            $ts = strtotime($surat->tanggal_surat);
+            $ms = (int)date('n', $ts);
+            $tgl_surat_str = date('d', $ts) . ' ' . (isset($months[$ms]) ? $months[$ms] : date('F', $ts)) . ' ' . date('Y', $ts);
+            
+            $ptk_first = (!empty($surat->penandatangan) && isset($surat->penandatangan[0])) ? $surat->penandatangan[0] : null;
+            $jabatan_ptk = $ptk_first ? ($ptk_first->jabatan ?: 'Kepala Sekolah,') : 'Kepala Sekolah,';
+            
+            if ($ptk_first) {
+                $g_depan = !empty($ptk_first->gelar_depan) ? trim($ptk_first->gelar_depan) . ' ' : '';
+                $g_belakang = !empty($ptk_first->gelar_belakang) ? ', ' . trim($ptk_first->gelar_belakang) : '';
+                $nama_ptk_only = mb_strtoupper(trim($ptk_first->nama_ptk), 'UTF-8');
+                $nama_ptk_full = $g_depan . $nama_ptk_only . $g_belakang;
+            } else {
+                $g_depan = !empty($surat->kepsek_gelar_depan) ? trim($surat->kepsek_gelar_depan) . ' ' : '';
+                $g_belakang = !empty($surat->kepsek_gelar_belakang) ? ', ' . trim($surat->kepsek_gelar_belakang) : '';
+                $nama_ptk_only = mb_strtoupper(trim($surat->nama_kepsek ?: 'Kepala Sekolah'), 'UTF-8');
+                $nama_ptk_full = $g_depan . $nama_ptk_only . $g_belakang;
+            }
+
+            $niy_ptk = $ptk_first ? ($ptk_first->niy ?: ($ptk_first->nik ?: '-')) : '-';
+
+            $raw_kab = !empty($surat->kabupaten_lembaga) ? trim($surat->kabupaten_lembaga) : 'Ciamis';
+            if (is_numeric($raw_kab)) {
+                $reg_k = $this->db->get_where('reg_kabupaten', ['id_kab' => $raw_kab])->row();
+                if ($reg_k && !empty($reg_k->nama)) {
+                    $raw_kab = $reg_k->nama;
+                }
+            }
+            $clean_kab = preg_replace('/^(KAB\.?|KABUPATEN|KOTA)\s+/i', '', trim($raw_kab));
+            $default_kab_formatted = ucwords(strtolower($clean_kab ?: 'Ciamis'));
+            ?>
+            <div style="float: right; width: 280px; text-align: left; font-size: 11pt; line-height: 1.4; margin-bottom: 30px; position: relative;">
+                <!-- Image TTD Digital Overlay Behind / Over Text -->
+                <?php if ($surat->tipe_ttd === 'digital' && !empty($surat->file_ttd_digital) && file_exists(FCPATH . 'uploads/ttd/' . $surat->file_ttd_digital)): ?>
+                    <img src="<?php echo url('uploads/ttd/' . $surat->file_ttd_digital) ?>" style="position: absolute; left: -35px; top: 15px; width: 190px; max-height: 120px; object-fit: contain; pointer-events: none; z-index: 1; opacity: 0.92;" alt="TTD Digital">
+                <?php endif; ?>
+
+                <div style="position: relative; z-index: 2;">
+                    <div><?php echo html_escape($default_kab_formatted) ?>, <?php echo $tgl_surat_str ?></div>
+                    <div><?php echo html_escape(rtrim($jabatan_ptk, ',')) ?>,</div>
+                    
+                    <div style="height: 65px;"></div>
+
+                    <div style="font-weight: bold; text-decoration: underline;"><?php echo html_escape($nama_ptk_full) ?></div>
+                    <div>NIY. <?php echo html_escape($niy_ptk) ?></div>
+                </div>
+            </div>
+
+            <div style="clear: both;"></div>
+
+            <!-- Footer Dokumen (Fixed di Paling Bawah Kertas, Tanpa Garis, Teks Abu-abu, plus Nomor Surat) -->
+            <div class="qr-footer-fixed" style="position: absolute; bottom: 15mm; left: 22mm; right: 22mm; border-top: none; padding-top: 0; display: flex; align-items: center; gap: 14px;">
+                <img src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=<?php echo rawurlencode($validasi_url) ?>" style="width: 48px; height: 48px;" alt="QR Validasi">
+                <div style="font-size: 7pt; color: #8f95a0ff; line-height: 1.2; font-family: Arial, sans-serif;">
+                    <div><strong>Dokumen ini dikeluarkan dan diarsipkan melalui Aplikasi Miftahul Khoer Data Center.</strong></div>
+                    <div>Validasi surat melalui Scan QR Code disamping.</div>
+                    <div>Nomor: <?php echo html_escape($surat->nomor_surat) ?></div>
+                </div>
+            </div>
+
         <?php else: ?>
             <!-- TAMPILAN PRATINJAU SURAT OTOMATIS -->
             <header class="kop">

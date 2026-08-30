@@ -316,7 +316,7 @@
   --white: var(--base);
   --bg-color: var(--neutral-200);
   --text-primary-light: var(--neutral-900);
-  --text-secondary-light: var(--neutral-600);
+  --text-secondary-light: #D6D6D6;
   --text-secondary-dark: var(--neutral-300);
   --input-form-light: var(--neutral-300);
   --input-form-dark: var(--neutral-500);
@@ -331,7 +331,7 @@
   --white: var(--dark-2);
   --bg-color: var(--dark-1);
   --text-primary-light: var(--base);
-  --text-secondary-light: #D1D5DB;
+  --text-secondary-light: #D6D6D6;
   --text-secondary-dark: var(--dark-2);
   --input-form-light: #6B7280;
   --input-form-dark: #D1D5DB;
@@ -1513,7 +1513,7 @@ th {
 }
 
 .text-secondary-light {
-  color: var(--text-secondary-light);
+  color: #D6D6D6 !important;
 }
 
 .text-secondary-dark {
