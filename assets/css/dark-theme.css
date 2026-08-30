@@ -197,15 +197,12 @@ html[data-theme="dark"] b {
 }
 
 html[data-theme="dark"] .text-secondary,
+html[data-theme="dark"] .text-secondary-light,
 html[data-theme="dark"] .text-neutral-600,
 html[data-theme="dark"] .text-neutral-500,
 html[data-theme="dark"] .text-muted,
 html[data-theme="dark"] p {
     color: #94a3b8 !important;
-}
-
-html[data-theme="dark"] .text-secondary-light {
-    color: #D6D6D6 !important;
 }
 
 html[data-theme="dark"] a {
@@ -657,10 +654,7 @@ html[data-theme="dark"] #tableRekapAbsensiGuru td span.fw-semibold {
 
 /* Sub-labels in Meta Info & Tables */
 html[data-theme="dark"] .text-secondary-light,
-html[data-theme="dark"] .text-xs.text-secondary-light {
-    color: #D6D6D6 !important;
-}
-
+html[data-theme="dark"] .text-xs.text-secondary-light,
 html[data-theme="dark"] .text-muted {
     color: #cbd5e1 !important;
 }
