@@ -1034,6 +1034,12 @@ class Surat extends MY_Controller
             return;
         }
 
+        // Jika surat dibuat dari template Mutasi Keluar Siswa
+        if ($row->jenis_template === 'mutasi_keluar_siswa') {
+            redirect('surat/mutasi_keluar_siswa/' . $id);
+            return;
+        }
+
         // Jika surat memiliki id_template_surat dengan target_url
         if (!empty($row->id_template_surat)) {
             $tmpl = $this->db->get_where('surat_template', ['id_template_surat' => $row->id_template_surat])->row();
@@ -1167,7 +1173,7 @@ class Surat extends MY_Controller
         }
 
         // Filter siswa berdasarkan id_lembaga
-        $this->db->select('s.id_siswa, s.nama_siswa, s.nisn, s.nipd, s.rombel, s.tempat_lahir, s.tanggal_lahir');
+        $this->db->select('s.id_siswa, s.nama_siswa, s.nisn, s.nipd, s.rombel, s.tempat_lahir, s.tanggal_lahir, s.nama_ayah, s.nama_wali, s.nama_ibu');
         $this->db->from('siswa s');
         $this->db->where('s.status_keaktifan', 'Aktif');
 
@@ -1186,7 +1192,7 @@ class Surat extends MY_Controller
         $siswa_list = ($siswa_query && is_object($siswa_query)) ? $siswa_query->result() : [];
 
         if (empty($siswa_list)) {
-            $this->db->select('s.id_siswa, s.nama_siswa, s.nisn, s.nipd, s.rombel, s.tempat_lahir, s.tanggal_lahir');
+            $this->db->select('s.id_siswa, s.nama_siswa, s.nisn, s.nipd, s.rombel, s.tempat_lahir, s.tanggal_lahir, s.nama_ayah, s.nama_wali, s.nama_ibu');
             $this->db->from('siswa s');
             $this->db->where('s.status_keaktifan', 'Aktif');
             $this->db->order_by('s.nama_siswa', 'ASC');
@@ -1207,10 +1213,179 @@ class Surat extends MY_Controller
         $this->load->view('surat/form_keterangan_siswa_aktif', $this->page_data);
     }
 
+    public function mutasi_keluar_siswa($id = null)
+    {
+        $this->init_db();
+
+        $surat_edit = null;
+        $selected_penandatangan = [];
+        $penandatangan_jabatan_map = [];
+
+        if ($id) {
+            $surat_edit = $this->db->get_where('surat_keluar', ['id_surat_keluar' => (int)$id])->row();
+            if ($surat_edit) {
+                $penandatangan = $this->db->get_where('surat_keluar_penandatangan', ['id_surat_keluar' => (int)$id])->result();
+                foreach ($penandatangan as $p) {
+                    $selected_penandatangan[] = $p->id_ptk;
+                    $penandatangan_jabatan_map[$p->id_ptk] = $p->jabatan;
+                }
+            }
+        }
+
+        $page_title = $surat_edit ? 'Edit Surat Keterangan Pindah/Mutasi Siswa' : 'Buat Surat Keterangan Pindah/Mutasi Siswa';
+        $this->setPage($page_title, 'surat/mutasi_keluar_siswa', 'solar:document-bold-linear');
+        $this->setKeluarOptions();
+
+        $id_lembaga = $surat_edit ? (int)$surat_edit->id_lembaga : (int)$this->input->get('id_lembaga');
+        
+        $selected_lembaga = null;
+        if ($id_lembaga > 0) {
+            $selected_lembaga = $this->db->get_where('lembaga', ['id_lembaga' => $id_lembaga])->row();
+        }
+        if (!$selected_lembaga) {
+            $selected_lembaga = $this->db->get('lembaga')->row();
+            $id_lembaga = $selected_lembaga ? (int)$selected_lembaga->id_lembaga : 1;
+        }
+
+        if ($selected_lembaga && !empty($selected_lembaga->kabupaten) && is_numeric($selected_lembaga->kabupaten)) {
+            $reg_k = $this->db->get_where('reg_kabupaten', ['id_kab' => $selected_lembaga->kabupaten])->row();
+            if ($reg_k && !empty($reg_k->nama)) {
+                $selected_lembaga->kabupaten = $reg_k->nama;
+            }
+        }
+
+        // Cari Kode Surat untuk lembaga yang dipilih
+        $kode_surat_selected = null;
+        if ($surat_edit && !empty($surat_edit->id_kode_surat)) {
+            $kode_surat_selected = $this->db->get_where('surat_kode', ['id_kode_surat' => $surat_edit->id_kode_surat])->row();
+        }
+        if (!$kode_surat_selected) {
+            $kode_surat_selected = $this->db->get_where('surat_kode', ['id_lembaga' => $id_lembaga, 'status' => 'Aktif'])->row();
+        }
+        if (!$kode_surat_selected) {
+            $kode_surat_selected = $this->db->get_where('surat_kode', ['status' => 'Aktif'])->row();
+        }
+
+        // Cari Kop Surat untuk lembaga yang dipilih
+        $kop_selected = null;
+        if ($surat_edit && !empty($surat_edit->id_kop_surat)) {
+            $kop_selected = $this->db->get_where('surat_kop', ['id_kop_surat' => $surat_edit->id_kop_surat])->row();
+        }
+        if (!$kop_selected && $this->db->field_exists('id_lembaga', 'surat_kop')) {
+            $kop_selected = $this->db->get_where('surat_kop', ['id_lembaga' => $id_lembaga, 'status' => 'Aktif'])->row();
+        }
+        
+        if (!$kop_selected && $selected_lembaga) {
+            $singkatan = trim($selected_lembaga->nama_lembaga_singkat);
+            $nama_lg = trim($selected_lembaga->nama_lembaga);
+            $bentuk = trim($selected_lembaga->bentuk_pendidikan);
+
+            $all_kops_query = $this->db->get_where('surat_kop', ['status' => 'Aktif']);
+            $all_kops = ($all_kops_query && is_object($all_kops_query)) ? $all_kops_query->result() : [];
+            foreach ($all_kops as $kp) {
+                if (($singkatan && stripos($kp->nama_kop, $singkatan) !== false) ||
+                    ($nama_lg && stripos($kp->nama_kop, $nama_lg) !== false) ||
+                    ($nama_lg && stripos($kp->nama_lembaga, $nama_lg) !== false) ||
+                    ($bentuk && stripos($kp->nama_kop, $bentuk) !== false) ||
+                    ($bentuk && stripos($kp->nama_lembaga, $bentuk) !== false)) {
+                    $kop_selected = $kp;
+                    break;
+                }
+            }
+        }
+
+        if (!$kop_selected) {
+            $kop_selected = $this->db->get_where('surat_kop', ['status' => 'Aktif'])->row();
+        }
+
+        // Filter siswa yang sudah berstatus alumni dengan status mutasi / pindah / keluar
+        $siswa_list = [];
+        if ($this->db->table_exists('alumni')) {
+            $this->db->select('a.id_alumni, a.id_siswa_asal, a.nama_siswa, a.nisn, a.nipd, a.rombel, a.rombel_terakhir, a.sekolah_terakhir, a.tempat_lahir, a.tanggal_lahir, a.nama_ayah, a.nama_wali, a.nama_ibu, a.status_alumni, a.status_keaktifan');
+            $this->db->from('alumni a');
+            
+            // Filter status mutasi / keluar / pindah
+            $this->db->group_start();
+            $this->db->where("LOWER(TRIM(a.status_alumni)) IN ('mutasi', 'pindah', 'keluar')", null, false);
+            $this->db->or_where("LOWER(TRIM(a.status_keaktifan)) IN ('mutasi', 'pindah', 'keluar')", null, false);
+            $this->db->group_end();
+
+            // Filter lembaga jika ada
+            if ($id_lembaga > 0 && $selected_lembaga) {
+                $singkatan = strtoupper(trim($selected_lembaga->nama_lembaga_singkat));
+                $nama_lg = strtolower(trim($selected_lembaga->nama_lembaga));
+
+                $this->db->group_start();
+                $this->db->like('LOWER(a.sekolah_terakhir)', $nama_lg);
+                if ($singkatan) {
+                    $this->db->or_like('a.sekolah_terakhir', $singkatan);
+                }
+                if ($singkatan === 'SMPMK') {
+                    $this->db->or_like('LOWER(a.sekolah_terakhir)', 'smp');
+                    $this->db->or_like('a.rombel_terakhir', 'VII');
+                    $this->db->or_like('a.rombel_terakhir', 'VIII');
+                    $this->db->or_like('a.rombel_terakhir', 'IX');
+                    $this->db->or_like('a.rombel', 'VII');
+                    $this->db->or_like('a.rombel', 'VIII');
+                    $this->db->or_like('a.rombel', 'IX');
+                } elseif ($singkatan === 'SMAMK') {
+                    $this->db->or_like('LOWER(a.sekolah_terakhir)', 'sma');
+                    $this->db->or_like('a.rombel_terakhir', 'X');
+                    $this->db->or_like('a.rombel_terakhir', 'XI');
+                    $this->db->or_like('a.rombel_terakhir', 'XII');
+                    $this->db->or_like('a.rombel', 'X');
+                    $this->db->or_like('a.rombel', 'XI');
+                    $this->db->or_like('a.rombel', 'XII');
+                } elseif ($singkatan === 'PPMK') {
+                    $this->db->or_like('LOWER(a.sekolah_terakhir)', 'pondok');
+                    $this->db->or_like('LOWER(a.sekolah_terakhir)', 'pesantren');
+                }
+                $this->db->or_where('a.sekolah_terakhir IS NULL', null, false);
+                $this->db->or_where("a.sekolah_terakhir = ''", null, false);
+                $this->db->group_end();
+            }
+
+            $this->db->order_by('a.nama_siswa', 'ASC');
+            $get_siswa = $this->db->get();
+            $siswa_list = ($get_siswa && is_object($get_siswa)) ? $get_siswa->result() : [];
+
+            // Fallback: Jika filter lembaga kosong, ambil semua alumni mutasi/keluar/pindah
+            if (empty($siswa_list)) {
+                $this->db->select('a.id_alumni, a.id_siswa_asal, a.nama_siswa, a.nisn, a.nipd, a.rombel, a.rombel_terakhir, a.sekolah_terakhir, a.tempat_lahir, a.tanggal_lahir, a.nama_ayah, a.nama_wali, a.nama_ibu, a.status_alumni, a.status_keaktifan');
+                $this->db->from('alumni a');
+                $this->db->group_start();
+                $this->db->where("LOWER(TRIM(a.status_alumni)) IN ('mutasi', 'pindah', 'keluar')", null, false);
+                $this->db->or_where("LOWER(TRIM(a.status_keaktifan)) IN ('mutasi', 'pindah', 'keluar')", null, false);
+                $this->db->group_end();
+                $this->db->order_by('a.nama_siswa', 'ASC');
+                $get_fallback = $this->db->get();
+                $siswa_list = ($get_fallback && is_object($get_fallback)) ? $get_fallback->result() : [];
+            }
+        }
+
+        $this->page_data['row'] = $surat_edit;
+        $this->page_data['selected_lembaga'] = $selected_lembaga;
+        $this->page_data['id_lembaga_aktif'] = $id_lembaga;
+        $this->page_data['kode_surat_selected'] = $kode_surat_selected;
+        $this->page_data['kop_selected'] = $kop_selected;
+        $this->page_data['siswa_list'] = $siswa_list;
+        $this->page_data['selected_penandatangan'] = $selected_penandatangan;
+        $this->page_data['penandatangan_jabatan_map'] = $penandatangan_jabatan_map;
+        $this->page_data['lembaga_list'] = $this->db->order_by('nama_lembaga', 'ASC')->get('lembaga')->result();
+
+        $this->load->view('surat/form_mutasi_keluar_siswa', $this->page_data);
+    }
+
     public function get_siswa_detail_ajax()
     {
         $id_siswa = (int) $this->input->get('id_siswa');
         $siswa = $this->db->get_where('siswa', ['id_siswa' => $id_siswa])->row();
+        if (!$siswa && $this->db->table_exists('alumni')) {
+            $siswa = $this->db->get_where('alumni', ['id_alumni' => $id_siswa])->row();
+            if (!$siswa) {
+                $siswa = $this->db->get_where('alumni', ['id_siswa_asal' => $id_siswa])->row();
+            }
+        }
         if ($siswa) {
             $months = [1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
             $tgl_str = '-';
@@ -1220,15 +1395,18 @@ class Surat extends MY_Controller
                 $tgl_str = date('d', $t) . ' ' . (isset($months[$m]) ? $months[$m] : date('F', $t)) . ' ' . date('Y', $t);
             }
             $ttl_formatted = ($siswa->tempat_lahir ?: '-') . ', ' . $tgl_str;
+            $nama_ortu = !empty($siswa->nama_ayah) ? $siswa->nama_ayah : (!empty($siswa->nama_wali) ? $siswa->nama_wali : (!empty($siswa->nama_ibu) ? $siswa->nama_ibu : '-'));
+            $rombel_name = !empty($siswa->rombel_terakhir) ? $siswa->rombel_terakhir : (!empty($siswa->rombel) ? $siswa->rombel : '-');
 
             $this->output->set_content_type('application/json')->set_output(json_encode([
                 'success' => true,
                 'nama_siswa' => $siswa->nama_siswa,
                 'nisn' => $siswa->nisn ?: '-',
-                'rombel' => $siswa->rombel ?: '-',
+                'rombel' => $rombel_name,
                 'tempat_lahir' => $siswa->tempat_lahir ?: '-',
                 'tanggal_lahir' => $siswa->tanggal_lahir,
-                'ttl_formatted' => $ttl_formatted
+                'ttl_formatted' => $ttl_formatted,
+                'nama_ortu' => $nama_ortu
             ]));
         } else {
             $this->output->set_content_type('application/json')->set_output(json_encode(['success' => false]));
@@ -1271,7 +1449,26 @@ class Surat extends MY_Controller
         }
 
         $tujuan = post('tujuan_surat') ?: 'Siswa Bersangkutan';
-        $perihal = post('perihal') ?: ($jenis_template === 'keterangan_siswa_aktif' ? 'Surat Keterangan Siswa Aktif' : 'Surat Keluar');
+        $perihal = post('perihal');
+        if (empty($perihal)) {
+            if ($jenis_template === 'keterangan_siswa_aktif') {
+                $perihal = 'Surat Keterangan Siswa Aktif';
+            } elseif ($jenis_template === 'mutasi_keluar_siswa') {
+                $perihal = 'Surat Keterangan Pindah/Mutasi';
+            } else {
+                $perihal = 'Surat Keluar';
+            }
+        }
+
+        $isi_surat = ($metode === 'Otomatis') ? post('isi_surat') : null;
+        if ($jenis_template === 'mutasi_keluar_siswa') {
+            $isi_surat = json_encode([
+                'nama_ortu' => post('nama_ortu'),
+                'sekolah_tujuan' => post('sekolah_tujuan'),
+                'alasan_mutasi' => post('alasan_mutasi') ?: 'Permintaan Orang Tua',
+                'nama_lembaga_asal' => post('nama_lembaga_asal')
+            ]);
+        }
 
         $data = [
             'id_lembaga' => post('id_lembaga') ? (int) post('id_lembaga') : ($kode ? $kode->id_lembaga : 1),
@@ -1287,7 +1484,7 @@ class Surat extends MY_Controller
             'nomor_custom' => $nomor_custom ?: null,
             'tujuan_surat' => $tujuan,
             'perihal' => $perihal,
-            'isi_surat' => ($metode === 'Otomatis') ? post('isi_surat') : null,
+            'isi_surat' => $isi_surat,
             'keterangan' => ($metode === 'Manual') ? post('keterangan') : null,
             'tipe_ttd' => post('tipe_ttd') ?: 'manual',
             'file_ttd_digital' => $file_ttd_digital ?: null,
@@ -1503,6 +1700,27 @@ class Surat extends MY_Controller
         $surat = $this->db->get()->row();
 
         if ($surat) {
+            // Fallback: Jika data siswa tidak ditemukan di tabel siswa (misal siswa sudah menjadi alumni), ambil dari tabel alumni
+            if (empty($surat->nama_siswa) && !empty($surat->id_siswa) && $this->db->table_exists('alumni')) {
+                $alm = $this->db->group_start()
+                                ->where('id_siswa_asal', $surat->id_siswa)
+                                ->or_where('id_alumni', $surat->id_siswa)
+                                ->group_end()
+                                ->get('alumni')
+                                ->row();
+                if ($alm) {
+                    $surat->nama_siswa = $alm->nama_siswa;
+                    $surat->nisn = $alm->nisn ?: '-';
+                    $surat->nipd = $alm->nipd ?: '-';
+                    $surat->rombel = !empty($alm->rombel_terakhir) ? $alm->rombel_terakhir : (!empty($alm->rombel) ? $alm->rombel : '-');
+                    $surat->tempat_lahir = $alm->tempat_lahir;
+                    $surat->tanggal_lahir = $alm->tanggal_lahir;
+                    $surat->nama_ayah = $alm->nama_ayah;
+                    $surat->nama_wali = $alm->nama_wali;
+                    $surat->nama_ibu = $alm->nama_ibu;
+                }
+            }
+
             if (!empty($surat->kabupaten_lembaga) && is_numeric($surat->kabupaten_lembaga)) {
                 $reg = $this->db->get_where('reg_kabupaten', ['id_kab' => $surat->kabupaten_lembaga])->row();
                 if ($reg && !empty($reg->nama)) {
@@ -1736,6 +1954,38 @@ class Surat extends MY_Controller
             }
 
             $this->db->insert_batch('surat_template', $default_templates);
+        }
+
+        // Pastikan Template Surat Keterangan Pindah / Mutasi Keluar Siswa terdaftar
+        $chk_mutasi = $this->db->get_where('surat_template', ['target_url' => 'surat/mutasi_keluar_siswa'])->row();
+        if (!$chk_mutasi) {
+            $this->db->insert('surat_template', [
+                'id_lembaga' => null,
+                'nama_template' => 'Surat Keterangan Pindah / Mutasi Keluar Siswa',
+                'kategori' => 'Kesiswaan',
+                'deskripsi' => 'Surat keterangan resmi pindah / mutasi keluar siswa dari SMPMK, SMAMK, atau PPMK ke sekolah tujuan.',
+                'icon' => 'solar:square-transfer-horizontal-bold-duotone',
+                'target_url' => 'surat/mutasi_keluar_siswa',
+                'perihal_default' => 'Surat Keterangan Pindah/Mutasi',
+                'status' => 'Aktif',
+                'created_at' => date('Y-m-d H:i:s')
+            ]);
+            $new_tmpl_id = $this->db->insert_id();
+
+            // Kaitkan ke SMPMK (1), SMAMK (2), dan PPMK (3) jika ada
+            if ($new_tmpl_id && $this->db->table_exists('surat_template_lembaga')) {
+                $lembagas = $this->db->where_in('nama_lembaga_singkat', ['SMPMK', 'SMAMK', 'PPMK'])->get('lembaga')->result();
+                $pivot_inserts = [];
+                foreach ($lembagas as $l) {
+                    $pivot_inserts[] = [
+                        'id_template_surat' => $new_tmpl_id,
+                        'id_lembaga' => $l->id_lembaga
+                    ];
+                }
+                if (!empty($pivot_inserts)) {
+                    $this->db->insert_batch('surat_template_lembaga', $pivot_inserts);
+                }
+            }
         }
 
         if (!$this->db->table_exists('surat_masuk')) {

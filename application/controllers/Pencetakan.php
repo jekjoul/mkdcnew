@@ -11,8 +11,96 @@ class Pencetakan extends MY_Controller
 
     public function absensi()
     {
-        ifPermissions('pencetakan_absensi');
         $id_pembelajaran = $this->input->get('id_pembelajaran');
+        $id_pesantren_rombel = $this->input->get('id_pesantren_rombel');
+
+        // 1. Opsi Cetak Absensi Rombel Kepesantrenan
+        if ($id_pesantren_rombel) {
+            $this->db->select('pr.*, tp.tahun_pelajaran, tp.semester, w.nama_ptk as nama_walikelas');
+            $this->db->from('pesantren_rombel pr');
+            $this->db->join('pembelajaran_tahun_pelajaran tp', 'pr.id_tahun_pelajaran = tp.id_tahun_pelajaran', 'left');
+            $this->db->join('ptk w', 'pr.id_ptk_wali = w.id_ptk', 'left');
+            $this->db->where('pr.id_pesantren_rombel', (int) $id_pesantren_rombel);
+            $pesantren_rombel = $this->db->get()->row();
+
+            if (!$pesantren_rombel) {
+                show_404();
+            }
+
+            $this->db->select('s.id_siswa, s.nama_siswa, s.nisn, s.nipd, s.jenis_kelamin');
+            $this->db->from('pesantren_rombel_siswa prs');
+            $this->db->join('siswa s', 's.id_siswa = prs.id_siswa');
+            $this->db->where('prs.id_pesantren_rombel', (int) $id_pesantren_rombel);
+            $this->db->where('s.status_keaktifan', 'Aktif');
+            $this->db->order_by('s.nama_siswa', 'ASC');
+            $students = $this->db->get()->result();
+
+            $pembelajaran = (object) [
+                'id_pembelajaran'     => null,
+                'id_pesantren_rombel' => $id_pesantren_rombel,
+                'nama_tingkat'        => 'Ponpes',
+                'nama_rombel'         => $pesantren_rombel->nama_rombel,
+                'tahun_pelajaran'     => $pesantren_rombel->tahun_pelajaran,
+                'semester'            => $pesantren_rombel->semester,
+                'nama_walikelas'      => $pesantren_rombel->nama_walikelas ?: '...........................',
+                'nama_lembaga'        => 'PONDOK PESANTREN',
+                'is_pesantren'        => true
+            ];
+
+            // Load Kop Surat aktif
+            $kop = $this->db->get_where('surat_kop', ['status' => 'Aktif'])->row();
+            if (!$kop) {
+                $kop = $this->db->get('surat_kop')->row();
+            }
+
+            $pakai_kop    = ($this->input->get('pakai_kop') !== null) ? ($this->input->get('pakai_kop') === '1') : true;
+            $pakai_ttd    = ($this->input->get('pakai_ttd') !== null) ? ($this->input->get('pakai_ttd') === '1') : true;
+            $pakai_jumlah = ($this->input->get('pakai_jumlah') !== null) ? ($this->input->get('pakai_jumlah') === '1') : true;
+            $size         = $this->input->get('size') ?: 'landscape';
+
+            $this->page_data['pembelajaran'] = $pembelajaran;
+            $this->page_data['students']     = $students;
+            $this->page_data['kepsek']       = '...........................';
+            $this->page_data['kop']          = $kop;
+            $this->page_data['pakai_kop']    = $pakai_kop;
+            $this->page_data['pakai_ttd']    = $pakai_ttd;
+            $this->page_data['pakai_jumlah'] = $pakai_jumlah;
+            $this->page_data['size']         = $size;
+
+            $format = $this->input->get('format');
+            if ($format === 'pdf') {
+                $this->page_data['is_pdf'] = true;
+                $html = $this->load->view('pencetakan/v_absensi_print', $this->page_data, true);
+                
+                $options = new \Dompdf\Options();
+                $options->set('isHtml5ParserEnabled', true);
+                $options->set('isRemoteEnabled', true);
+                
+                $dompdf = new \Dompdf\Dompdf($options);
+                $dompdf->loadHtml($html);
+                $dompdf->setPaper('A4', 'landscape');
+                $dompdf->render();
+                
+                $filename = 'Daftar_Hadir_Santri_Ponpes_' . str_replace(' ', '_', $pesantren_rombel->nama_rombel) . '.pdf';
+                $dompdf->stream($filename, array("Attachment" => 1));
+                return;
+            } elseif ($format === 'excel') {
+                $filename = 'Daftar_Hadir_Santri_Ponpes_' . str_replace(' ', '_', $pesantren_rombel->nama_rombel) . '.xls';
+                header("Content-Type: application/vnd.ms-excel; charset=utf-8");
+                header("Content-Disposition: attachment; filename=\"$filename\"");
+                header("Cache-Control: max-age=0");
+                
+                $this->page_data['is_excel'] = true;
+                $this->load->view('pencetakan/v_absensi_excel', $this->page_data);
+                return;
+            } else {
+                $this->page_data['is_pdf'] = false;
+                $this->load->view('pencetakan/v_absensi_print', $this->page_data);
+                return;
+            }
+        }
+
+        ifPermissions('pencetakan_absensi');
 
         if ($id_pembelajaran) {
             // Load detail pembelajaran

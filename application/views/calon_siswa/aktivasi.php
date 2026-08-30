@@ -6,7 +6,7 @@
         <div class="col-lg-12">
             <form action="<?php echo url('calon_siswa/aktifkan_bulk') ?>" method="post" id="formBulkAktivasi">
                 <div class="card basic-data-table">
-                    <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-3 bg-info-600">
+                    <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-3 bg-info-900">
                         <h6 class="text-light mb-0">Aktivasi Calon Siswa (Status Terverifikasi)</h6>
                         <div class="d-flex flex-wrap align-items-center gap-2">
                             <?php if (hasPermissions('calon_siswa_aktivasi')): ?>

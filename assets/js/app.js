@@ -1,18 +1,22 @@
 (function ($) {
   'use strict';
 
-  // sidebar submenu collapsible js
-  $(".sidebar-menu .dropdown").on("click", function(){
-    var item = $(this);
-    item.siblings(".dropdown").children(".sidebar-submenu").slideUp();
+  // sidebar submenu collapsible js (supports multi-level / nested dropdowns)
+  $(document).on("click", ".sidebar-menu li.dropdown > a", function (e) {
+    var $this = $(this);
+    var item = $this.parent("li.dropdown");
+    var submenu = item.children(".sidebar-submenu");
 
-    item.siblings(".dropdown").removeClass("dropdown-open");
+    if (submenu.length > 0) {
+      e.preventDefault();
+      e.stopPropagation();
 
-    item.siblings(".dropdown").removeClass("open");
+      item.siblings("li.dropdown").children(".sidebar-submenu").slideUp(200);
+      item.siblings("li.dropdown").removeClass("dropdown-open open");
 
-    item.children(".sidebar-submenu").slideToggle();
-
-    item.toggleClass("dropdown-open");
+      submenu.slideToggle(200);
+      item.toggleClass("dropdown-open open");
+    }
   });
 
   $(".sidebar-toggle").on("click", function(){

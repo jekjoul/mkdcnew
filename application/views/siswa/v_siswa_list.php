@@ -11,7 +11,7 @@ defined('BASEPATH') or exit('No direct script access allowed'); ?>
     <div class="row gy-4 mb-24">
         <div class="col-lg-12">
             <div class="card basic-data-table">
-                <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-3 bg-info-600">
+                <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-3 bg-info-900">
                     <div class="d-flex flex-wrap align-items-center gap-3">
                         <h6 class="text-light"><?php echo isset($judul_tabel) ? $judul_tabel : 'Data Siswa'; ?></h6>
                     </div>
@@ -48,23 +48,48 @@ defined('BASEPATH') or exit('No direct script access allowed'); ?>
                                 </tr>
                             </thead>
                             <tbody>
-                                <?php $no = 1; ?>
+                                <?php 
+                                $no = 1; 
+                                $CI = &get_instance();
+                                
+                                $santri_ponpes_map = [];
+                                if ($CI->db->table_exists('pesantren_rombel_siswa')) {
+                                    $CI->db->select('prs.id_siswa, pr.nama_rombel');
+                                    $CI->db->from('pesantren_rombel_siswa prs');
+                                    $CI->db->join('pesantren_rombel pr', 'pr.id_pesantren_rombel = prs.id_pesantren_rombel');
+                                    $CI->db->where('pr.status', 'Aktif');
+                                    $q_santri = $CI->db->get();
+                                    if ($q_santri && is_object($q_santri)) {
+                                        foreach ($q_santri->result() as $sp) {
+                                            $santri_ponpes_map[$sp->id_siswa] = $sp->nama_rombel;
+                                        }
+                                    }
+                                }
+
+                                $menginduk_map = [];
+                                if ($CI->db->table_exists('kelas_jauh_siswa')) {
+                                    $CI->db->select('kjs.id_siswa, kj.nama_kelas_jauh');
+                                    $CI->db->from('kelas_jauh_siswa kjs');
+                                    $CI->db->join('kelas_jauh kj', 'kj.id_kelas_jauh = kjs.id_kelas_jauh');
+                                    $q_induk = $CI->db->get();
+                                    if ($q_induk && is_object($q_induk)) {
+                                        foreach ($q_induk->result() as $mi) {
+                                            $menginduk_map[$mi->id_siswa] = $mi->nama_kelas_jauh;
+                                        }
+                                    }
+                                }
+                                ?>
                                 <?php if (!empty($siswa)): ?>
                                     <?php foreach ($siswa as $s): ?>
                                         <tr class="<?php echo ($s->pekerjaan_ayah === 'Sudah Meninggal' || $s->pekerjaan_ibu === 'Sudah Meninggal') ? 'bg-warning-50' : ''; ?>">
                                             <td class="text-center"><?php echo $no++; ?></td>
                                             <td>
                                                 <?php echo html_escape($s->nama_siswa); ?>
-                                                <?php
-                                                $CI = &get_instance();
-                                                $menginduk = $CI->db->select('kj.nama_kelas_jauh')
-                                                    ->from('kelas_jauh_siswa kjs')
-                                                    ->join('kelas_jauh kj', 'kj.id_kelas_jauh = kjs.id_kelas_jauh')
-                                                    ->where('kjs.id_siswa', $s->id_siswa)
-                                                    ->get()->row();
-                                                if ($menginduk):
-                                                ?>
-                                                    <span class="badge bg-warning-focus text-warning-main px-8 py-2 radius-4 text-xs ms-1" data-bs-toggle="tooltip" title="Menginduk di: <?php echo html_escape($menginduk->nama_kelas_jauh) ?>">Menginduk</span>
+                                                <?php if (isset($menginduk_map[$s->id_siswa])): ?>
+                                                    <span class="badge bg-warning-focus text-warning-main px-8 py-2 radius-4 text-xs ms-1" data-bs-toggle="tooltip" title="Menginduk di: <?php echo html_escape($menginduk_map[$s->id_siswa]) ?>">Menginduk</span>
+                                                <?php endif; ?>
+                                                <?php if (isset($santri_ponpes_map[$s->id_siswa])): ?>
+                                                    <span class="badge bg-teal-100 text-teal-800 px-8 py-2 radius-4 text-xs ms-1" style="background-color: rgba(13, 148, 136, 0.15); color: #0f766e;" data-bs-toggle="tooltip" title="Santri Ponpes: <?php echo html_escape($santri_ponpes_map[$s->id_siswa]) ?>">Santri Ponpes</span>
                                                 <?php endif; ?>
                                             </td>
                                             <td class="text-center"><?php echo ($s->nisn ?: '-') . ' / ' . ($s->nipd ?: '-'); ?></td>
@@ -114,19 +139,16 @@ defined('BASEPATH') or exit('No direct script access allowed'); ?>
                                         <h2 class="accordion-header" id="<?php echo $headingId; ?>">
                                             <button class="accordion-button collapsed px-16 py-12 text-sm fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#<?php echo $accordionId; ?>" aria-expanded="false" aria-controls="<?php echo $accordionId; ?>">
                                                 <div class="d-flex flex-column gap-1 w-100 me-12">
-                                                    <div class="d-flex align-items-center justify-content-between">
+                                                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-1">
                                                         <span class="text-primary-600 fw-bold"><?php echo html_escape($s->nama_siswa); ?></span>
-                                                        <?php
-                                                        $CI = &get_instance();
-                                                        $menginduk = $CI->db->select('kj.nama_kelas_jauh')
-                                                            ->from('kelas_jauh_siswa kjs')
-                                                            ->join('kelas_jauh kj', 'kj.id_kelas_jauh = kjs.id_kelas_jauh')
-                                                            ->where('kjs.id_siswa', $s->id_siswa)
-                                                            ->get()->row();
-                                                        if ($menginduk):
-                                                        ?>
-                                                            <span class="badge bg-warning-focus text-warning-main px-8 py-2 radius-4 text-xs">Menginduk</span>
-                                                        <?php endif; ?>
+                                                        <div class="d-flex align-items-center gap-1">
+                                                            <?php if (isset($menginduk_map[$s->id_siswa])): ?>
+                                                                <span class="badge bg-warning-focus text-warning-main px-8 py-2 radius-4 text-xs">Menginduk</span>
+                                                            <?php endif; ?>
+                                                            <?php if (isset($santri_ponpes_map[$s->id_siswa])): ?>
+                                                                <span class="badge bg-teal-100 text-teal-800 px-8 py-2 radius-4 text-xs" style="background-color: rgba(13, 148, 136, 0.15); color: #0f766e;">Santri Ponpes</span>
+                                                            <?php endif; ?>
+                                                        </div>
                                                     </div>
                                                     <div class="d-flex align-items-center gap-12 text-xs text-secondary-light mt-4">
                                                         <span><iconify-icon icon="solar:user-id-linear" class="me-4"></iconify-icon>NIPD: <strong><?php echo $s->nipd ?: '-'; ?></strong></span>

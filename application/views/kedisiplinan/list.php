@@ -59,7 +59,7 @@ if (!function_exists('get_sanksi_badge')) {
         <!-- Tab Pane 1: Laporan Pelanggaran -->
         <div class="tab-pane fade show active" id="laporan-pane" role="tabpanel" aria-labelledby="laporan-tab" tabindex="0">
             <div class="card basic-data-table">
-                <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-3 bg-danger-600 text-white">
+                <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-3 bg-info-900 text-white">
                     <h6 class="text-light mb-0">Daftar Pelanggaran & Poin Kedisiplinan Siswa</h6>
                     <div class="d-flex flex-wrap align-items-center gap-2">
                         <?php if (hasPermissions('kedisiplinan_kategori')): ?>
@@ -250,7 +250,7 @@ if (!function_exists('get_sanksi_badge')) {
         <!-- Tab Pane 2: Catatan Kedisiplinan -->
         <div class="tab-pane fade" id="catatan-pane" role="tabpanel" aria-labelledby="catatan-tab" tabindex="0">
             <div class="card basic-data-table">
-                <div class="card-header bg-danger-600 text-white">
+                <div class="card-header bg-info-900 text-white">
                     <h6 class="text-light mb-0">Catatan & Akumulasi Poin Kedisiplinan Siswa</h6>
                 </div>
                 <div class="card-body">

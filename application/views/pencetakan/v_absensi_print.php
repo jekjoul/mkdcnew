@@ -509,8 +509,15 @@ if (!empty($kop)) {
         <?php endif; ?>
 
         <!-- Judul -->
-        <div class="doc-title" style="<?php echo !$pakai_kop ? 'margin-top: 0;' : ''; ?>">DAFTAR HADIR SISWA KELAS <?php echo htmlspecialchars($pembelajaran->nama_tingkat . ' - ' . $pembelajaran->nama_rombel) ?></div>
-        <div class="doc-subtitle">TAHUN PELAJARAN <?php echo htmlspecialchars($pembelajaran->tahun_pelajaran) ?></div>
+        <?php $is_ponpes = !empty($pembelajaran->is_pesantren); ?>
+        <div class="doc-title" style="<?php echo !$pakai_kop ? 'margin-top: 0;' : ''; ?>">
+            <?php if ($is_ponpes): ?>
+                DAFTAR HADIR SANTRI ROMBEL <?php echo htmlspecialchars($pembelajaran->nama_rombel) ?>
+            <?php else: ?>
+                DAFTAR HADIR SISWA KELAS <?php echo htmlspecialchars($pembelajaran->nama_tingkat . ' - ' . $pembelajaran->nama_rombel) ?>
+            <?php endif; ?>
+        </div>
+        <div class="doc-subtitle">TAHUN PELAJARAN <?php echo htmlspecialchars($pembelajaran->tahun_pelajaran . (!empty($pembelajaran->semester) ? ' (' . $pembelajaran->semester . ')' : '')) ?></div>
 
         <!-- Table Absensi -->
         <table class="absensi-table">
@@ -550,7 +557,7 @@ if (!empty($kop)) {
                     <?php endforeach; ?>
                 <?php else: ?>
                     <tr>
-                        <td colspan="38" style="padding: 20px; font-style: italic;">Tidak ada data siswa aktif dalam rombel ini.</td>
+                        <td colspan="38" style="padding: 20px; font-style: italic;">Tidak ada data <?php echo $is_ponpes ? 'santri' : 'siswa'; ?> aktif dalam rombel ini.</td>
                     </tr>
                 <?php endif; ?>
             </tbody>
@@ -577,17 +584,17 @@ if (!empty($kop)) {
                         <tr>
                             <td style="padding-right: 15px; border: 0; padding-top: 1px; padding-bottom: 1px;">Laki-laki</td>
                             <td style="padding-right: 10px; border: 0; padding-top: 1px; padding-bottom: 1px;">:</td>
-                            <td style="font-weight: bold; border: 0; padding-top: 1px; padding-bottom: 1px;"><?php echo $count_l ?> Siswa</td>
+                            <td style="font-weight: bold; border: 0; padding-top: 1px; padding-bottom: 1px;"><?php echo $count_l ?> <?php echo $is_ponpes ? 'Santri' : 'Siswa'; ?></td>
                         </tr>
                         <tr>
                             <td style="border: 0; padding-top: 1px; padding-bottom: 1px;">Perempuan</td>
                             <td style="border: 0; padding-top: 1px; padding-bottom: 1px;">:</td>
-                            <td style="font-weight: bold; border: 0; padding-top: 1px; padding-bottom: 1px;"><?php echo $count_p ?> Siswa</td>
+                            <td style="font-weight: bold; border: 0; padding-top: 1px; padding-bottom: 1px;"><?php echo $count_p ?> <?php echo $is_ponpes ? 'Santri' : 'Siswa'; ?></td>
                         </tr>
                         <tr>
                             <td style="border: 0; border-top: 1px solid #000; padding-top: 2px; padding-bottom: 1px;">Jumlah</td>
                             <td style="border: 0; border-top: 1px solid #000; padding-top: 2px; padding-bottom: 1px;">:</td>
-                            <td style="font-weight: bold; border: 0; border-top: 1px solid #000; padding-top: 2px; padding-bottom: 1px;"><?php echo $total_siswa ?> Siswa</td>
+                            <td style="font-weight: bold; border: 0; border-top: 1px solid #000; padding-top: 2px; padding-bottom: 1px;"><?php echo $total_siswa ?> <?php echo $is_ponpes ? 'Santri' : 'Siswa'; ?></td>
                         </tr>
                     </table>
                     <?php endif; ?>
@@ -598,7 +605,7 @@ if (!empty($kop)) {
                 <td style="width: 50%; vertical-align: top; text-align: right; border: 0; padding: 0;">
                     <?php if ($pakai_ttd): ?>
                         <div style="display: inline-block; text-align: center; width: 250px; margin-right: 20px;">
-                            Wali Kelas
+                            <?php echo $is_ponpes ? 'Wali Kelas / Asatidz' : 'Wali Kelas'; ?>
                             <br><br><br><br><br>
                             <strong><u><?php echo strtoupper(htmlspecialchars($pembelajaran->nama_walikelas ?: '...........................')) ?></u></strong>
                         </div>

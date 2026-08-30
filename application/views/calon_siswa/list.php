@@ -5,7 +5,7 @@
     <div class="row gy-4 mb-24">
         <div class="col-lg-12">
             <div class="card basic-data-table">
-                <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-3 bg-info-600">
+                <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-3 bg-info-900">
                     <h6 class="text-light mb-0">Data Calon Siswa Daftar Ulang</h6>
                     <div class="d-flex flex-wrap align-items-center gap-2">
                         <?php if (hasPermissions('calon_siswa_import')): ?>

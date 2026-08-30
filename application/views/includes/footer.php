@@ -92,7 +92,7 @@ if ($is_guru) {
 <script src="<?php echo $url->assets ?>js/lib/audioplayer.js"></script>
 
 <!-- main js -->
-<script src="<?php echo $url->assets ?>js/app.js"></script>
+<script src="<?php echo $url->assets ?>js/app.js?v=<?php echo filemtime(FCPATH . 'assets/js/app.js'); ?>"></script>
 
 <script src=" https://cdn.jsdelivr.net/npm/sweetalert2@11.26.2/dist/sweetalert2.all.min.js "></script>
 

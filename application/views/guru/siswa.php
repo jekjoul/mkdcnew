@@ -1,7 +1,7 @@
 <?php include viewPath('includes/header'); ?>
 <div class="dashboard-main-body">
     <div class="card">
-        <div class="card-header bg-warning-900 d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div class="card-header bg-info-900 d-flex flex-wrap align-items-center justify-content-between gap-3">
             <h6 class="text-light mb-0">Data Siswa Terampu</h6>
         </div>
         <div class="card-body">

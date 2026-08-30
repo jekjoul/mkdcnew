@@ -2,22 +2,31 @@
 <?php include viewPath('includes/header'); ?>
 
 <div class="dashboard-main-body">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-24">
+        <ul class="nav nav-pills gap-2">
+            <li class="nav-item">
+                <a class="nav-link radius-8 px-20 py-10 fw-semibold <?php echo empty($is_nonaktif) ? 'active bg-primary-600 text-white' : 'bg-neutral-200 text-dark'; ?>" href="<?php echo url('master/rombel') ?>">
+                    <i class="ri-checkbox-circle-line me-1"></i> Rombel Aktif
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link radius-8 px-20 py-10 fw-semibold <?php echo !empty($is_nonaktif) ? 'active bg-warning-600 text-white' : 'bg-neutral-200 text-dark'; ?>" href="<?php echo url('master/rombelNonaktif') ?>">
+                    <i class="ri-archive-line me-1"></i> Rombel Nonaktif
+                </a>
+            </li>
+        </ul>
+        <?php if (empty($is_nonaktif)): ?>
+            <button type="button" class="btn btn-primary text-light" data-bs-toggle="modal" data-bs-target="#modalTambahRombel">
+                <i class="ri-add-line"></i> Tambah Rombel
+            </button>
+        <?php endif; ?>
+    </div>
+
     <div class="row gy-4 mb-24">
         <div class="col-lg-12">
             <div class="card basic-data-table">
-                <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-3 bg-neutral-300">
-                    <h6 class="text-dark"><?php echo !empty($is_nonaktif) ? 'Daftar Rombongan Belajar Nonaktif' : 'Daftar Rombongan Belajar Aktif'; ?></h6>
-                    <div class="d-flex flex-wrap align-items-center gap-2">
-                        <a href="<?php echo url(!empty($is_nonaktif) ? 'master/rombel' : 'master/rombelNonaktif') ?>" class="btn btn-sm btn-warning-600 text-light">
-                            <i class="<?php echo !empty($is_nonaktif) ? 'ri-arrow-left-line' : 'ri-archive-line'; ?>"></i>
-                            <?php echo !empty($is_nonaktif) ? 'Kembali ke Aktif' : 'Data Nonaktif'; ?>
-                        </a>
-                        <?php if (empty($is_nonaktif)): ?>
-                            <button type="button" class="btn btn-sm btn-info text-light" data-bs-toggle="modal" data-bs-target="#modalTambahRombel">
-                                <i class="ri-add-line"></i> Tambah Rombel
-                            </button>
-                        <?php endif; ?>
-                    </div>
+                <div class="card-header bg-neutral-300">
+                    <h6 class="text-dark mb-0"><?php echo !empty($is_nonaktif) ? 'Daftar Rombongan Belajar Nonaktif' : 'Daftar Rombongan Belajar Aktif'; ?></h6>
                 </div>
                 <div class="card-body">
                     <div class="table-responsive">

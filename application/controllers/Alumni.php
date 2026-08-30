@@ -171,6 +171,183 @@ class Alumni extends MY_Controller
         $this->output->set_content_type('application/json')->set_output(json_encode(['status' => true, 'id' => $this->db->insert_id(), 'nama' => $nama]));
     }
 
+    public function validasi_ajax($id = null)
+    {
+        if (!$id) {
+            $this->output->set_content_type('application/json')->set_output(json_encode(['status' => false, 'message' => 'ID Alumni tidak valid']));
+            return;
+        }
+
+        $row = $this->db->get_where('alumni', ['id_alumni' => (int) $id])->row();
+        if (!$row) {
+            $this->output->set_content_type('application/json')->set_output(json_encode(['status' => false, 'message' => 'Data Alumni tidak ditemukan']));
+            return;
+        }
+
+        // Ambil foto alumni jika ada
+        $foto = $this->db->get_where('alumni_foto', ['id_alumni' => (int) $id])->row();
+        $foto_url = assets_url('images/user-grid/siswa.jpg');
+        if ($foto && !empty($foto->foto)) {
+            $path1 = 'uploads/alumni_foto/' . $foto->foto;
+            $path2 = 'uploads/siswa_foto/' . $foto->foto;
+            if (is_file(FCPATH . $path1)) {
+                $foto_url = base_url($path1);
+            } elseif (is_file(FCPATH . $path2)) {
+                $foto_url = base_url($path2);
+            }
+        }
+
+        $this->load->model('Alumni_model');
+        $rombel_options = $this->Alumni_model->getRombelOptions();
+
+        $data = [
+            'status' => true,
+            'alumni' => [
+                'id_alumni' => $row->id_alumni,
+                'nama_siswa' => $row->nama_siswa,
+                'nisn' => $row->nisn ?: '-',
+                'nipd' => $row->nipd ?: '-',
+                'nik' => $row->nik ?: '-',
+                'jenis_kelamin' => $row->jenis_kelamin ?: '-',
+                'tempat_lahir' => $row->tempat_lahir ?: '-',
+                'tanggal_lahir' => !empty($row->tanggal_lahir) ? tanggal_indo($row->tanggal_lahir) : '-',
+                'sekolah_terakhir' => $row->sekolah_terakhir ?: ($row->sekolah_asal ?: '-'),
+                'rombel_terakhir' => $row->rombel_terakhir ?: ($row->rombel ?: ''),
+                'status_alumni' => $row->status_alumni ?: ($row->status_keaktifan ?: 'Lulus'),
+                'tanggal_alumni' => !empty($row->tanggal_alumni) ? $row->tanggal_alumni : date('Y-m-d'),
+                'status_validasi' => (isset($row->status_validasi) && $row->status_validasi) ? $row->status_validasi : 'Moderasi',
+                'keterangan_validasi' => isset($row->keterangan_validasi) ? $row->keterangan_validasi : '',
+                'foto_url' => $foto_url,
+            ],
+            'rombel_options' => $rombel_options,
+            'status_options' => ['Lulus', 'Mutasi', 'Mengundurkan Diri', 'Dikeluarkan', 'Meninggal Dunia', 'Pindah']
+        ];
+
+        $this->output->set_content_type('application/json')->set_output(json_encode($data));
+    }
+
+    public function proses_validasi($id = null)
+    {
+        postAllowed();
+        if (!$id) {
+            $this->output->set_content_type('application/json')->set_output(json_encode(['status' => false, 'message' => 'ID Alumni tidak valid']));
+            return;
+        }
+
+        $alumni = $this->db->get_where('alumni', ['id_alumni' => (int) $id])->row();
+        if (!$alumni) {
+            $this->output->set_content_type('application/json')->set_output(json_encode(['status' => false, 'message' => 'Data Alumni tidak ditemukan']));
+            return;
+        }
+
+        $rombel_terakhir = trim((string) post('rombel_terakhir'));
+        $tanggal_alumni = post('tanggal_alumni') ?: date('Y-m-d');
+        $status_alumni = post('status_alumni') ?: 'Lulus';
+        $keterangan_validasi = trim((string) post('keterangan_validasi'));
+
+        $update_data = [
+            'rombel_terakhir' => $rombel_terakhir,
+            'tanggal_alumni' => $tanggal_alumni,
+            'status_alumni' => $status_alumni,
+            'status_keaktifan' => $status_alumni,
+            'status_validasi' => 'Valid',
+            'keterangan_validasi' => $keterangan_validasi,
+            'validated_by' => logged('id'),
+            'validated_at' => date('Y-m-d H:i:s'),
+        ];
+
+        $this->db->where('id_alumni', (int) $id);
+        $res = $this->db->update('alumni', $update_data);
+
+        if ($res) {
+            $this->activity_model->add(logged('name') . ' Memvalidasi alumni: ' . $alumni->nama_siswa . ' (Status: ' . $status_alumni . ')', logged('id'));
+            
+            if ($this->input->is_ajax_request()) {
+                $this->output->set_content_type('application/json')->set_output(json_encode([
+                    'status' => true,
+                    'message' => 'Alumni ' . $alumni->nama_siswa . ' berhasil divalidasi!'
+                ]));
+                return;
+            }
+
+            $this->session->set_flashdata('alert-type', 'success');
+            $this->session->set_flashdata('alert', 'Alumni ' . $alumni->nama_siswa . ' Berhasil Divalidasi');
+            redirect('alumni');
+        } else {
+            if ($this->input->is_ajax_request()) {
+                $this->output->set_content_type('application/json')->set_output(json_encode([
+                    'status' => false,
+                    'message' => 'Gagal memvalidasi data alumni.'
+                ]));
+                return;
+            }
+
+            $this->session->set_flashdata('alert-type', 'danger');
+            $this->session->set_flashdata('alert', 'Gagal memvalidasi data alumni.');
+            redirect('alumni');
+        }
+    }
+
+    public function edit($id = null)
+    {
+        if (!$id) {
+            redirect('alumni');
+        }
+
+        $row = $this->db->get_where('alumni', ['id_alumni' => (int) $id])->row();
+        if (!$row) {
+            show_404();
+        }
+
+        $this->page_data['page']->title = 'Alumni';
+        $this->page_data['page']->titleUrl = 'alumni';
+        $this->page_data['page']->subtitle = 'Edit Alumni: ' . $row->nama_siswa;
+        $this->page_data['page']->subtitleUrl = 'alumni/edit/' . $id;
+        $this->page_data['page']->icon = 'solar:archive-linear';
+        $this->page_data['row'] = $row;
+        
+        $this->load->model('Alumni_model');
+        $this->page_data['rombel_options'] = $this->Alumni_model->getRombelOptions();
+        $this->page_data['lembaga_list'] = $this->db->order_by('nama_lembaga', 'ASC')->get('lembaga')->result();
+        
+        $this->load->view('alumni/edit', $this->page_data);
+    }
+
+    public function update($id = null)
+    {
+        postAllowed();
+        if (!$id) {
+            redirect('alumni');
+        }
+
+        $alumni = $this->db->get_where('alumni', ['id_alumni' => (int) $id])->row();
+        if (!$alumni) {
+            show_404();
+        }
+
+        $alumni_fields = $this->db->list_fields('alumni');
+        $data = [];
+        $posted = $this->input->post(null, true);
+
+        foreach ($posted as $key => $val) {
+            if (in_array($key, $alumni_fields, true) && $key !== 'id_alumni') {
+                $data[$key] = $val !== '' ? $val : null;
+            }
+        }
+
+        if (isset($data['status_alumni']) && !empty($data['status_alumni'])) {
+            $data['status_keaktifan'] = $data['status_alumni'];
+        }
+
+        $this->db->where('id_alumni', (int) $id);
+        $this->db->update('alumni', $data);
+
+        $this->activity_model->add(logged('name') . ' Memperbarui data alumni: ' . $alumni->nama_siswa, logged('id'));
+        $this->session->set_flashdata('alert-type', 'success');
+        $this->session->set_flashdata('alert', 'Data Alumni Berhasil Diperbarui');
+        redirect('alumni/detail/' . $id);
+    }
+
     private function ensureAlumniTables()
     {
         $this->load->dbforge();
@@ -184,17 +361,39 @@ class Alumni extends MY_Controller
             $this->db->query('ALTER TABLE alumni ADD COLUMN rombel_terakhir VARCHAR(150) NULL AFTER sekolah_terakhir');
             $this->db->query('ALTER TABLE alumni ADD COLUMN created_from_siswa_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP AFTER tanggal_alumni');
         }
-        if (!$this->db->field_exists('sekolah_terakhir', 'alumni')) {
-            $this->dbforge->add_column('alumni', ['sekolah_terakhir' => ['type' => 'VARCHAR', 'constraint' => 150, 'null' => true]]);
-        }
-        if (!$this->db->field_exists('rombel_terakhir', 'alumni')) {
-            $this->dbforge->add_column('alumni', ['rombel_terakhir' => ['type' => 'VARCHAR', 'constraint' => 150, 'null' => true]]);
-        }
-        if (!$this->db->field_exists('id_siswa_kembali', 'alumni')) {
-            $this->dbforge->add_column('alumni', ['id_siswa_kembali' => ['type' => 'INT', 'constraint' => 11, 'null' => true]]);
-        }
-        if (!$this->db->field_exists('tanggal_kembali', 'alumni')) {
-            $this->dbforge->add_column('alumni', ['tanggal_kembali' => ['type' => 'DATE', 'null' => true]]);
+        if ($this->db->table_exists('alumni')) {
+            if (!$this->db->field_exists('sekolah_terakhir', 'alumni')) {
+                $this->dbforge->add_column('alumni', ['sekolah_terakhir' => ['type' => 'VARCHAR', 'constraint' => 150, 'null' => true]]);
+            }
+            if (!$this->db->field_exists('rombel_terakhir', 'alumni')) {
+                $this->dbforge->add_column('alumni', ['rombel_terakhir' => ['type' => 'VARCHAR', 'constraint' => 150, 'null' => true]]);
+            }
+            if (!$this->db->field_exists('id_siswa_kembali', 'alumni')) {
+                $this->dbforge->add_column('alumni', ['id_siswa_kembali' => ['type' => 'INT', 'constraint' => 11, 'null' => true]]);
+            }
+            if (!$this->db->field_exists('tanggal_kembali', 'alumni')) {
+                $this->dbforge->add_column('alumni', ['tanggal_kembali' => ['type' => 'DATE', 'null' => true]]);
+            }
+            if (!$this->db->field_exists('status_validasi', 'alumni')) {
+                $this->dbforge->add_column('alumni', [
+                    'status_validasi' => ['type' => 'VARCHAR', 'constraint' => 20, 'default' => 'Moderasi', 'null' => true]
+                ]);
+            }
+            if (!$this->db->field_exists('keterangan_validasi', 'alumni')) {
+                $this->dbforge->add_column('alumni', [
+                    'keterangan_validasi' => ['type' => 'TEXT', 'null' => true]
+                ]);
+            }
+            if (!$this->db->field_exists('validated_by', 'alumni')) {
+                $this->dbforge->add_column('alumni', [
+                    'validated_by' => ['type' => 'INT', 'constraint' => 11, 'null' => true]
+                ]);
+            }
+            if (!$this->db->field_exists('validated_at', 'alumni')) {
+                $this->dbforge->add_column('alumni', [
+                    'validated_at' => ['type' => 'DATETIME', 'null' => true]
+                ]);
+            }
         }
         if ($this->db->table_exists('siswa') && !$this->db->field_exists('id_alumni_asal', 'siswa')) {
             $this->dbforge->add_column('siswa', ['id_alumni_asal' => ['type' => 'INT', 'constraint' => 11, 'null' => true]]);

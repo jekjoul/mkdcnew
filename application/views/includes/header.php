@@ -197,6 +197,156 @@ if (!isset($url) || !is_object($url)) {
             opacity: 0.72 !important;
             transition: opacity 0.18s ease;
         }
+
+        /* ========================================================= */
+        /* Dynamic Card Header Color Matching Theme                */
+        /* ========================================================= */
+        .dashboard-main-body .card > .card-header,
+        .dashboard-main-body .basic-data-table > .card-header,
+        .dashboard-main-body .card-header {
+            border-bottom: none !important;
+            padding-top: 14px !important;
+            padding-bottom: 14px !important;
+            border-top-left-radius: 12px;
+            border-top-right-radius: 12px;
+        }
+
+        .dashboard-main-body .card > .card-header h1,
+        .dashboard-main-body .card > .card-header h2,
+        .dashboard-main-body .card > .card-header h3,
+        .dashboard-main-body .card > .card-header h4,
+        .dashboard-main-body .card > .card-header h5,
+        .dashboard-main-body .card > .card-header h6,
+        .dashboard-main-body .card > .card-header .text-dark,
+        .dashboard-main-body .card > .card-header span:not(.badge),
+        .dashboard-main-body .card > .card-header label {
+            color: #ffffff !important;
+            font-weight: 600;
+        }
+
+        /* THEME MERAH MARUN (Kepegawaian / PTK) */
+        body.page-theme-maroon .dashboard-main-body .card:not(.card-no-theme) > .card-header,
+        body.page-theme-maroon .dashboard-main-body .basic-data-table > .card-header,
+        body.page-theme-maroon .dashboard-main-body .card-header.bg-neutral-300,
+        body.page-theme-maroon .dashboard-main-body .card-header.bg-info-600,
+        body.page-theme-maroon .dashboard-main-body .card-header.bg-warning-900,
+        body.page-theme-maroon .dashboard-main-body .card-header.bg-primary-600,
+        body.page-theme-maroon .dashboard-main-body .card-header.bg-primary-900,
+        body.page-theme-maroon .dashboard-main-body .card-header.bg-base {
+            background: linear-gradient(135deg, #881337 0%, #9f1239 100%) !important;
+            color: #ffffff !important;
+        }
+
+        /* THEME HIJAU (PTK Lama) */
+        body.page-theme-green .dashboard-main-body .card:not(.card-no-theme) > .card-header,
+        body.page-theme-green .dashboard-main-body .basic-data-table > .card-header,
+        body.page-theme-green .dashboard-main-body .card-header.bg-neutral-300,
+        body.page-theme-green .dashboard-main-body .card-header.bg-info-600,
+        body.page-theme-green .dashboard-main-body .card-header.bg-warning-900,
+        body.page-theme-green .dashboard-main-body .card-header.bg-primary-600,
+        body.page-theme-green .dashboard-main-body .card-header.bg-primary-900,
+        body.page-theme-green .dashboard-main-body .card-header.bg-base {
+            background: linear-gradient(135deg, #059669 0%, #10b981 100%) !important;
+            color: #ffffff !important;
+        }
+
+        /* THEME BIRU ASLI (Kesiswaan, Kedisiplinan & BK) */
+        body.page-theme-blue .dashboard-main-body .card:not(.card-no-theme) > .card-header,
+        body.page-theme-blue .dashboard-main-body .basic-data-table > .card-header,
+        body.page-theme-darkblue .dashboard-main-body .card:not(.card-no-theme) > .card-header,
+        body.page-theme-darkblue .dashboard-main-body .basic-data-table > .card-header,
+        body.page-theme-blue .dashboard-main-body .card-header.bg-neutral-300,
+        body.page-theme-blue .dashboard-main-body .card-header.bg-info-600,
+        body.page-theme-blue .dashboard-main-body .card-header.bg-info-900,
+        body.page-theme-blue .dashboard-main-body .card-header.bg-warning-900,
+        body.page-theme-blue .dashboard-main-body .card-header.bg-primary-600,
+        body.page-theme-blue .dashboard-main-body .card-header.bg-primary-900,
+        body.page-theme-blue .dashboard-main-body .card-header.bg-base {
+            background: linear-gradient(135deg, #1d4ed8 0%, #3b82f6 100%) !important;
+            color: #ffffff !important;
+        }
+
+        /* THEME UNGU (Pembelajaran) */
+        body.page-theme-purple .dashboard-main-body .card:not(.card-no-theme) > .card-header,
+        body.page-theme-purple .dashboard-main-body .basic-data-table > .card-header,
+        body.page-theme-purple .dashboard-main-body .card-header.bg-neutral-300,
+        body.page-theme-purple .dashboard-main-body .card-header.bg-info-600,
+        body.page-theme-purple .dashboard-main-body .card-header.bg-warning-900,
+        body.page-theme-purple .dashboard-main-body .card-header.bg-primary-600,
+        body.page-theme-purple .dashboard-main-body .card-header.bg-primary-900,
+        body.page-theme-purple .dashboard-main-body .card-header.bg-base {
+            background: linear-gradient(135deg, #6d28d9 0%, #8b5cf6 100%) !important;
+            color: #ffffff !important;
+        }
+
+        /* THEME ORANGE (Presensi, Persuratan, Pencetakan) */
+        body.page-theme-orange .dashboard-main-body .card:not(.card-no-theme) > .card-header,
+        body.page-theme-orange .dashboard-main-body .basic-data-table > .card-header,
+        body.page-theme-orange .dashboard-main-body .card-header.bg-neutral-300,
+        body.page-theme-orange .dashboard-main-body .card-header.bg-info-600,
+        body.page-theme-orange .dashboard-main-body .card-header.bg-warning-900,
+        body.page-theme-orange .dashboard-main-body .card-header.bg-primary-600,
+        body.page-theme-orange .dashboard-main-body .card-header.bg-primary-900,
+        body.page-theme-orange .dashboard-main-body .card-header.bg-base {
+            background: linear-gradient(135deg, #ea580c 0%, #f97316 100%) !important;
+            color: #ffffff !important;
+        }
+
+        /* THEME TOSCA (Kelembagaan, Alumni, Master Data) */
+        body.page-theme-tosca .dashboard-main-body .card:not(.card-no-theme) > .card-header,
+        body.page-theme-tosca .dashboard-main-body .basic-data-table > .card-header,
+        body.page-theme-tosca .dashboard-main-body .card-header.bg-neutral-300,
+        body.page-theme-tosca .dashboard-main-body .card-header.bg-info-600,
+        body.page-theme-tosca .dashboard-main-body .card-header.bg-warning-900,
+        body.page-theme-tosca .dashboard-main-body .card-header.bg-primary-600,
+        body.page-theme-tosca .dashboard-main-body .card-header.bg-primary-900,
+        body.page-theme-tosca .dashboard-main-body .card-header.bg-base {
+            background: linear-gradient(135deg, #0891b2 0%, #06b6d4 100%) !important;
+            color: #ffffff !important;
+        }
+
+        /* THEME TEAL / EMERALD (Kepesantrenan) */
+        body.page-theme-teal .dashboard-main-body .card:not(.card-no-theme) > .card-header,
+        body.page-theme-teal .dashboard-main-body .basic-data-table > .card-header,
+        body.page-theme-teal .dashboard-main-body .card-header.bg-neutral-300,
+        body.page-theme-teal .dashboard-main-body .card-header.bg-info-600,
+        body.page-theme-teal .dashboard-main-body .card-header.bg-warning-900,
+        body.page-theme-teal .dashboard-main-body .card-header.bg-primary-600,
+        body.page-theme-teal .dashboard-main-body .card-header.bg-primary-900,
+        body.page-theme-teal .dashboard-main-body .card-header.bg-base {
+            background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%) !important;
+            color: #ffffff !important;
+        }
+
+        /* THEME ABU-ABU (Pengaturan & Akun, Scanner Bridge) */
+        body.page-theme-gray .dashboard-main-body .card:not(.card-no-theme) > .card-header,
+        body.page-theme-gray .dashboard-main-body .basic-data-table > .card-header,
+        body.page-theme-gray .dashboard-main-body .card-header.bg-neutral-300,
+        body.page-theme-gray .dashboard-main-body .card-header.bg-info-600,
+        body.page-theme-gray .dashboard-main-body .card-header.bg-warning-900,
+        body.page-theme-gray .dashboard-main-body .card-header.bg-primary-600,
+        body.page-theme-gray .dashboard-main-body .card-header.bg-primary-900,
+        body.page-theme-gray .dashboard-main-body .card-header.bg-base {
+            background: linear-gradient(135deg, #334155 0%, #475569 100%) !important;
+            color: #ffffff !important;
+        }
+
+        /* THEME BIRU (Dashboard Admin) */
+        body.page-theme-blue .dashboard-main-body .card:not(.card-no-theme) > .card-header,
+        body.page-theme-blue .dashboard-main-body .basic-data-table > .card-header,
+        body.page-theme-blue .dashboard-main-body .card-header.bg-neutral-300,
+        body.page-theme-blue .dashboard-main-body .card-header.bg-info-600,
+        body.page-theme-blue .dashboard-main-body .card-header.bg-warning-900,
+        body.page-theme-blue .dashboard-main-body .card-header.bg-primary-600,
+        body.page-theme-blue .dashboard-main-body .card-header.bg-primary-900,
+        body.page-theme-blue .dashboard-main-body .card-header.bg-base {
+            background: linear-gradient(135deg, #1d4ed8 0%, #3b82f6 100%) !important;
+            color: #ffffff !important;
+        }
+
+        .dashboard-main-body .card > .card-header .btn {
+            box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+        }
     </style>
 
     <!-- ── Service Worker: Cache halaman offline agar tampil saat server mati ── -->
@@ -213,7 +363,70 @@ if (!isset($url) || !is_object($url)) {
     </script>
 </head>
 
-<body>
+<?php
+$CI = &get_instance();
+$seg1 = strtolower((string)$CI->uri->segment(1));
+$seg2 = strtolower((string)$CI->uri->segment(2));
+
+$page_theme_class = 'page-theme-blue';
+
+// 1. MERAH MARUN: Kepegawaian (PTK)
+if (in_array($seg1, [
+    'ptk', 'generate_niy', 'sync_dapodik_ptk', 'tugas_tambahan_ptk', 'edit_inline_ptk', 'export_ptk'
+])) {
+    $page_theme_class = 'page-theme-maroon';
+}
+// 2. BIRU ASLI: Kesiswaan & Kedisiplinan
+elseif (in_array($seg1, [
+    'siswa', 'generate_nipd', 'edit_inline_siswa', 'input_rekam_medis', 'export_siswa', 'sync_dapodik', 'calon_siswa',
+    'kedisiplinan'
+])) {
+    $page_theme_class = 'page-theme-blue';
+}
+// 3. UNGU: Pembelajaran
+elseif (in_array($seg1, [
+    'pembelajaran', 'jadwal_pelajaran', 'perangkat_pembelajaran', 'agenda_pembelajaran', 'jurnal_guru',
+    'nilai_siswa', 'ekstrakurikuler', 'kelas_jauh', 'tahun_pelajaran', 'tutup_semester'
+])) {
+    $page_theme_class = 'page-theme-purple';
+}
+// 4. ORANGE: Presensi, Persuratan, Pencetakan
+elseif (in_array($seg1, [
+    'presensi', 'surat', 'pencetakan'
+])) {
+    $page_theme_class = 'page-theme-orange';
+}
+// 5. TOSCA: Kelembagaan, Alumni, Master Data
+elseif (in_array($seg1, [
+    'lembaga', 'sarpras', 'alumni', 'buku_induk_siswa', 'master', 'master_tugas_tambahan'
+])) {
+    $page_theme_class = 'page-theme-tosca';
+}
+// 6. TEAL: Kepesantrenan
+elseif (in_array($seg1, [
+    'kepesantrenan'
+])) {
+    $page_theme_class = 'page-theme-teal';
+}
+// 7. ABU-ABU: Pengaturan & Akun, Scanner
+elseif (in_array($seg1, [
+    'users', 'roles', 'permissions', 'settings', 'activity_logs', 'update_log'
+])) {
+    $page_theme_class = 'page-theme-gray';
+}
+// 8. Portal Guru
+elseif ($seg1 === 'guru') {
+    if (in_array($seg2, ['agenda', 'nilai', 'jadwal', 'pengaturan_agenda', 'rekap_absensi_agenda'])) {
+        $page_theme_class = 'page-theme-purple';
+    } elseif ($seg2 === 'siswa') {
+        $page_theme_class = 'page-theme-blue';
+    } else {
+        $page_theme_class = 'page-theme-blue';
+    }
+}
+?>
+
+<body class="<?php echo $page_theme_class; ?>">
     <!-- ── Offline Banner (muncul otomatis jika internet terputus saat di halaman ini) ── -->
     <div id="mkdc-offline-banner" role="alert" aria-live="assertive" style="display:none;">
         <div class="offline-banner-left">

@@ -21,6 +21,29 @@ class Alumni_model extends CI_Model
             $this->db->query('ALTER TABLE alumni ADD COLUMN id_siswa_asal INT(11) NULL AFTER rombel_terakhir');
         }
 
+        if ($this->db->table_exists('alumni')) {
+            if (!$this->db->field_exists('status_validasi', 'alumni')) {
+                $this->dbforge->add_column('alumni', [
+                    'status_validasi' => ['type' => 'VARCHAR', 'constraint' => 20, 'default' => 'Moderasi', 'null' => true]
+                ]);
+            }
+            if (!$this->db->field_exists('keterangan_validasi', 'alumni')) {
+                $this->dbforge->add_column('alumni', [
+                    'keterangan_validasi' => ['type' => 'TEXT', 'null' => true]
+                ]);
+            }
+            if (!$this->db->field_exists('validated_by', 'alumni')) {
+                $this->dbforge->add_column('alumni', [
+                    'validated_by' => ['type' => 'INT', 'constraint' => 11, 'null' => true]
+                ]);
+            }
+            if (!$this->db->field_exists('validated_at', 'alumni')) {
+                $this->dbforge->add_column('alumni', [
+                    'validated_at' => ['type' => 'DATETIME', 'null' => true]
+                ]);
+            }
+        }
+
         if ($this->db->table_exists('alumni') && $this->db->table_exists('siswa')) {
             $siswa_fields = $this->db->list_fields('siswa');
             $alumni_fields = $this->db->list_fields('alumni');
@@ -136,6 +159,7 @@ class Alumni_model extends CI_Model
             $alumni_data['id_siswa_asal'] = $id_siswa;
             $alumni_data['status_alumni'] = $status_alumni;
             $alumni_data['status_keaktifan'] = $status_alumni;
+            $alumni_data['status_validasi'] = 'Moderasi';
             $alumni_data['tanggal_alumni'] = $tanggal_alumni;
             if (empty($existing_alumni['sekolah_terakhir'])) {
                 $alumni_data['sekolah_terakhir'] = $terakhir['sekolah'] ?: null;
@@ -159,6 +183,7 @@ class Alumni_model extends CI_Model
             $alumni_data['id_siswa_asal'] = $id_siswa;
             $alumni_data['status_alumni'] = $status_alumni;
             $alumni_data['status_keaktifan'] = $status_alumni;
+            $alumni_data['status_validasi'] = 'Moderasi';
             $alumni_data['tanggal_alumni'] = $tanggal_alumni;
             $alumni_data['sekolah_terakhir'] = $terakhir['sekolah'] ?: null;
             $alumni_data['rombel_terakhir'] = $terakhir['rombel'] ?: ($siswa['rombel'] ?: null);
@@ -217,6 +242,37 @@ class Alumni_model extends CI_Model
 
         $this->db->trans_complete();
         return $this->db->trans_status() ? $id_alumni : null;
+    }
+
+    public function getRombelOptions()
+    {
+        $options = [];
+        if ($this->db->table_exists('pembelajaran')) {
+            $this->db->select('DISTINCT(CONCAT(IFNULL(l.nama_lembaga_singkat, l.nama_lembaga), " - ", t.nama_tingkat, " - ", r.nama_rombel)) AS full_rombel');
+            $this->db->from('pembelajaran p');
+            $this->db->join('lembaga l', 'l.id_lembaga = p.id_lembaga', 'left');
+            $this->db->join('master_tingkat_sekolah t', 't.id_tingkat_sekolah = p.id_tingkat_sekolah', 'left');
+            $this->db->join('rombel r', 'r.id_rombel = p.id_rombel', 'left');
+            $this->db->where('r.nama_rombel IS NOT NULL', null, false);
+            $this->db->order_by('full_rombel', 'ASC');
+            $res = $this->db->get()->result();
+            foreach ($res as $r) {
+                if (!empty($r->full_rombel) && !in_array(trim($r->full_rombel), $options, true)) {
+                    $options[] = trim($r->full_rombel);
+                }
+            }
+        }
+
+        if ($this->db->table_exists('rombel')) {
+            $rombels = $this->db->get_where('rombel', ['status' => 'Aktif'])->result();
+            foreach ($rombels as $r) {
+                if (!empty($r->nama_rombel) && !in_array(trim($r->nama_rombel), $options, true)) {
+                    $options[] = trim($r->nama_rombel);
+                }
+            }
+        }
+
+        return $options;
     }
 
     private function getPembelajaranTerakhirUntukAlumni($id_siswa)

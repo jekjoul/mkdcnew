@@ -6,7 +6,7 @@
     <div class="row gy-4 mb-24">
         <div class="col-lg-12">
             <div class="card basic-data-table">
-                <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-3 bg-info-600">
+                <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-3 bg-info-900">
                     <h6 class="text-light text-md mb-0">Formulir Tambah Siswa</h6>
                 </div>
                 <div class="card-body">

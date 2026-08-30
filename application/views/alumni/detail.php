@@ -26,8 +26,19 @@
                             <?php endif; ?>
                         </div>
                         <h6 class="mb-0 mt-16"><?php echo html_escape($row->nama_siswa) ?></h6>
-                        <span class="text-secondary-light mb-16"><?php echo html_escape(($row->nisn ?: '-') . ' / ' . ($row->nipd ?: '-')) ?></span><br>
-                        <span class="badge text-sm fw-semibold bg-warning-100 text-warning-700 px-20 py-9 radius-4 mb-20"><?php echo html_escape($row->status_alumni ?: $row->status_keaktifan ?: '-') ?></span>
+                        <span class="text-secondary-light mb-8 d-block"><?php echo html_escape(($row->nisn ?: '-') . ' / ' . ($row->nipd ?: '-')) ?></span>
+                        <div class="d-flex align-items-center justify-content-center gap-2 mb-20 flex-wrap">
+                            <span class="badge text-sm fw-semibold bg-primary-100 text-primary-700 px-16 py-8 radius-4"><?php echo html_escape($row->status_alumni ?: $row->status_keaktifan ?: 'Lulus') ?></span>
+                            <?php if (isset($row->status_validasi) && strtolower(trim($row->status_validasi)) === 'valid'): ?>
+                                <span class="badge text-sm fw-semibold bg-success-100 text-success-700 px-16 py-8 radius-4 d-inline-flex align-items-center gap-1">
+                                    <iconify-icon icon="solar:check-circle-bold"></iconify-icon> Valid
+                                </span>
+                            <?php else: ?>
+                                <span class="badge text-sm fw-semibold bg-warning-100 text-warning-800 px-16 py-8 radius-4 d-inline-flex align-items-center gap-1">
+                                    <iconify-icon icon="solar:clock-circle-bold"></iconify-icon> Moderasi
+                                </span>
+                            <?php endif; ?>
+                        </div>
                     </div>
                 </div>
                 <div class="ms-24 mb-24 me-24">
@@ -36,9 +47,10 @@
                         <li class="d-flex gap-1 mb-12"><span class="w-40 fw-semibold">Nama</span><span class="w-60">: <?php echo html_escape($row->nama_siswa) ?></span></li>
                         <li class="d-flex gap-1 mb-12"><span class="w-40 fw-semibold">Sekolah</span><span class="w-60">: <?php echo html_escape((isset($row->sekolah_terakhir) && $row->sekolah_terakhir) ? $row->sekolah_terakhir : '-') ?></span></li>
                         <li class="d-flex gap-1 mb-12"><span class="w-40 fw-semibold">Rombel</span><span class="w-60">: <?php echo html_escape((isset($row->rombel_terakhir) && $row->rombel_terakhir) ? $row->rombel_terakhir : ($row->rombel ?: '-')) ?></span></li>
-                        <li class="d-flex gap-1 mb-12"><span class="w-40 fw-semibold">Status</span><span class="w-60">: <?php echo html_escape($row->status_alumni ?: '-') ?></span></li>
-                        <li class="d-flex gap-1 mb-12"><span class="w-40 fw-semibold">Tanggal</span><span class="w-60">: <?php echo !empty($row->tanggal_alumni) ? tanggal_indo($row->tanggal_alumni) : '-' ?></span></li>
-                        <li class="d-flex gap-1 mb-12"><span class="w-40 fw-semibold">ID Siswa Asal</span><span class="w-60">: <?php echo html_escape($row->id_siswa_asal ?: '-') ?></span></li>
+                        <li class="d-flex gap-1 mb-12"><span class="w-40 fw-semibold">Status Keluar</span><span class="w-60">: <?php echo html_escape($row->status_alumni ?: '-') ?></span></li>
+                        <li class="d-flex gap-1 mb-12"><span class="w-40 fw-semibold">Validasi</span><span class="w-60">: <strong><?php echo html_escape(isset($row->status_validasi) ? $row->status_validasi : 'Moderasi') ?></strong></span></li>
+                        <li class="d-flex gap-1 mb-12"><span class="w-40 fw-semibold">Tanggal Keluar</span><span class="w-60">: <?php echo !empty($row->tanggal_alumni) ? tanggal_indo($row->tanggal_alumni) : '-' ?></span></li>
+                        <li class="d-flex gap-1 mb-12"><span class="w-40 fw-semibold">No Ijazah</span><span class="w-60">: <?php echo html_escape(isset($row->no_ijazah) && $row->no_ijazah ? $row->no_ijazah : '-') ?></span></li>
                     </ul>
                 </div>
             </div>
@@ -46,13 +58,16 @@
         <div class="col-lg-8">
             <div class="card h-100">
                 <div class="card-body p-24">
-                    <div class="d-flex justify-content-between align-items-center mb-20">
+                    <div class="d-flex justify-content-between align-items-center mb-20 flex-wrap gap-2">
                         <ul class="nav border-gradient-tab nav-pills d-inline-flex" role="tablist">
                             <li class="nav-item"><button class="nav-link px-24 active" data-bs-toggle="pill" data-bs-target="#pills-profile" type="button">Profil</button></li>
                             <li class="nav-item"><button class="nav-link px-24" data-bs-toggle="pill" data-bs-target="#pills-arsip" type="button">Arsip</button></li>
                             <li class="nav-item"><button class="nav-link px-24" data-bs-toggle="pill" data-bs-target="#pills-nilai" type="button">Nilai</button></li>
                         </ul>
-                        <div class="d-flex flex-wrap gap-2">
+                        <div class="d-flex flex-wrap gap-2 align-items-center">
+                            <a href="<?php echo url('alumni/edit/' . $row->id_alumni) ?>" class="btn btn-sm btn-primary-600 text-white radius-8 px-14 py-8 d-flex align-items-center gap-1">
+                                <iconify-icon icon="lucide:edit-3"></iconify-icon> Edit Alumni
+                            </a>
                             <?php if (empty($row->id_siswa_kembali)): ?>
                                 <button type="button" class="btn btn-sm btn-success-100 text-success-700" data-bs-toggle="modal" data-bs-target="#modalKembalikanAlumni">
                                     <i class="ri-user-follow-line"></i> Kembalikan Jadi Siswa

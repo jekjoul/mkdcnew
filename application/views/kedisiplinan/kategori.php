@@ -20,7 +20,7 @@
     <div class="row gy-4">
         <div class="col-lg-8">
             <div class="card">
-                <div class="card-header bg-info-600 text-white d-flex justify-content-between align-items-center">
+                <div class="card-header bg-info-900 text-white d-flex justify-content-between align-items-center">
                     <h6 class="text-light mb-0">Daftar Kategori Pelanggaran Sekolah</h6>
                     <a href="<?php echo url('kedisiplinan'); ?>" class="btn btn-sm btn-light text-dark radius-8">
                         ← Kembali ke Data Kedisiplinan
@@ -57,7 +57,7 @@
 
         <div class="col-lg-4">
             <div class="card">
-                <div class="card-header bg-success-600 text-white">
+                <div class="card-header bg-info-900 text-white">
                     <h6 class="text-light mb-0">Tambah Kategori Baru</h6>
                 </div>
                 <div class="card-body">

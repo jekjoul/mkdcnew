@@ -76,7 +76,7 @@ defined('BASEPATH') or exit('No direct script access allowed'); ?>
     <div class="row gy-4 mb-24 d-none" id="studentsSection">
         <div class="col-lg-12">
             <div class="card basic-data-table">
-                <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-3 bg-info-600">
+                <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-3 bg-info-900">
                     <div class="d-flex flex-wrap align-items-center gap-3">
                         <h6 class="text-light mb-0" id="tableHeaderLabel">Daftar Siswa</h6>
                     </div>
