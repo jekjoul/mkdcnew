@@ -60,6 +60,8 @@ if ($is_guru) {
                 <a href="<?php echo url('policies/terms_of_service') ?>" class="text-secondary-light text-xs hover-text-primary">Syarat Layanan</a>
                 <span class="text-neutral-300">|</span>
                 <span>Made by <span class="text-primary-600">Zakaria Zulkarnain</span></span>
+                <span class="text-neutral-300">|</span>
+                <span class="badge bg-primary-50 text-primary-600 px-10 py-4 radius-4 fw-semibold text-xs"><?php echo get_app_version(); ?></span>
             </p>
         </div>
     </div>

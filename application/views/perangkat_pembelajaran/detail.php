@@ -6,6 +6,30 @@ $has_atp = ($perangkat && !empty($perangkat->file_atp));
 <?php include viewPath('includes/header'); ?>
 
 <div class="dashboard-main-body">
+    <style>
+        .btn-outline-primary {
+            color: #7c3aed !important;
+            border-color: #7c3aed !important;
+        }
+        .btn-outline-primary:hover {
+            background-color: #7c3aed !important;
+            color: #fff !important;
+        }
+        .btn-primary-600 {
+            background-color: #7c3aed !important;
+            border-color: #7c3aed !important;
+        }
+        .btn-primary-600:hover {
+            background-color: #6d28d9 !important;
+            border-color: #6d28d9 !important;
+        }
+        .text-primary-600 {
+            color: #7c3aed !important;
+        }
+        .bg-primary-50 {
+            background-color: rgba(139, 92, 246, 0.12) !important;
+        }
+    </style>
     <!-- Header Card -->
     <div class="card mb-24 border-0 shadow-sm radius-12 overflow-hidden">
         <div class="card-header bg-warning-900 p-24 text-light d-flex flex-wrap justify-content-between align-items-center gap-3">

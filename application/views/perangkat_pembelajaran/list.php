@@ -2,6 +2,30 @@
 <?php include viewPath('includes/header'); ?>
 
 <div class="dashboard-main-body">
+    <style>
+        .btn-outline-primary {
+            color: #7c3aed !important;
+            border-color: #7c3aed !important;
+        }
+        .btn-outline-primary:hover {
+            background-color: #7c3aed !important;
+            color: #fff !important;
+        }
+        .btn-primary-600 {
+            background-color: #7c3aed !important;
+            border-color: #7c3aed !important;
+        }
+        .btn-primary-600:hover {
+            background-color: #6d28d9 !important;
+            border-color: #6d28d9 !important;
+        }
+        .text-primary-600 {
+            color: #7c3aed !important;
+        }
+        .bg-primary-50 {
+            background-color: rgba(139, 92, 246, 0.12) !important;
+        }
+    </style>
     <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center bg-warning-900">
             <h6 class="mb-0 text-light"><?php echo !empty($is_nonaktif) ? 'Perangkat Pembelajaran Tidak Aktif' : 'Perangkat Pembelajaran'; ?></h6>

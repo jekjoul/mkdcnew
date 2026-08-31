@@ -140,8 +140,12 @@
                 </h6>
                 <span class="text-xs text-secondary-light">Pantau jadwal masuk KBM dan status pelaksanaan agenda harian Anda.</span>
             </div>
-            <a href="<?php echo url('guru/agenda') ?>" class="btn btn-sm btn-outline-primary radius-8">
-                Lihat Semua <iconify-icon icon="solar:alt-arrow-right-linear" class="ms-1"></iconify-icon>
+            <a href="<?php echo url('guru/agenda') ?>" class="btn btn-sm radius-8" 
+               style="display: inline-flex !important; align-items: center !important; flex-direction: row !important; white-space: nowrap !important; gap: 4px !important; border: 1px solid #d2d6dc !important; color: #828a96 !important; background-color: transparent !important; padding: 6px 12px !important; font-size: 0.8125rem !important; transition: all 0.2s ease !important;"
+               onmouseover="this.style.color='#475569'; this.style.borderColor='#9ca3af'; this.style.backgroundColor='#f8fafc';"
+               onmouseout="this.style.color='#828a96'; this.style.borderColor='#d2d6dc'; this.style.backgroundColor='transparent';">
+                <span>Lihat Semua</span>
+                <iconify-icon icon="solar:alt-arrow-right-linear" style="color: inherit !important;"></iconify-icon>
             </a>
         </div>
         <div class="card-body p-20">

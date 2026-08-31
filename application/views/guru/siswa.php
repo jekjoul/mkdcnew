@@ -1,6 +1,14 @@
 <?php include viewPath('includes/header'); ?>
 <div class="dashboard-main-body">
     <div class="card">
+        <style>
+            .text-primary-600 {
+                color: #7c3aed !important;
+            }
+            .bg-primary-50 {
+                background-color: rgba(139, 92, 246, 0.12) !important;
+            }
+        </style>
         <div class="card-header bg-info-900 d-flex flex-wrap align-items-center justify-content-between gap-3">
             <h6 class="text-light mb-0">Data Siswa Terampu</h6>
         </div>

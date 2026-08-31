@@ -66,7 +66,7 @@
                 <?php endif; ?>
 
                 <?php if (hasPermissions('menu_perangkat_guru')): ?>
-                    <li class="dropdown menu-theme-purple">
+                    <li class="dropdown menu-theme-blue">
                         <a href="javascript:void(0)">
                             <span class="menu-icon-box"><iconify-icon icon="solar:notebook-linear"></iconify-icon></span>
                             <span>Agenda &amp; Jurnal</span>
@@ -101,7 +101,7 @@
                 <?php endif; ?>
 
                 <?php if (hasPermissions('menu_input_nilai_guru')): ?>
-                    <li class="menu-theme-purple">
+                    <li class="menu-theme-blue">
                         <a href="<?php echo url('guru/nilai') ?>">
                             <span class="menu-icon-box"><iconify-icon icon="solar:clipboard-list-linear"></iconify-icon></span>
                             <span>Input Nilai</span>
@@ -110,7 +110,7 @@
                 <?php endif; ?>
 
                 <?php if (hasPermissions('menu_jadwal_guru')): ?>
-                    <li class="menu-theme-purple">
+                    <li class="menu-theme-yellow">
                         <a href="<?php echo url('guru/jadwal') ?>">
                             <span class="menu-icon-box"><iconify-icon icon="akar-icons:schedule"></iconify-icon></span>
                             <span>Jadwal Saya</span>
@@ -119,7 +119,7 @@
                 <?php endif; ?>
 
                 <?php if (hasPermissions('menu_data_siswa_guru')): ?>
-                    <li class="menu-theme-darkblue">
+                    <li class="menu-theme-purple">
                         <a href="<?php echo url('guru/siswa') ?>">
                             <span class="menu-icon-box"><iconify-icon icon="solar:users-group-two-rounded-linear"></iconify-icon></span>
                             <span>Data Siswa</span>
@@ -136,26 +136,46 @@
                     </li>
                 <?php endif; ?>
 
-                <?php if (hasPermissions('kedisiplinan_add') || hasPermissions('menu_kedisiplinan')): ?>
-                    <li class="menu-theme-darkblue">
-                        <a href="<?php echo url('kedisiplinan/tambah') ?>" class="text-danger">
-                            <span class="menu-icon-box"><iconify-icon icon="solar:shield-warning-bold"></iconify-icon></span>
-                            <span class="text-danger fw-semibold">Laporkan Kenakalan</span>
-                        </a>
-                    </li>
-                <?php endif; ?>
+                <li class="menu-theme-darkblue">
+                    <a href="<?php echo url('kedisiplinan/tambah') ?>" class="text-danger">
+                        <span class="menu-icon-box"><iconify-icon icon="solar:shield-warning-bold"></iconify-icon></span>
+                        <span class="text-danger fw-semibold">Laporkan Kenakalan</span>
+                    </a>
+                </li>
+
             <?php endif; ?>
 
-            <?php if ($is_admin_aside): ?>
                 <!-- 1. DASHBOARD ADMIN (ABU-ABU) -->
-                <?php if (hasPermissions('menu_dashboard')): ?>
-                    <li class="menu-theme-gray">
-                        <a href="<?php echo url('') ?>">
-                            <span class="menu-icon-box"><iconify-icon icon="solar:home-angle-2-linear"></iconify-icon></span>
-                            <span>Dashboard Admin</span>
-                        </a>
-                    </li>
+                <?php if ($is_admin_aside): ?>
+                    <?php if (hasPermissions('menu_dashboard')): ?>
+                        <li class="menu-theme-gray">
+                            <a href="<?php echo url('') ?>">
+                                <span class="menu-icon-box"><iconify-icon icon="solar:home-angle-2-linear"></iconify-icon></span>
+                                <span>Dashboard Admin</span>
+                            </a>
+                        </li>
+                    <?php endif; ?>
                 <?php endif; ?>
+
+                <?php 
+                // Tampilkan judul grup menu Tugas Tambahan jika user non-admin memiliki salah satu hak akses menu admin
+                if (!$is_admin_aside) {
+                    $has_tugas_tambahan = hasPermissions('menu_data_ptk') || hasPermissions('menu_tugas_tambahan_ptk') || hasPermissions('menu_export_ptk') || hasPermissions('menu_edit_inline_ptk') || hasPermissions('menu_generate_niy') || hasPermissions('menu_sinkron_dapodik_gtk') || hasPermissions('menu_ptk_nonaktif') ||
+                                          hasPermissions('menu_kesiswaan_data_siswa') || hasPermissions('menu_generate_nipd') || hasPermissions('menu_edit_inline_siswa') || hasPermissions('menu_export_siswa') || (hasPermissions('menu_calon_siswa') && is_daftar_ulang_aktif()) ||
+                                          hasPermissions('menu_kedisiplinan') || hasPermissions('kedisiplinan_kategori') ||
+                                          hasPermissions('pembelajaran_list') || hasPermissions('menu_jadwal_pelajaran') || hasPermissions('menu_perangkat_pembelajaran') || hasPermissions('menu_agenda_pembelajaran') || hasPermissions('menu_nilai_siswa') || hasPermissions('menu_ekstrakurikuler') || hasPermissions('menu_kelas_jauh') || hasPermissions('menu_tahun_pelajaran') ||
+                                          hasPermissions('menu_presensi') ||
+                                          hasPermissions('menu_surat_menyurat') ||
+                                          hasPermissions('menu_sarpras') || hasPermissions('menu_lembaga') ||
+                                          hasPermissions('menu_alumni') || hasPermissions('menu_buku_induk_siswa') ||
+                                          hasPermissions('menu_master_lembaga') || hasPermissions('menu_master_tingkat') || hasPermissions('menu_master_rombel') || hasPermissions('menu_master_mapel') || hasPermissions('menu_master_tugas_tambahan') || hasPermissions('lembaga_list') ||
+                                          hasPermissions('menu_users') || hasPermissions('menu_roles') || hasPermissions('general_settings') || hasPermissions('activity_log_list');
+
+                    if ($has_tugas_tambahan) {
+                        echo '<li class="sidebar-menu-group-title">Menu Tugas Tambahan</li>';
+                    }
+                }
+                ?>
 
                 <!-- 2. KEPEGAWAIAN (PTK) (MERAH MARUN) -->
                 <?php if (hasPermissions('menu_data_ptk') || hasPermissions('menu_tugas_tambahan_ptk') || hasPermissions('menu_export_ptk') || hasPermissions('menu_edit_inline_ptk') || hasPermissions('menu_generate_niy') || hasPermissions('menu_sinkron_dapodik_gtk') || hasPermissions('menu_ptk_nonaktif')): ?>
@@ -373,7 +393,7 @@
                 <?php endif; ?>
 
                 <!-- 4. KEDISIPLINAN & BK (BIRU ASLI) -->
-                <?php if (hasPermissions('menu_kedisiplinan') || hasPermissions('kedisiplinan_kategori') || hasPermissions('kedisiplinan_add')): ?>
+                <?php if (hasPermissions('menu_kedisiplinan') || hasPermissions('kedisiplinan_kategori')): ?>
                     <li class="dropdown menu-theme-blue">
                         <a href="javascript:void(0)">
                             <span class="menu-icon-box"><iconify-icon icon="solar:shield-warning-linear"></iconify-icon></span>
@@ -607,37 +627,40 @@
                 <?php endif; ?>
 
                 <!-- 8. PENCETAKAN (ORANGE) -->
-                <?php if (hasPermissions('menu_pencetakan') || hasPermissions('pencetakan_absensi')): ?>
-                    <li class="dropdown menu-theme-orange">
-                        <a href="javascript:void(0)">
-                            <span class="menu-icon-box"><iconify-icon icon="solar:printer-linear"></iconify-icon></span>
-                            <span>Pencetakan</span>
-                        </a>
-                        <ul class="sidebar-submenu">
-                            <li>
-                                <a href="<?php echo url('pencetakan/absensi') ?>">
-                                    <i class="ri-circle-fill circle-icon"></i>
-                                    Cetak Format Absensi
-                                </a>
-                            </li>
-                        </ul>
-                    </li>
+                <?php if ($is_admin_aside): ?>
+                    <?php if (hasPermissions('menu_pencetakan') || hasPermissions('pencetakan_absensi')): ?>
+                        <li class="dropdown menu-theme-orange">
+                            <a href="javascript:void(0)">
+                                <span class="menu-icon-box"><iconify-icon icon="solar:printer-linear"></iconify-icon></span>
+                                <span>Pencetakan</span>
+                            </a>
+                            <ul class="sidebar-submenu">
+                                <li>
+                                    <a href="<?php echo url('pencetakan/absensi') ?>">
+                                        <i class="ri-circle-fill circle-icon"></i>
+                                        Cetak Format Absensi
+                                    </a>
+                                </li>
+                            </ul>
+                        </li>
+                    <?php endif; ?>
                 <?php endif; ?>
 
-                <!-- 9. KEPESANTRENAN (TEAL / HIJAU TOSCA) -->
-                <?php
-                $rombel_ponpes_nav = [];
-                if ($CI->db->table_exists('pesantren_rombel')) {
-                    $active_ta_nav = $CI->db->get_where('pembelajaran_tahun_pelajaran', ['status' => 'Aktif'])->row();
-                    $CI->db->where('status', 'Aktif');
-                    if ($active_ta_nav) {
-                        $CI->db->where('id_tahun_pelajaran', $active_ta_nav->id_tahun_pelajaran);
+                <?php if ($is_admin_aside): ?>
+                    <!-- 9. KEPESANTRENAN (TEAL / HIJAU TOSCA) -->
+                    <?php
+                    $rombel_ponpes_nav = [];
+                    if ($CI->db->table_exists('pesantren_rombel')) {
+                        $active_ta_nav = $CI->db->get_where('pembelajaran_tahun_pelajaran', ['status' => 'Aktif'])->row();
+                        $CI->db->where('status', 'Aktif');
+                        if ($active_ta_nav) {
+                            $CI->db->where('id_tahun_pelajaran', $active_ta_nav->id_tahun_pelajaran);
+                        }
+                        $CI->db->order_by('nama_rombel', 'ASC');
+                        $rombel_ponpes_nav = $CI->db->get('pesantren_rombel')->result();
                     }
-                    $CI->db->order_by('nama_rombel', 'ASC');
-                    $rombel_ponpes_nav = $CI->db->get('pesantren_rombel')->result();
-                }
-                ?>
-                <li class="dropdown menu-theme-teal">
+                    ?>
+                    <li class="dropdown menu-theme-teal">
                     <a href="javascript:void(0)">
                         <span class="menu-icon-box"><iconify-icon icon="solar:square-academic-cap-2-bold-duotone"></iconify-icon></span>
                         <span>Kepesantrenan</span>
@@ -685,6 +708,7 @@
                         </li>
                     </ul>
                 </li>
+                <?php endif; ?>
 
                 <!-- 10. SARPRAS (TOSCA) -->
                 <?php if (hasPermissions('menu_sarpras') || hasPermissions('menu_lembaga')): ?>
@@ -888,13 +912,47 @@
                 <?php endif; ?>
 
                 <!-- 13. DOWNLOAD SCANNER BRIDGE (ABU-ABU) -->
+                <?php if ($is_admin_aside): ?>
+                    <li class="menu-theme-gray">
+                        <a href="<?php echo $url->assets ?>downloads/MKDC_Scanner_Bridge_Setup.exe" download class="d-flex align-items-center gap-2">
+                            <span class="menu-icon-box"><iconify-icon icon="lucide:download"></iconify-icon></span>
+                            <span>Download Scanner Bridge</span>
+                        </a>
+                    </li>
+                <?php endif; ?>
+
+                <li class="sidebar-menu-group-title">Menu Aplikasi</li>
+
+                <?php if (!$is_admin_aside && (hasPermissions('menu_pencetakan') || hasPermissions('pencetakan_absensi'))): ?>
+                    <li class="dropdown menu-theme-orange">
+                        <a href="javascript:void(0)">
+                            <span class="menu-icon-box"><iconify-icon icon="solar:printer-linear"></iconify-icon></span>
+                            <span>Pencetakan</span>
+                        </a>
+                        <ul class="sidebar-submenu">
+                            <li>
+                                <a href="<?php echo url('pencetakan/absensi') ?>">
+                                    <i class="ri-circle-fill circle-icon"></i>
+                                    Cetak Format Absensi
+                                </a>
+                            </li>
+                        </ul>
+                    </li>
+                <?php endif; ?>
+
                 <li class="menu-theme-gray">
-                    <a href="<?php echo $url->assets ?>downloads/MKDC_Scanner_Bridge_Setup.exe" download class="d-flex align-items-center gap-2">
-                        <span class="menu-icon-box"><iconify-icon icon="lucide:download"></iconify-icon></span>
-                        <span>Download Scanner Bridge</span>
+                    <a href="<?php echo url('update_log') ?>">
+                        <span class="menu-icon-box"><iconify-icon icon="solar:history-linear"></iconify-icon></span>
+                        <span>Update Log</span>
                     </a>
                 </li>
-            <?php endif; ?>
+
+                <li class="menu-theme-gray">
+                    <a href="<?php echo url('logout') ?>" class="text-danger">
+                        <span class="menu-icon-box"><iconify-icon icon="solar:logout-2-linear" class="text-danger"></iconify-icon></span>
+                        <span class="text-danger fw-semibold">Logout</span>
+                    </a>
+                </li>
         </ul>
     </div>
 </aside>
@@ -967,7 +1025,14 @@
     /* THEME 1: BLUE (Dashboard) */
     .menu-theme-blue .menu-icon-box { background-color: rgba(37, 99, 235, 0.12); color: #2563eb; }
     .menu-theme-blue:hover > a, .menu-theme-blue.open > a, .menu-theme-blue > a.active-page { background: linear-gradient(90deg, rgba(37, 99, 235, 0.14) 0%, transparent 100%) !important; color: #2563eb !important; border-inline-start: 3px solid #2563eb; }
+    .menu-theme-blue .sidebar-submenu { border-inline-start: 2px dashed rgba(37, 99, 235, 0.35); }
     .menu-theme-blue .circle-icon { color: #2563eb !important; }
+
+    /* THEME KUNING (Jadwal Saya) */
+    .menu-theme-yellow .menu-icon-box { background-color: rgba(202, 138, 4, 0.15); color: #ca8a04; }
+    .menu-theme-yellow:hover > a, .menu-theme-yellow.open > a, .menu-theme-yellow > a.active-page { background: linear-gradient(90deg, rgba(202, 138, 4, 0.15) 0%, transparent 100%) !important; color: #ca8a04 !important; border-inline-start: 3px solid #ca8a04; }
+    .menu-theme-yellow .sidebar-submenu { border-inline-start: 2px dashed rgba(202, 138, 4, 0.35); }
+    .menu-theme-yellow .circle-icon { color: #ca8a04 !important; }
 
     /* THEME BIRU TUA (Kesiswaan, Kedisiplinan & BK) */
     .menu-theme-darkblue .menu-icon-box, .menu-theme-navy .menu-icon-box { background-color: rgba(30, 58, 138, 0.15); color: #1e3a8a; }

@@ -1,5 +1,20 @@
 <?php
 
+if (! function_exists('get_app_version')) {
+    function get_app_version()
+    {
+        $file_path = APPPATH . 'config/app_updates.json';
+        if (file_exists($file_path)) {
+            $data = @file_get_contents($file_path);
+            $logs = json_decode($data, true);
+            if (!empty($logs) && is_array($logs) && isset($logs[0]['version'])) {
+                return 'MKDC V ' . $logs[0]['version'];
+            }
+        }
+        return 'MKDC V 2.0.1'; // Default Fallback
+    }
+}
+
 if (! function_exists('tanggal_indo')) {
 	function tanggal_indo($tgl)
 	{

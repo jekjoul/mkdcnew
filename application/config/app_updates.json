@@ -1,0 +1,24 @@
+[
+  {
+    "version": "2.0.1",
+    "date": "2026-08-31",
+    "type": "Perbaikan UI & Manajemen Menu Portal Guru",
+    "details": [
+      "Menyelaraskan warna latar belakang card header halaman dengan warna menu sidebar Portal Guru secara dinamis.",
+      "Menambahkan perbaikan layout tab menu agenda agar ikon lurus satu baris horizontal dengan judul dan badge.",
+      "Memudarkan tab yang tidak aktif (light gray) untuk mengurangi visual noise di halaman agenda.",
+      "Memisahkan menu tugas tambahan admin di Portal Guru dengan group title 'Menu Tugas Tambahan' untuk guru yang merangkap jabatan.",
+      "Menyembunyikan menu Dashboard Admin dari sidebar Portal Guru bagi non-admin."
+    ]
+  },
+  {
+    "version": "2.0.0",
+    "date": "2026-08-25",
+    "type": "Rilis Fitur Mobile & Pembaruan Sistem",
+    "details": [
+      "Peluncuran antarmuka pengguna (UI) mobile responsif dan fitur offline detector.",
+      "Implementasi integrasi Service Worker untuk menyimpan cache aplikasi secara lokal.",
+      "Pembaruan database pendukung sinkronisasi Dapodik."
+    ]
+  }
+]

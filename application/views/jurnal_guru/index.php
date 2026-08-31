@@ -45,11 +45,11 @@
                 Filter Jurnal KBM
                 <span class="badge bg-primary-50 text-primary-600 radius-4 ms-1 px-8 py-2 text-xs fw-semibold">Bertingkat</span>
             </h6>
-            <p class="text-xs text-secondary-light mb-0 mt-4">
+            <p class="text-xs mb-0 mt-4" style="color: #94a3b8 !important;">
                 <?php if ($is_admin): ?>
-                    Pilih <strong>Tahun Pelajaran</strong> &rarr; <strong>Guru</strong> &rarr; <strong>Mata Pelajaran</strong> &rarr; <strong>Rombel</strong> secara berurutan.
+                    Pilih Tahun Pelajaran &rarr; Guru &rarr; Mata Pelajaran &rarr; Rombel secara berurutan.
                 <?php else: ?>
-                    Pilih <strong>Tahun Pelajaran</strong> &rarr; <strong>Mata Pelajaran</strong> &rarr; <strong>Rombel</strong> secara berurutan.
+                    Pilih Tahun Pelajaran &rarr; Mata Pelajaran &rarr; Rombel secara berurutan.
                 <?php endif; ?>
             </p>
         </div>

@@ -266,11 +266,26 @@ if (!isset($url) || !is_object($url)) {
             color: #ffffff !important;
         }
 
-        /* THEME UNGU (Pembelajaran) */
+        /* THEME KUNING (Jadwal Saya) */
+        body.page-theme-yellow .dashboard-main-body .card:not(.card-no-theme) > .card-header,
+        body.page-theme-yellow .dashboard-main-body .basic-data-table > .card-header,
+        body.page-theme-yellow .dashboard-main-body .card-header.bg-neutral-300,
+        body.page-theme-yellow .dashboard-main-body .card-header.bg-info-600,
+        body.page-theme-yellow .dashboard-main-body .card-header.bg-info-900,
+        body.page-theme-yellow .dashboard-main-body .card-header.bg-warning-900,
+        body.page-theme-yellow .dashboard-main-body .card-header.bg-primary-600,
+        body.page-theme-yellow .dashboard-main-body .card-header.bg-primary-900,
+        body.page-theme-yellow .dashboard-main-body .card-header.bg-base {
+            background: linear-gradient(135deg, #ca8a04 0%, #eab308 100%) !important;
+            color: #ffffff !important;
+        }
+
+        /* THEME UNGU (Pembelajaran & Data Siswa Guru) */
         body.page-theme-purple .dashboard-main-body .card:not(.card-no-theme) > .card-header,
         body.page-theme-purple .dashboard-main-body .basic-data-table > .card-header,
         body.page-theme-purple .dashboard-main-body .card-header.bg-neutral-300,
         body.page-theme-purple .dashboard-main-body .card-header.bg-info-600,
+        body.page-theme-purple .dashboard-main-body .card-header.bg-info-900,
         body.page-theme-purple .dashboard-main-body .card-header.bg-warning-900,
         body.page-theme-purple .dashboard-main-body .card-header.bg-primary-600,
         body.page-theme-purple .dashboard-main-body .card-header.bg-primary-900,
@@ -376,16 +391,16 @@ if (in_array($seg1, [
 ])) {
     $page_theme_class = 'page-theme-maroon';
 }
-// 2. BIRU ASLI: Kesiswaan & Kedisiplinan
+// 2. BIRU ASLI: Kesiswaan & Kedisiplinan, Agenda & Jurnal Guru
 elseif (in_array($seg1, [
     'siswa', 'generate_nipd', 'edit_inline_siswa', 'input_rekam_medis', 'export_siswa', 'sync_dapodik', 'calon_siswa',
-    'kedisiplinan'
+    'kedisiplinan', 'jurnal_guru'
 ])) {
     $page_theme_class = 'page-theme-blue';
 }
 // 3. UNGU: Pembelajaran
 elseif (in_array($seg1, [
-    'pembelajaran', 'jadwal_pelajaran', 'perangkat_pembelajaran', 'agenda_pembelajaran', 'jurnal_guru',
+    'pembelajaran', 'jadwal_pelajaran', 'perangkat_pembelajaran', 'agenda_pembelajaran',
     'nilai_siswa', 'ekstrakurikuler', 'kelas_jauh', 'tahun_pelajaran', 'tutup_semester'
 ])) {
     $page_theme_class = 'page-theme-purple';
@@ -416,10 +431,12 @@ elseif (in_array($seg1, [
 }
 // 8. Portal Guru
 elseif ($seg1 === 'guru') {
-    if (in_array($seg2, ['agenda', 'nilai', 'jadwal', 'pengaturan_agenda', 'rekap_absensi_agenda'])) {
-        $page_theme_class = 'page-theme-purple';
-    } elseif ($seg2 === 'siswa') {
+    if (in_array($seg2, ['agenda', 'nilai', 'input_nilai', 'pengaturan_agenda', 'rekap_absensi_agenda'])) {
         $page_theme_class = 'page-theme-blue';
+    } elseif ($seg2 === 'jadwal') {
+        $page_theme_class = 'page-theme-yellow';
+    } elseif ($seg2 === 'siswa' || $seg2 === 'perangkat') {
+        $page_theme_class = 'page-theme-purple';
     } else {
         $page_theme_class = 'page-theme-blue';
     }

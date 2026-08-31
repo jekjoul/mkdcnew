@@ -101,6 +101,12 @@ class MY_Controller extends CI_Controller {
 			$segment1 = $this->uri->segment(1);
 			$segment2 = $this->uri->segment(2);
 
+			// Jika terdeteksi mengakses root / atau dashboard, redirect langsung ke Dashboard Guru
+			if (empty($segment1) || $segment1 === 'dashboard') {
+				redirect('guru', 'refresh');
+				return;
+			}
+
 			$allowed_segments = [
 				'guru', 
 				'profile', 
@@ -122,7 +128,8 @@ class MY_Controller extends CI_Controller {
 				'master',
 				'master_tugas_tambahan',
 				'sarpras',
-				'jurnal_guru'
+				'jurnal_guru',
+				'errors'
 			];
 
 			$allowed_ptk_methods = [
@@ -154,7 +161,7 @@ class MY_Controller extends CI_Controller {
 				|| ($segment1 === 'ptk' && in_array($segment2, $allowed_ptk_methods, true));
 
 			if (!$is_allowed) {
-				redirect('guru', 'refresh');
+				redirect('errors/permission_denied', 'refresh');
 			}
 		}
 
