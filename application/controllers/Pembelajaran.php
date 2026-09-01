@@ -189,20 +189,46 @@ class Pembelajaran extends MY_Controller
             show_404();
         }
 
-        $this->db->where('id_pembelajaran', $id);
-        $this->db->delete('pembelajaran_mapel');
+        $existing_rows = $this->db->get_where('pembelajaran_mapel', ['id_pembelajaran' => $id])->result();
+        $existing_mapel = [];
+        foreach ($existing_rows as $row) {
+            $existing_mapel[$row->id_mapel] = $row;
+        }
 
-        $mapels = $this->input->post('mapel');
-        $jumlah_jam = $this->input->post('jumlah_jam');
-        $ptk = $this->input->post('id_ptk');
+        $mapels = (array) $this->input->post('mapel');
+        $jumlah_jam = (array) $this->input->post('jumlah_jam');
+        $ptk = (array) $this->input->post('id_ptk');
+
+        // 1. Simpan atau Update mapel yang dicentang
         if (!empty($mapels)) {
             foreach ($mapels as $id_mapel) {
-                $this->db->insert('pembelajaran_mapel', [
-                    'id_pembelajaran' => $id,
-                    'id_mapel' => $id_mapel,
-                    'jumlah_jam' => isset($jumlah_jam[$id_mapel]) && $jumlah_jam[$id_mapel] !== '' ? $jumlah_jam[$id_mapel] : null,
-                    'id_ptk' => isset($ptk[$id_mapel]) && $ptk[$id_mapel] !== '' ? $ptk[$id_mapel] : null,
-                ]);
+                $jam = isset($jumlah_jam[$id_mapel]) && $jumlah_jam[$id_mapel] !== '' ? $jumlah_jam[$id_mapel] : null;
+                $id_ptk_val = isset($ptk[$id_mapel]) && $ptk[$id_mapel] !== '' ? $ptk[$id_mapel] : null;
+
+                if (isset($existing_mapel[$id_mapel])) {
+                    // Update record yang sudah ada tanpa mengubah ID primary key atau kolom judul_agenda/takeover
+                    $this->db->where('id_pembelajaran_mapel', $existing_mapel[$id_mapel]->id_pembelajaran_mapel);
+                    $this->db->update('pembelajaran_mapel', [
+                        'jumlah_jam' => $jam,
+                        'id_ptk'     => $id_ptk_val,
+                    ]);
+                } else {
+                    // Insert mapel baru yang baru dicentang
+                    $this->db->insert('pembelajaran_mapel', [
+                        'id_pembelajaran' => $id,
+                        'id_mapel'        => $id_mapel,
+                        'jumlah_jam'      => $jam,
+                        'id_ptk'          => $id_ptk_val,
+                    ]);
+                }
+            }
+        }
+
+        // 2. Hapus hanya mapel yang di-uncheck (tidak ada lagi di daftar $mapels)
+        foreach ($existing_mapel as $id_mapel => $old_row) {
+            if (!in_array($id_mapel, $mapels)) {
+                $this->db->where('id_pembelajaran_mapel', $old_row->id_pembelajaran_mapel);
+                $this->db->delete('pembelajaran_mapel');
             }
         }
 

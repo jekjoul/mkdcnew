@@ -1,5 +1,14 @@
 [
   {
+    "version": "2.0.2",
+    "date": "2026-09-01",
+    "type": "Penguncian Jadwal Pelajaran & Perbaikan Agenda",
+    "details": [
+      "Penguncian Jadwal Pelajaran Aktif: Jadwal yang sedang aktif/efektif otomatis terkunci (Read-Only) dan hanya dapat diedit melalui duplikasi ke versi Draft baru.",
+      "Perbaikan Bug Agenda Pembelajaran: Perbaikan logika update mata pelajaran agar tidak mereset judul agenda pembelajaran dan pemulihan data relasi KBM."
+    ]
+  },
+  {
     "version": "2.0.1",
     "date": "2026-08-31",
     "type": "Perbaikan UI & Manajemen Menu Portal Guru",

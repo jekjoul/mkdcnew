@@ -128,13 +128,28 @@ foreach ($hari as $h) {
 <style>
     .all-schedule-layout {
         display: grid;
-        grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
+        grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
         gap: 20px;
         align-items: start;
+        width: 100%;
+        max-width: 100%;
+    }
+    
+    .all-schedule-layout > div {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .all-schedule-layout.is-locked {
+        display: block !important;
+        width: 100% !important;
+        max-width: 100% !important;
     }
     
     .teacher-list-card {
         margin-top: 24px;
+        width: 100%;
+        max-width: 100%;
     }
 
     .teacher-list-card table th,
@@ -173,17 +188,25 @@ foreach ($hari as $h) {
         width: 100%;
         min-height: 38px;
         text-align: center;
+        box-sizing: border-box;
     }
 
     .schedule-wrap {
+        width: 100%;
+        max-width: 100%;
         overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        background: #fff;
+        border-radius: 8px;
+        border: 1px solid #e2e8f0;
     }
 
     .weekly-table {
         border-collapse: collapse;
-        min-width: 1180px;
         width: 100%;
+        min-width: 800px;
         background: #fff;
+        table-layout: auto;
     }
 
     .weekly-table th,
@@ -194,7 +217,7 @@ foreach ($hari as $h) {
     }
 
     .weekly-table th {
-        background: #fff;
+        background: #f8fafc;
         text-align: center;
         font-weight: 700;
         padding: 6px;
@@ -209,6 +232,7 @@ foreach ($hari as $h) {
 
     .day-cell {
         width: 72px;
+        min-width: 72px;
         text-align: center;
         font-weight: 700;
         letter-spacing: 3px;
@@ -217,8 +241,7 @@ foreach ($hari as $h) {
     }
 
     .class-col {
-        min-width: 118px;
-        width: 118px;
+        min-width: 100px;
     }
 
     .special-row td {
@@ -411,6 +434,19 @@ foreach ($hari as $h) {
             margin: 0 !important;
         }
     }
+    /* Mode Terkunci (Jadwal Aktif / Read-Only) */
+    .all-schedule-layout.is-locked {
+        display: block !important;
+        width: 100% !important;
+        max-width: 100% !important;
+    }
+    .all-schedule-layout.is-locked .scheduled-token {
+        cursor: default !important;
+    }
+    .all-schedule-layout.is-locked .schedule-dropzone {
+        background: #fff !important;
+        outline: none !important;
+    }
 </style>
 <div class="dashboard-main-body">
     <!-- Alert Flash Data -->
@@ -418,6 +454,26 @@ foreach ($hari as $h) {
         <div class="alert alert-<?php echo $this->session->flashdata('alert-type') ?: 'info' ?> alert-dismissible fade show radius-8 mb-24" role="alert">
             <?php echo $this->session->flashdata('alert') ?>
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    <?php endif; ?>
+
+    <!-- Banner Peringatan Jika Jadwal Terkunci (Aktif) -->
+    <?php if (!empty($is_locked)): ?>
+        <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between p-16 radius-12 mb-24 border-0 shadow-xs gap-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="w-40-px h-40-px rounded-circle bg-warning-100 text-warning-700 d-flex align-items-center justify-content-center flex-shrink-0">
+                    <iconify-icon icon="solar:lock-bold" class="text-2xl"></iconify-icon>
+                </div>
+                <div>
+                    <h6 class="text-md fw-bold mb-1 text-warning-900">Versi Jadwal Sedang Aktif / Efektif (Terkunci)</h6>
+                    <p class="text-xs text-warning-800 mb-0">Susunan slot pada jadwal aktif terkunci (tidak bisa di-drag & drop) demi menjaga konsistensi agenda & presensi pembelajaran. Untuk mengubah susunan jadwal, silakan duplikat menjadi <strong>Draft Baru</strong>.</p>
+                </div>
+            </div>
+            <div>
+                <button type="button" class="btn btn-warning-600 text-white btn-sm px-16 py-8 radius-8 fw-semibold d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#modalSalinVersiDetail">
+                    <iconify-icon icon="solar:copy-bold" class="text-lg"></iconify-icon> Duplikat ke Draft Baru
+                </button>
+            </div>
         </div>
     <?php endif; ?>
 
@@ -429,10 +485,12 @@ foreach ($hari as $h) {
                     <iconify-icon icon="solar:arrow-left-linear"></iconify-icon> Kembali ke Daftar Versi
                 </a>
                 <h6 class="mb-0 text-light fw-bold">
-                    Papan Drag & Drop: <?php echo html_escape($header->nama_jadwal) ?>
+                    <?php echo !empty($is_locked) ? 'Lihat Jadwal: ' : 'Papan Drag & Drop: '; ?><?php echo html_escape($header->nama_jadwal) ?>
                 </h6>
                 <?php if ($header->status === 'Aktif'): ?>
-                    <span class="badge bg-success-500 text-white px-10 py-4 radius-4 text-xs fw-bold">AKTIF</span>
+                    <span class="badge bg-success-500 text-white px-10 py-4 radius-4 text-xs fw-bold">
+                        <iconify-icon icon="solar:lock-bold" class="align-middle me-1"></iconify-icon> AKTIF (TERKUNCI)
+                    </span>
                 <?php elseif ($header->status === 'Draft'): ?>
                     <span class="badge bg-warning-500 text-white px-10 py-4 radius-4 text-xs fw-bold">DRAFT</span>
                 <?php else: ?>
@@ -441,15 +499,21 @@ foreach ($hari as $h) {
             </div>
 
             <div class="d-flex flex-wrap align-items-center gap-2">
-                <a href="<?php echo url('jadwal_pelajaran/print_semua/' . $header->id_jadwal_header) ?>" target="_blank" class="btn btn-info btn-sm d-inline-flex align-items-center gap-2 text-light border-0" style="background-color: rgba(255,255,255,0.15);">
+                <button type="button" onclick="window.open('<?php echo url('jadwal_pelajaran/print_semua/' . $header->id_jadwal_header) ?>', '_blank')" class="btn btn-info btn-sm d-inline-flex align-items-center gap-2 text-light border-0" style="background-color: rgba(255,255,255,0.15);">
                     <iconify-icon icon="lucide:printer"></iconify-icon> Cetak Jadwal
-                </a>
-                <button type="button" id="generateScheduleBtn" class="btn btn-warning-600 btn-sm d-inline-flex align-items-center gap-2">
-                    <iconify-icon icon="solar:magic-stick-3-linear"></iconify-icon> Generate Otomatis
                 </button>
-                <a href="<?php echo url('jadwal_pelajaran/waktu') ?>" class="btn btn-secondary btn-sm d-inline-flex align-items-center gap-2 text-light border-0" style="background-color: rgba(255,255,255,0.15);">
-                    <iconify-icon icon="lucide:settings"></iconify-icon> Atur Waktu
-                </a>
+                <?php if (empty($is_locked)): ?>
+                    <button type="button" id="generateScheduleBtn" class="btn btn-warning-600 btn-sm d-inline-flex align-items-center gap-2">
+                        <iconify-icon icon="solar:magic-stick-3-linear"></iconify-icon> Generate Otomatis
+                    </button>
+                    <a href="<?php echo url('jadwal_pelajaran/waktu') ?>" class="btn btn-secondary btn-sm d-inline-flex align-items-center gap-2 text-light border-0" style="background-color: rgba(255,255,255,0.15);">
+                        <iconify-icon icon="lucide:settings"></iconify-icon> Atur Waktu
+                    </a>
+                <?php else: ?>
+                    <button type="button" class="btn btn-warning-500 text-white btn-sm d-inline-flex align-items-center gap-2 border-0" data-bs-toggle="modal" data-bs-target="#modalSalinVersiDetail">
+                        <iconify-icon icon="solar:copy-bold"></iconify-icon> Salin ke Draft Baru
+                    </button>
+                <?php endif; ?>
             </div>
         </div>
         <div class="card-body p-16 bg-warning-50 d-flex flex-wrap align-items-center justify-content-between gap-2 border-top">
@@ -470,56 +534,58 @@ foreach ($hari as $h) {
     </div>
 
     <form id="scheduleForm" action="<?php echo url('jadwal_pelajaran/simpan_semua/' . $header->id_jadwal_header) ?>" method="post">
-        <div class="all-schedule-layout">
-            <div class="card subject-bank">
-                <div class="card-header bg-neutral-100">
-                    <h6 class="mb-0">Item Mapel per Kelas</h6>
-                </div>
-                <div class="card-body d-flex flex-column gap-3">
-                    <?php foreach ($pembelajaran as $kelas): ?>
-                        <?php
-                        $kelas_mapel = isset($mapel_by_pembelajaran[$kelas->id_pembelajaran]) ? $mapel_by_pembelajaran[$kelas->id_pembelajaran] : [];
-                        $placed_counts = [];
-                        if (!empty($items[$kelas->id_pembelajaran])) {
-                            foreach ($items[$kelas->id_pembelajaran] as $day_slots) {
-                                foreach ($day_slots as $id_mapel) {
-                                    $placed_counts[$id_mapel] = isset($placed_counts[$id_mapel]) ? $placed_counts[$id_mapel] + 1 : 1;
+        <div class="all-schedule-layout <?php echo !empty($is_locked) ? 'is-locked' : ''; ?>">
+            <?php if (empty($is_locked)): ?>
+                <div class="card subject-bank">
+                    <div class="card-header bg-neutral-100">
+                        <h6 class="mb-0">Item Mapel per Kelas</h6>
+                    </div>
+                    <div class="card-body d-flex flex-column gap-3">
+                        <?php foreach ($pembelajaran as $kelas): ?>
+                            <?php
+                            $kelas_mapel = isset($mapel_by_pembelajaran[$kelas->id_pembelajaran]) ? $mapel_by_pembelajaran[$kelas->id_pembelajaran] : [];
+                            $placed_counts = [];
+                            if (!empty($items[$kelas->id_pembelajaran])) {
+                                foreach ($items[$kelas->id_pembelajaran] as $day_slots) {
+                                    foreach ($day_slots as $id_mapel) {
+                                        $placed_counts[$id_mapel] = isset($placed_counts[$id_mapel]) ? $placed_counts[$id_mapel] + 1 : 1;
+                                    }
                                 }
                             }
-                        }
-                        ?>
-                        <div class="token-group" data-class-id="<?php echo $kelas->id_pembelajaran ?>">
-                            <div class="fw-semibold mb-2"><?php echo $kelas->nama_lembaga ?> <?php echo $kelas->nama_tingkat ?> - <?php echo $kelas->nama_rombel ?></div>
-                            <div class="d-flex flex-column gap-2">
-                                <?php foreach ($kelas_mapel as $m): ?>
-                                    <?php $remaining = max(0, (int) $m->jumlah_jam - (isset($placed_counts[$m->id_mapel]) ? (int) $placed_counts[$m->id_mapel] : 0)); ?>
-                                    <div class="border rounded-3 p-2">
-                                        <div class="d-flex justify-content-between gap-2 mb-2">
-                                            <span class="fw-semibold"><?php echo $m->nama_mapel ?></span>
-                                            <span class="badge bg-primary-100 text-primary-600"><?php echo (int) $m->jumlah_jam ?> JP</span>
-                                        </div>
-                                        <div class="d-flex flex-column gap-2 token-list" data-class-id="<?php echo $kelas->id_pembelajaran ?>" data-mapel-id="<?php echo $m->id_mapel ?>">
-                                            <?php for ($i = 1; $i <= $remaining; $i++): ?>
-                                                <?php $color_style = ptk_color_style($m->id_ptk); ?>
-                                                <div class="subject-token" draggable="true" style="<?php echo $color_style ?>" data-color-style="<?php echo htmlspecialchars($color_style, ENT_QUOTES, 'UTF-8') ?>" data-class-id="<?php echo $kelas->id_pembelajaran ?>" data-mapel-id="<?php echo $m->id_mapel ?>" data-ptk-id="<?php echo (int) $m->id_ptk ?>" data-ptk-code="<?php echo get_ptk_code($m) ?>" data-nama="<?php echo htmlspecialchars($m->nama_mapel, ENT_QUOTES, 'UTF-8') ?>" data-ptk="<?php echo htmlspecialchars($m->nama_ptk ?: '-', ENT_QUOTES, 'UTF-8') ?>" data-class-label="<?php echo htmlspecialchars($kelas->nama_lembaga . ' ' . $kelas->nama_tingkat . ' - ' . $kelas->nama_rombel, ENT_QUOTES, 'UTF-8') ?>">
-                                                    <div class="fw-semibold">
-                                                        <span class="screen-only-text"><?php echo $m->mapel_singkat ?: $m->nama_mapel ?></span>
-                                                        <span class="print-only-text"><?php echo ($m->mapel_singkat ?: $m->nama_mapel) . ' (' . get_ptk_code($m) . ')' ?></span>
+                            ?>
+                            <div class="token-group" data-class-id="<?php echo $kelas->id_pembelajaran ?>">
+                                <div class="fw-semibold mb-2"><?php echo $kelas->nama_lembaga ?> <?php echo $kelas->nama_tingkat ?> - <?php echo $kelas->nama_rombel ?></div>
+                                <div class="d-flex flex-column gap-2">
+                                    <?php foreach ($kelas_mapel as $m): ?>
+                                        <?php $remaining = max(0, (int) $m->jumlah_jam - (isset($placed_counts[$m->id_mapel]) ? (int) $placed_counts[$m->id_mapel] : 0)); ?>
+                                        <div class="border rounded-3 p-2">
+                                            <div class="d-flex justify-content-between gap-2 mb-2">
+                                                <span class="fw-semibold"><?php echo $m->nama_mapel ?></span>
+                                                <span class="badge bg-primary-100 text-primary-600"><?php echo (int) $m->jumlah_jam ?> JP</span>
+                                            </div>
+                                            <div class="d-flex flex-column gap-2 token-list" data-class-id="<?php echo $kelas->id_pembelajaran ?>" data-mapel-id="<?php echo $m->id_mapel ?>">
+                                                <?php for ($i = 1; $i <= $remaining; $i++): ?>
+                                                    <?php $color_style = ptk_color_style($m->id_ptk); ?>
+                                                    <div class="subject-token" draggable="true" style="<?php echo $color_style ?>" data-color-style="<?php echo htmlspecialchars($color_style, ENT_QUOTES, 'UTF-8') ?>" data-class-id="<?php echo $kelas->id_pembelajaran ?>" data-mapel-id="<?php echo $m->id_mapel ?>" data-ptk-id="<?php echo (int) $m->id_ptk ?>" data-ptk-code="<?php echo get_ptk_code($m) ?>" data-nama="<?php echo htmlspecialchars($m->nama_mapel, ENT_QUOTES, 'UTF-8') ?>" data-ptk="<?php echo htmlspecialchars($m->nama_ptk ?: '-', ENT_QUOTES, 'UTF-8') ?>" data-class-label="<?php echo htmlspecialchars($kelas->nama_lembaga . ' ' . $kelas->nama_tingkat . ' - ' . $kelas->nama_rombel, ENT_QUOTES, 'UTF-8') ?>">
+                                                        <div class="fw-semibold">
+                                                            <span class="screen-only-text"><?php echo $m->mapel_singkat ?: $m->nama_mapel ?></span>
+                                                            <span class="print-only-text"><?php echo ($m->mapel_singkat ?: $m->nama_mapel) . ' (' . get_ptk_code($m) . ')' ?></span>
+                                                        </div>
+                                                        <div class="text-secondary-light text-sm screen-only-text"><?php echo $m->nama_ptk ?: '-' ?></div>
                                                     </div>
-                                                    <div class="text-secondary-light text-sm screen-only-text"><?php echo $m->nama_ptk ?: '-' ?></div>
-                                                </div>
-                                            <?php endfor; ?>
+                                                <?php endfor; ?>
+                                            </div>
                                         </div>
-                                    </div>
-                                <?php endforeach; ?>
-                                <?php if (empty($kelas_mapel)): ?>
-                                    <div class="text-secondary-light text-sm">Belum ada mapel/jumlah JP.</div>
-                                <?php endif; ?>
+                                    <?php endforeach; ?>
+                                    <?php if (empty($kelas_mapel)): ?>
+                                        <div class="text-secondary-light text-sm">Belum ada mapel/jumlah JP.</div>
+                                    <?php endif; ?>
+                                </div>
                             </div>
-                        </div>
-                    <?php endforeach; ?>
+                        <?php endforeach; ?>
+                    </div>
                 </div>
-            </div>
+            <?php endif; ?>
 
             <div>
                 <?php
@@ -531,17 +597,13 @@ foreach ($hari as $h) {
                     <table class="weekly-table">
                         <thead>
                             <tr>
-                                <th style="width:42px;">NO</th>
-                                <th style="width:72px;">HARI</th>
-                                <th style="width:72px;">JAM KE-</th>
-                                <th style="width:140px;">WAKTU</th>
+                                <th rowspan="2" style="width:42px;">NO</th>
+                                <th rowspan="2" style="width:72px;">HARI</th>
+                                <th rowspan="2" style="width:72px;">JAM KE-</th>
+                                <th rowspan="2" style="width:140px;">WAKTU</th>
                                 <th colspan="<?php echo count($pembelajaran) ?>">KELAS</th>
                             </tr>
                             <tr>
-                                <th></th>
-                                <th></th>
-                                <th></th>
-                                <th></th>
                                 <?php foreach ($pembelajaran as $kelas): ?>
                                     <th class="class-col"><?php echo $kelas->nama_tingkat ?> - <?php echo $kelas->nama_rombel ?></th>
                                 <?php endforeach; ?>
@@ -558,7 +620,7 @@ foreach ($hari as $h) {
                                                 <td class="meta-cell" rowspan="<?php echo $rowspan ?>"><?php echo $day_no ?></td>
                                                 <td class="day-cell" rowspan="<?php echo $rowspan ?>"><?php echo strtoupper($h) ?></td>
                                             <?php endif; ?>
-                                            <td class="meta-cell"></td>
+                                            <td class="meta-cell">-</td>
                                             <td class="meta-cell"><?php echo $row['mulai'] ?> - <?php echo $row['selesai'] ?></td>
                                             <td colspan="<?php echo count($pembelajaran) ?>"><?php echo strtoupper($row['name']) ?></td>
                                         </tr>
@@ -580,12 +642,13 @@ foreach ($hari as $h) {
                                                 $selected_id = isset($items[$kelas->id_pembelajaran][$h][$row['slot']]) ? $items[$kelas->id_pembelajaran][$h][$row['slot']] : 0;
                                                 $selected = $selected_id && isset($mapel_by_id[$selected_id]) ? $mapel_by_id[$selected_id] : null;
                                                 $class_label = $kelas->nama_lembaga . ' ' . $kelas->nama_tingkat . ' - ' . $kelas->nama_rombel;
+                                                $draggable_attr = empty($is_locked) ? 'draggable="true"' : 'draggable="false"';
                                                 ?>
                                                 <td class="schedule-dropzone" data-class-id="<?php echo $kelas->id_pembelajaran ?>" data-class-label="<?php echo htmlspecialchars($class_label, ENT_QUOTES, 'UTF-8') ?>" data-hari="<?php echo $h ?>" data-slot="<?php echo $row['slot'] ?>" data-start="<?php echo $row['start_minutes'] ?>" data-end="<?php echo $row['end_minutes'] ?>">
                                                     <input type="hidden" name="jadwal[<?php echo $kelas->id_pembelajaran ?>][<?php echo $h ?>][<?php echo $row['slot'] ?>]" value="<?php echo $selected_id ?>">
                                                     <?php if ($selected): ?>
                                                         <?php $color_style = ptk_color_style($selected->id_ptk); ?>
-                                                        <div class="scheduled-token" draggable="true" style="<?php echo $color_style ?>" data-color-style="<?php echo htmlspecialchars($color_style, ENT_QUOTES, 'UTF-8') ?>" data-class-id="<?php echo $kelas->id_pembelajaran ?>" data-mapel-id="<?php echo $selected->id_mapel ?>" data-ptk-id="<?php echo (int) $selected->id_ptk ?>" data-ptk-code="<?php echo get_ptk_code($selected) ?>" data-nama="<?php echo htmlspecialchars($selected->mapel_singkat ?: $selected->nama_mapel, ENT_QUOTES, 'UTF-8') ?>" data-ptk="<?php echo htmlspecialchars($selected->nama_ptk ?: '-', ENT_QUOTES, 'UTF-8') ?>" data-class-label="<?php echo htmlspecialchars($class_label, ENT_QUOTES, 'UTF-8') ?>">
+                                                        <div class="scheduled-token" <?php echo $draggable_attr ?> style="<?php echo $color_style ?>" data-color-style="<?php echo htmlspecialchars($color_style, ENT_QUOTES, 'UTF-8') ?>" data-class-id="<?php echo $kelas->id_pembelajaran ?>" data-mapel-id="<?php echo $selected->id_mapel ?>" data-ptk-id="<?php echo (int) $selected->id_ptk ?>" data-ptk-code="<?php echo get_ptk_code($selected) ?>" data-nama="<?php echo htmlspecialchars($selected->mapel_singkat ?: $selected->nama_mapel, ENT_QUOTES, 'UTF-8') ?>" data-ptk="<?php echo htmlspecialchars($selected->nama_ptk ?: '-', ENT_QUOTES, 'UTF-8') ?>" data-class-label="<?php echo htmlspecialchars($class_label, ENT_QUOTES, 'UTF-8') ?>">
                                                             <div class="fw-semibold">
                                                                 <span class="screen-only-text"><?php echo $selected->mapel_singkat ?: $selected->nama_mapel ?></span>
                                                                 <span class="print-only-text"><?php echo ($selected->mapel_singkat ?: $selected->nama_mapel) . ' (' . get_ptk_code($selected) . ')' ?></span>
@@ -606,18 +669,30 @@ foreach ($hari as $h) {
                 </div>
 
                 <div class="d-flex flex-wrap align-items-center justify-content-end gap-2 mt-4 mb-4">
-                    <span id="saveStatus" class="align-self-center text-success-600 me-auto text-xs fw-bold">
-                        <iconify-icon icon="solar:check-circle-linear" class="align-middle fs-5 me-1"></iconify-icon> Perubahan susunan jadwal tersimpan
-                    </span>
-                    <a href="<?php echo url('jadwal_pelajaran') ?>" class="btn btn-secondary radius-8 text-sm">
-                        <iconify-icon icon="solar:arrow-left-linear" class="me-1"></iconify-icon> Kembali
-                    </a>
-                    <button type="button" class="btn btn-outline-danger radius-8 text-sm" id="clearSchedule">
-                        <iconify-icon icon="lucide:trash-2" class="me-1"></iconify-icon> Kosongkan
-                    </button>
-                    <button type="submit" class="btn btn-warning-600 text-white radius-8 text-sm fw-bold">
-                        <iconify-icon icon="solar:disk-bold" class="me-1"></iconify-icon> Simpan Perubahan Jadwal Ini
-                    </button>
+                    <?php if (empty($is_locked)): ?>
+                        <span id="saveStatus" class="align-self-center text-success-600 me-auto text-xs fw-bold">
+                            <iconify-icon icon="solar:check-circle-linear" class="align-middle fs-5 me-1"></iconify-icon> Perubahan susunan jadwal tersimpan
+                        </span>
+                        <a href="<?php echo url('jadwal_pelajaran') ?>" class="btn btn-secondary radius-8 text-sm">
+                            <iconify-icon icon="solar:arrow-left-linear" class="me-1"></iconify-icon> Kembali
+                        </a>
+                        <button type="button" class="btn btn-outline-danger radius-8 text-sm" id="clearSchedule">
+                            <iconify-icon icon="lucide:trash-2" class="me-1"></iconify-icon> Kosongkan
+                        </button>
+                        <button type="submit" class="btn btn-warning-600 text-white radius-8 text-sm fw-bold">
+                            <iconify-icon icon="solar:disk-bold" class="me-1"></iconify-icon> Simpan Perubahan Jadwal Ini
+                        </button>
+                    <?php else: ?>
+                        <a href="<?php echo url('jadwal_pelajaran') ?>" class="btn btn-secondary radius-8 text-sm me-auto">
+                            <iconify-icon icon="solar:arrow-left-linear" class="me-1"></iconify-icon> Kembali ke Daftar Versi
+                        </a>
+                        <button type="button" onclick="window.open('<?php echo url('jadwal_pelajaran/print_semua/' . $header->id_jadwal_header) ?>', '_blank')" class="btn btn-info btn-sm radius-8 text-sm d-inline-flex align-items-center gap-2">
+                            <iconify-icon icon="lucide:printer"></iconify-icon> Cetak Jadwal
+                        </button>
+                        <button type="button" class="btn btn-warning-600 text-white radius-8 text-sm fw-bold d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#modalSalinVersiDetail">
+                            <iconify-icon icon="solar:copy-bold" class="text-lg"></iconify-icon> Salin Jadwal Ini ke Draft Baru
+                        </button>
+                    <?php endif; ?>
                 </div>
 
                 <div class="card teacher-list-card">
@@ -645,7 +720,7 @@ foreach ($hari as $h) {
                                         </thead>
                                         <tbody>
                                             <?php 
-                                            $start = $c * $rows_per_table;
+                                             $start = $c * $rows_per_table;
                                             $end = min($start + $rows_per_table, $N);
                                             for ($i = $start; $i < $end; $i++): 
                                                 $t = $teachers[$i];
@@ -676,9 +751,48 @@ foreach ($hari as $h) {
         </div>
     </form>
 </div>
+
+<!-- Modal Salin/Duplikat Versi Jadwal -->
+<div class="modal fade" id="modalSalinVersiDetail" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content radius-12 border-0">
+            <?php echo form_open(url('jadwal_pelajaran/salin_versi/' . $header->id_jadwal_header)); ?>
+                <div class="modal-header bg-warning-600 text-white py-16 px-20">
+                    <h6 class="modal-title text-white fw-bold">Duplikat ke Versi Draft Baru</h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-20">
+                    <div class="alert alert-warning radius-8 p-12 text-xs mb-16">
+                        <iconify-icon icon="solar:copy-bold" class="me-1 text-sm"></iconify-icon>
+                        Seluruh susunan slot jadwal dari <strong><?php echo html_escape($header->nama_jadwal) ?></strong> akan diduplikasi ke versi baru berstatus <strong>Draft</strong>.
+                    </div>
+                    <div class="mb-16">
+                        <label class="form-label fw-semibold text-secondary-light text-sm mb-8">Nama Versi Baru</label>
+                        <input type="text" name="nama_jadwal" class="form-control radius-8" value="Salinan <?php echo html_escape($header->nama_jadwal) ?>" required>
+                    </div>
+                    <div class="mb-16">
+                        <label class="form-label fw-semibold text-secondary-light text-sm mb-8">Tanggal Mulai Efektif</label>
+                        <input type="date" name="tanggal_mulai_efektif" class="form-control radius-8" value="<?php echo date('Y-m-d', strtotime('next monday')) ?>" required>
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label fw-semibold text-secondary-light text-sm mb-8">Keterangan / Catatan Revisi</label>
+                        <textarea name="keterangan" class="form-control radius-8" rows="3" placeholder="Opsional...">Disalin dari <?php echo html_escape($header->nama_jadwal) ?></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer bg-neutral-50 py-12 px-20">
+                    <button type="button" class="btn btn-secondary radius-8 text-xs" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-warning-600 text-white radius-8 text-xs fw-bold">
+                        <iconify-icon icon="solar:copy-bold" class="me-1"></iconify-icon> Buat Salinan Draft
+                    </button>
+                </div>
+            <?php echo form_close(); ?>
+        </div>
+    </div>
+</div>
 <?php include viewPath('includes/footer'); ?>
 <script>
     (function() {
+        const isLocked = <?php echo !empty($is_locked) ? 'true' : 'false'; ?>;
         let dragged = null;
 
         function tokenList(classId, mapelId) {
@@ -772,6 +886,10 @@ foreach ($hari as $h) {
         }
 
         $(document).on('dragstart', '.subject-token, .scheduled-token', function(event) {
+            if (isLocked) {
+                event.preventDefault();
+                return false;
+            }
             dragged = {
                 type: $(this).hasClass('subject-token') ? 'bank' : 'scheduled',
                 element: $(this)
@@ -780,6 +898,7 @@ foreach ($hari as $h) {
         });
 
         $(document).on('dragover', '.schedule-dropzone', function(event) {
+            if (isLocked) return false;
             event.preventDefault();
             if (dragged && String($(this).data('class-id')) === String(dragged.element.data('class-id'))) {
                 $(this).addClass('drag-over');
@@ -792,6 +911,7 @@ foreach ($hari as $h) {
 
         let saveTimeout = null;
         function autoSaveSchedule() {
+            if (isLocked) return;
             if (saveTimeout) clearTimeout(saveTimeout);
             
             $('#saveStatus').removeClass('text-success-600 text-danger-600').addClass('text-secondary-600')
@@ -810,6 +930,7 @@ foreach ($hari as $h) {
         }
 
         $(document).on('drop', '.schedule-dropzone', function(event) {
+            if (isLocked) return false;
             event.preventDefault();
             if (!dragged) return;
 
@@ -829,6 +950,7 @@ foreach ($hari as $h) {
         });
 
         $(document).on('dblclick', '.scheduled-token', function() {
+            if (isLocked) return false;
             const zone = $(this).closest('.schedule-dropzone');
             returnToBank($(this));
             zone.find('input[type="hidden"]').val('');

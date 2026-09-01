@@ -158,12 +158,19 @@ class Jadwal_pelajaran extends MY_Controller
         $source = ($source_query && is_object($source_query)) ? $source_query->row() : null;
         if (!$source) show_404();
 
+        $nama_jadwal = trim(post('nama_jadwal')) ?: ('Salinan ' . $source->nama_jadwal);
+        $tanggal_mulai_efektif = post('tanggal_mulai_efektif') ?: date('Y-m-d', strtotime('next monday'));
+        $keterangan = trim(post('keterangan'));
+        if ($keterangan === '') {
+            $keterangan = 'Disalin dari ' . $source->nama_jadwal;
+        }
+
         $this->db->insert('jadwal_pelajaran_header', [
             'id_tahun_pelajaran' => $source->id_tahun_pelajaran,
-            'nama_jadwal' => 'Salinan ' . $source->nama_jadwal,
+            'nama_jadwal' => $nama_jadwal,
             'status' => 'Draft',
-            'tanggal_mulai_efektif' => date('Y-m-d', strtotime('next monday')),
-            'keterangan' => 'Disalin dari ' . $source->nama_jadwal,
+            'tanggal_mulai_efektif' => $tanggal_mulai_efektif,
+            'keterangan' => $keterangan,
             'created_at' => date('Y-m-d H:i:s'),
             'updated_at' => date('Y-m-d H:i:s')
         ]);
@@ -312,6 +319,7 @@ class Jadwal_pelajaran extends MY_Controller
         $teachers = ($teachers_query && is_object($teachers_query)) ? $teachers_query->result() : [];
 
         $this->page_data['header'] = $header;
+        $this->page_data['is_locked'] = ($header->status === 'Aktif');
         $this->page_data['id_jadwal_header'] = $id_jadwal_header;
         $this->page_data['hari'] = $this->hari;
         $this->page_data['settings'] = $settings;
@@ -386,6 +394,14 @@ class Jadwal_pelajaran extends MY_Controller
         $header_query = $this->db->get_where('jadwal_pelajaran_header', ['id_jadwal_header' => $id_jadwal_header]);
         $header = ($header_query && is_object($header_query)) ? $header_query->row() : null;
         if (!$header) show_404();
+
+        // Validasi Proteksi: Jadwal Aktif tidak boleh diedit langsung
+        if ($header->status === 'Aktif') {
+            $this->session->set_flashdata('alert-type', 'danger');
+            $this->session->set_flashdata('alert', 'Versi Jadwal yang sedang Aktif/Efektif terkunci (Read-Only). Untuk membuat perubahan, silakan gunakan tombol "Duplikat ke Draft Baru".');
+            redirect('jadwal_pelajaran/semua/' . $id_jadwal_header);
+            return;
+        }
 
         $pembelajaran = $this->getAllPembelajaran('Aktif');
         $valid_ids = [];

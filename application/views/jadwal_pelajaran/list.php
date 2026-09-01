@@ -72,8 +72,30 @@
         </div>
     </div>
 
+<style>
+    .card-versi-table {
+        overflow: visible !important;
+    }
+    .card-versi-table .card-body {
+        min-height: 250px;
+        overflow: visible !important;
+    }
+    .card-versi-table .table-responsive {
+        overflow: visible !important;
+        min-height: 250px;
+    }
+    @media (max-width: 991px) {
+        .card-versi-table .table-responsive {
+            overflow-x: auto !important;
+        }
+    }
+    .card-versi-table .dropdown-menu {
+        z-index: 1050 !important;
+    }
+</style>
+
     <!-- Tabel Daftar Versi Jadwal -->
-    <div class="card radius-12 border-0 shadow-xs">
+    <div class="card radius-12 border-0 shadow-xs card-versi-table mb-40">
         <div class="card-header bg-white py-16 px-20 d-flex align-items-center justify-content-between">
             <h6 class="mb-0 fw-bold text-dark">Daftar Rancangan & Versi Jadwal Pelajaran</h6>
             <span class="badge bg-primary-50 text-primary-600 px-12 py-6 radius-6 text-xs fw-semibold">
@@ -138,15 +160,24 @@
                                     </td>
                                     <td class="text-end pe-20">
                                         <div class="d-flex align-items-center justify-content-end gap-1">
-                                            <a href="<?php echo url('jadwal_pelajaran/semua/' . $h->id_jadwal_header) ?>" class="btn btn-warning-600 text-white btn-sm px-10 py-6 radius-6 text-xs fw-semibold" title="Susun Slot Drag & Drop">
-                                                <iconify-icon icon="solar:pen-bold" class="me-1"></iconify-icon> Detail
-                                            </a>
-                                            <?php if ($h->status !== 'Aktif' && empty($is_nonaktif)): ?>
-                                                <?php echo form_open(url('jadwal_pelajaran/aktifkan_versi/' . $h->id_jadwal_header), ['class' => 'd-inline']); ?>
-                                                    <button type="submit" class="btn btn-success-600 text-white btn-sm px-10 py-6 radius-6 text-xs fw-semibold" title="Aktifkan Versi Jadwal Ini" onclick="return confirm('Aktifkan versi jadwal ini? Tanggal akhir efektif versi aktif saat ini akan terisi otomatis.')">
-                                                        <iconify-icon icon="solar:check-read-bold" class="me-1"></iconify-icon> Aktifkan
-                                                    </button>
-                                                <?php echo form_close(); ?>
+                                            <?php if ($h->status === 'Aktif'): ?>
+                                                <a href="<?php echo url('jadwal_pelajaran/semua/' . $h->id_jadwal_header) ?>" class="btn btn-outline-primary btn-sm px-10 py-6 radius-6 text-xs fw-semibold" title="Lihat Jadwal (Read-Only)">
+                                                    <iconify-icon icon="solar:eye-bold" class="me-1"></iconify-icon> Lihat
+                                                </a>
+                                                <button type="button" class="btn btn-warning-600 text-white btn-sm px-10 py-6 radius-6 text-xs fw-semibold" data-bs-toggle="modal" data-bs-target="#modalSalinVersi<?php echo $h->id_jadwal_header ?>" title="Duplikat ke Draft Baru untuk Mengedit">
+                                                    <iconify-icon icon="solar:copy-bold" class="me-1"></iconify-icon> Salin ke Draft
+                                                </button>
+                                            <?php else: ?>
+                                                <a href="<?php echo url('jadwal_pelajaran/semua/' . $h->id_jadwal_header) ?>" class="btn btn-warning-600 text-white btn-sm px-10 py-6 radius-6 text-xs fw-semibold" title="Susun Slot Drag & Drop">
+                                                    <iconify-icon icon="solar:pen-bold" class="me-1"></iconify-icon> Susun Slot
+                                                </a>
+                                                <?php if (empty($is_nonaktif)): ?>
+                                                    <?php echo form_open(url('jadwal_pelajaran/aktifkan_versi/' . $h->id_jadwal_header), ['class' => 'd-inline']); ?>
+                                                        <button type="submit" class="btn btn-success-600 text-white btn-sm px-10 py-6 radius-6 text-xs fw-semibold" title="Aktifkan Versi Jadwal Ini" onclick="return confirm('Aktifkan versi jadwal ini? Tanggal akhir efektif versi aktif saat ini akan terisi otomatis.')">
+                                                            <iconify-icon icon="solar:check-read-bold" class="me-1"></iconify-icon> Aktifkan
+                                                        </button>
+                                                    <?php echo form_close(); ?>
+                                                <?php endif; ?>
                                             <?php endif; ?>
 
                                             <div class="dropdown">
@@ -154,13 +185,13 @@
                                                     <iconify-icon icon="solar:menu-dots-bold"></iconify-icon>
                                                 </button>
                                                 <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 radius-8">
-                                                    <li>
-                                                        <?php echo form_open(url('jadwal_pelajaran/salin_versi/' . $h->id_jadwal_header), ['class' => 'd-inline']); ?>
-                                                            <button type="submit" class="dropdown-item text-xs text-secondary-light d-flex align-items-center gap-2 py-8">
+                                                    <?php if ($h->status !== 'Aktif'): ?>
+                                                        <li>
+                                                            <button type="button" class="dropdown-item text-xs text-secondary-light d-flex align-items-center gap-2 py-8" data-bs-toggle="modal" data-bs-target="#modalSalinVersi<?php echo $h->id_jadwal_header ?>">
                                                                 <iconify-icon icon="solar:copy-bold" class="text-sm"></iconify-icon> Salin ke Draft Baru
                                                             </button>
-                                                        <?php echo form_close(); ?>
-                                                    </li>
+                                                        </li>
+                                                    <?php endif; ?>
                                                     <li>
                                                         <button type="button" class="dropdown-item text-xs text-secondary-light d-flex align-items-center gap-2 py-8" data-bs-toggle="modal" data-bs-target="#modalEditVersi<?php echo $h->id_jadwal_header ?>">
                                                             <iconify-icon icon="solar:pen-linear" class="text-sm"></iconify-icon> Edit Info Versi
@@ -181,38 +212,6 @@
                                         </div>
                                     </td>
                                 </tr>
-
-                                <!-- Modal Edit Versi Header -->
-                                <div class="modal fade" id="modalEditVersi<?php echo $h->id_jadwal_header ?>" tabindex="-1" aria-hidden="true">
-                                    <div class="modal-dialog modal-dialog-centered">
-                                        <div class="modal-content radius-12 border-0">
-                                            <?php echo form_open(url('jadwal_pelajaran/edit_versi/' . $h->id_jadwal_header)); ?>
-                                                <div class="modal-header bg-neutral-100 py-16 px-20">
-                                                    <h6 class="modal-title fw-bold text-dark">Edit Informasi Versi Jadwal</h6>
-                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                                                </div>
-                                                <div class="modal-body p-20">
-                                                    <div class="mb-16">
-                                                        <label class="form-label fw-semibold text-secondary-light text-sm mb-8">Nama Versi Jadwal</label>
-                                                        <input type="text" name="nama_jadwal" class="form-control radius-8" value="<?php echo html_escape($h->nama_jadwal) ?>" required>
-                                                    </div>
-                                                    <div class="mb-16">
-                                                        <label class="form-label fw-semibold text-secondary-light text-sm mb-8">Tanggal Mulai Efektif</label>
-                                                        <input type="date" name="tanggal_mulai_efektif" class="form-control radius-8" value="<?php echo $h->tanggal_mulai_efektif ?>" required>
-                                                    </div>
-                                                    <div class="mb-0">
-                                                        <label class="form-label fw-semibold text-secondary-light text-sm mb-8">Keterangan / Catatan Revisi</label>
-                                                        <textarea name="keterangan" class="form-control radius-8" rows="3"><?php echo html_escape($h->keterangan) ?></textarea>
-                                                    </div>
-                                                </div>
-                                                <div class="modal-footer bg-neutral-50 py-12 px-20">
-                                                    <button type="button" class="btn btn-secondary radius-8 text-xs" data-bs-dismiss="modal">Batal</button>
-                                                    <button type="submit" class="btn btn-primary-600 radius-8 text-xs fw-bold">Simpan Perubahan</button>
-                                                </div>
-                                            <?php echo form_close(); ?>
-                                        </div>
-                                    </div>
-                                </div>
                             <?php endforeach; ?>
                         <?php else: ?>
                             <tr>
@@ -227,6 +226,81 @@
         </div>
     </div>
 </div>
+
+<!-- Modal Salin & Edit Versi Header (Di luar tabel agar z-index di atas backdrop) -->
+<?php if (!empty($headers)): ?>
+    <?php foreach ($headers as $h): ?>
+        <!-- Modal Salin Versi -->
+        <div class="modal fade" id="modalSalinVersi<?php echo $h->id_jadwal_header ?>" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content radius-12 border-0">
+                    <?php echo form_open(url('jadwal_pelajaran/salin_versi/' . $h->id_jadwal_header)); ?>
+                        <div class="modal-header bg-warning-600 text-white py-16 px-20">
+                            <h6 class="modal-title text-white fw-bold">Duplikat ke Versi Draft Baru</h6>
+                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body p-20">
+                            <div class="alert alert-warning radius-8 p-12 text-xs mb-16">
+                                <iconify-icon icon="solar:copy-bold" class="me-1 text-sm"></iconify-icon>
+                                Seluruh susunan slot jadwal dari <strong><?php echo html_escape($h->nama_jadwal) ?></strong> akan diduplikasi ke versi baru berstatus <strong>Draft</strong>.
+                            </div>
+                            <div class="mb-16">
+                                <label class="form-label fw-semibold text-secondary-light text-sm mb-8">Nama Versi Baru</label>
+                                <input type="text" name="nama_jadwal" class="form-control radius-8" value="Salinan <?php echo html_escape($h->nama_jadwal) ?>" required>
+                            </div>
+                            <div class="mb-16">
+                                <label class="form-label fw-semibold text-secondary-light text-sm mb-8">Tanggal Mulai Efektif</label>
+                                <input type="date" name="tanggal_mulai_efektif" class="form-control radius-8" value="<?php echo date('Y-m-d', strtotime('next monday')) ?>" required>
+                            </div>
+                            <div class="mb-0">
+                                <label class="form-label fw-semibold text-secondary-light text-sm mb-8">Keterangan / Catatan Revisi</label>
+                                <textarea name="keterangan" class="form-control radius-8" rows="3" placeholder="Opsional...">Disalin dari <?php echo html_escape($h->nama_jadwal) ?></textarea>
+                            </div>
+                        </div>
+                        <div class="modal-footer bg-neutral-50 py-12 px-20">
+                            <button type="button" class="btn btn-secondary radius-8 text-xs" data-bs-dismiss="modal">Batal</button>
+                            <button type="submit" class="btn btn-warning-600 text-white radius-8 text-xs fw-bold">
+                                <iconify-icon icon="solar:copy-bold" class="me-1"></iconify-icon> Buat Salinan Draft
+                            </button>
+                        </div>
+                    <?php echo form_close(); ?>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal Edit Versi -->
+        <div class="modal fade" id="modalEditVersi<?php echo $h->id_jadwal_header ?>" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content radius-12 border-0">
+                    <?php echo form_open(url('jadwal_pelajaran/edit_versi/' . $h->id_jadwal_header)); ?>
+                        <div class="modal-header bg-neutral-100 py-16 px-20">
+                            <h6 class="modal-title fw-bold text-dark">Edit Informasi Versi Jadwal</h6>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body p-20">
+                            <div class="mb-16">
+                                <label class="form-label fw-semibold text-secondary-light text-sm mb-8">Nama Versi Jadwal</label>
+                                <input type="text" name="nama_jadwal" class="form-control radius-8" value="<?php echo html_escape($h->nama_jadwal) ?>" required>
+                            </div>
+                            <div class="mb-16">
+                                <label class="form-label fw-semibold text-secondary-light text-sm mb-8">Tanggal Mulai Efektif</label>
+                                <input type="date" name="tanggal_mulai_efektif" class="form-control radius-8" value="<?php echo $h->tanggal_mulai_efektif ?>" required>
+                            </div>
+                            <div class="mb-0">
+                                <label class="form-label fw-semibold text-secondary-light text-sm mb-8">Keterangan / Catatan Revisi</label>
+                                <textarea name="keterangan" class="form-control radius-8" rows="3"><?php echo html_escape($h->keterangan) ?></textarea>
+                            </div>
+                        </div>
+                        <div class="modal-footer bg-neutral-50 py-12 px-20">
+                            <button type="button" class="btn btn-secondary radius-8 text-xs" data-bs-dismiss="modal">Batal</button>
+                            <button type="submit" class="btn btn-primary-600 radius-8 text-xs fw-bold">Simpan Perubahan</button>
+                        </div>
+                    <?php echo form_close(); ?>
+                </div>
+            </div>
+        </div>
+    <?php endforeach; ?>
+<?php endif; ?>
 
 <!-- Modal Tambah Versi Baru -->
 <div class="modal fade" id="modalTambahVersi" tabindex="-1" aria-hidden="true">

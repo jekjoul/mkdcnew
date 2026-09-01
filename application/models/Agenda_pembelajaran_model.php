@@ -97,6 +97,28 @@ class Agenda_pembelajaran_model extends MY_Model
                 ]);
             }
         }
+
+        // Auto-recover / Auto-fill judul_agenda jika tabel agenda_pembelajaran memiliki data pertemuan tetapi judul_agenda di pembelajaran_mapel kosong/null
+        if ($this->db->table_exists('pembelajaran_mapel') && $this->db->table_exists('agenda_pembelajaran')) {
+            $orphan_titles = $this->db->query("
+                SELECT pm.id_pembelajaran_mapel, m.nama_mapel, r.nama_rombel, tp.semester, tp.tahun_pelajaran
+                FROM pembelajaran_mapel pm
+                JOIN pembelajaran p ON p.id_pembelajaran = pm.id_pembelajaran
+                JOIN rombel r ON r.id_rombel = p.id_rombel
+                JOIN pembelajaran_tahun_pelajaran tp ON tp.id_tahun_pelajaran = p.id_tahun_pelajaran
+                JOIN mapel m ON m.id_mapel = pm.id_mapel
+                WHERE (pm.judul_agenda IS NULL OR TRIM(pm.judul_agenda) = '')
+                  AND EXISTS (SELECT 1 FROM agenda_pembelajaran ap WHERE ap.id_pembelajaran_mapel = pm.id_pembelajaran_mapel)
+            ")->result();
+
+            if (!empty($orphan_titles)) {
+                foreach ($orphan_titles as $ot) {
+                    $default_title = "Agenda Harian Mapel " . $ot->nama_mapel . " Kelas " . $ot->nama_rombel . " Semester " . $ot->semester . " Tahun Pelajaran " . $ot->tahun_pelajaran;
+                    $this->db->where('id_pembelajaran_mapel', $ot->id_pembelajaran_mapel);
+                    $this->db->update('pembelajaran_mapel', ['judul_agenda' => $default_title]);
+                }
+            }
+        }
     }
 
     public function getPembelajaranMapel($id_pembelajaran_mapel)

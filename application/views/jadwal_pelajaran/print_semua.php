@@ -370,6 +370,34 @@ foreach ($hari as $h) {
     </div>
 
     <script>
+        function doClose() {
+            setTimeout(function() {
+                try {
+                    window.close();
+                } catch (e) {}
+                try {
+                    window.open('', '_self', '');
+                    window.close();
+                } catch (e) {}
+            }, 100);
+        }
+
+        window.addEventListener('afterprint', doClose);
+        window.onafterprint = doClose;
+
+        if (window.matchMedia) {
+            var mediaQueryList = window.matchMedia('print');
+            if (mediaQueryList.addEventListener) {
+                mediaQueryList.addEventListener('change', function(mql) {
+                    if (!mql.matches) doClose();
+                });
+            } else if (mediaQueryList.addListener) {
+                mediaQueryList.addListener(function(mql) {
+                    if (!mql.matches) doClose();
+                });
+            }
+        }
+
         window.onload = function() {
             setTimeout(function() {
                 window.print();
