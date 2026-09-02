@@ -5,7 +5,8 @@
     "type": "Penguncian Jadwal Pelajaran & Perbaikan Agenda",
     "details": [
       "Penguncian Jadwal Pelajaran Aktif: Jadwal yang sedang aktif/efektif otomatis terkunci (Read-Only) dan hanya dapat diedit melalui duplikasi ke versi Draft baru.",
-      "Perbaikan Bug Agenda Pembelajaran: Perbaikan logika update mata pelajaran agar tidak mereset judul agenda pembelajaran dan pemulihan data relasi KBM."
+      "Perbaikan Bug Agenda Pembelajaran: Perbaikan logika update mata pelajaran agar tidak mereset judul agenda pembelajaran dan pemulihan data relasi KBM.",
+      "Perbaikan alert dan modal di menu singkron dapodik: Memperbaiki posisi alert global dan stacking context modal agar tidak tertutup div lain atau backdrop."
     ]
   },
   {

@@ -1,5 +1,15 @@
 <?php include viewPath('includes/header'); ?>
 <div class="dashboard-main-body">
+    <?php if ($this->session->flashdata('alert')): ?>
+        <div class="alert alert-<?php echo ($this->session->flashdata('alert-type') == 'success') ? 'success bg-success-100 text-success-600 border-success-200' : 'danger bg-danger-100 text-danger-600 border-danger-200'; ?> alert-dismissible fade show radius-8 mb-24 d-flex align-items-center justify-content-between" role="alert">
+            <div class="d-flex align-items-center gap-2">
+                <iconify-icon icon="<?php echo ($this->session->flashdata('alert-type') == 'success') ? 'akar-icons:double-check' : 'solar:danger-triangle-bold'; ?>" class="icon text-xl"></iconify-icon>
+                <span><?php echo $this->session->flashdata('alert') ?></span>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    <?php endif; ?>
+
     <div class="card mb-4">
         <div class="card-header bg-neutral-300">
             <h6 class="text-dark mb-0">Sinkronisasi Dapodik GTK ke PTK</h6>
@@ -125,54 +135,56 @@
                 </div>
             </div>
         </form>
-
-        <?php foreach ($items as $item): ?>
-            <?php
-            $diff_details = !empty($item->diff_details) ? json_decode($item->diff_details, true) : [];
-            $payload = !empty($item->payload) ? json_decode($item->payload, true) : [];
-            ?>
-            <div class="modal fade" id="diffModal-<?php echo $item->id_item ?>" tabindex="-1" aria-hidden="true">
-                <div class="modal-dialog modal-xl modal-dialog-scrollable">
-                    <div class="modal-content">
-                        <div class="modal-header">
-                            <div>
-                                <h6 class="modal-title mb-1">Detail Pembanding GTK/PTK</h6>
-                                <span class="text-secondary-light text-sm"><?php echo htmlspecialchars($item->nama_dapodik ?: '-', ENT_QUOTES, 'UTF-8') ?></span>
-                            </div>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                        </div>
-                        <div class="modal-body">
-                            <div class="table-responsive">
-                                <table class="table table-sm bordered-table mb-0">
-                                    <thead><tr><th>Field</th><th>Data Lokal</th><th>Data Dapodik</th></tr></thead>
-                                    <tbody>
-                                        <?php if ($item->match_status === 'baru'): ?>
-                                            <?php foreach ($payload as $field => $value): ?>
-                                                <?php if ($value === '') continue; ?>
-                                                <tr><td><?php echo htmlspecialchars($field, ENT_QUOTES, 'UTF-8') ?></td><td>-</td><td><?php echo htmlspecialchars($value, ENT_QUOTES, 'UTF-8') ?></td></tr>
-                                            <?php endforeach; ?>
-                                        <?php else: ?>
-                                            <?php foreach ($diff_details as $field => $detail): ?>
-                                                <tr>
-                                                    <td><?php echo htmlspecialchars(isset($detail['label']) ? $detail['label'] : $field, ENT_QUOTES, 'UTF-8') ?></td>
-                                                    <td><?php echo htmlspecialchars((string) ($detail['local'] !== '' ? $detail['local'] : '-'), ENT_QUOTES, 'UTF-8') ?></td>
-                                                    <td><?php echo htmlspecialchars((string) ($detail['dapodik'] !== '' ? $detail['dapodik'] : '-'), ENT_QUOTES, 'UTF-8') ?></td>
-                                                </tr>
-                                            <?php endforeach; ?>
-                                        <?php endif; ?>
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                        <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button></div>
-                    </div>
-                </div>
-            </div>
-        <?php endforeach; ?>
     <?php else: ?>
         <div class="card"><div class="card-body text-center text-secondary-light py-5">Belum ada preview sinkronisasi GTK. Ambil data Dapodik terlebih dahulu untuk melihat tabel pembanding.</div></div>
     <?php endif; ?>
 </div>
+
+<?php if ($run): ?>
+    <?php foreach ($items as $item): ?>
+        <?php
+        $diff_details = !empty($item->diff_details) ? json_decode($item->diff_details, true) : [];
+        $payload = !empty($item->payload) ? json_decode($item->payload, true) : [];
+        ?>
+        <div class="modal fade" id="diffModal-<?php echo $item->id_item ?>" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-xl modal-dialog-scrollable">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <div>
+                            <h6 class="modal-title mb-1">Detail Pembanding GTK/PTK</h6>
+                            <span class="text-secondary-light text-sm"><?php echo htmlspecialchars($item->nama_dapodik ?: '-', ENT_QUOTES, 'UTF-8') ?></span>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="table-responsive">
+                            <table class="table table-sm bordered-table mb-0">
+                                <thead><tr><th>Field</th><th>Data Lokal</th><th>Data Dapodik</th></tr></thead>
+                                <tbody>
+                                    <?php if ($item->match_status === 'baru'): ?>
+                                        <?php foreach ($payload as $field => $value): ?>
+                                            <?php if ($value === '') continue; ?>
+                                            <tr><td><?php echo htmlspecialchars($field, ENT_QUOTES, 'UTF-8') ?></td><td>-</td><td><?php echo htmlspecialchars($value, ENT_QUOTES, 'UTF-8') ?></td></tr>
+                                        <?php endforeach; ?>
+                                    <?php else: ?>
+                                        <?php foreach ($diff_details as $field => $detail): ?>
+                                            <tr>
+                                                <td><?php echo htmlspecialchars(isset($detail['label']) ? $detail['label'] : $field, ENT_QUOTES, 'UTF-8') ?></td>
+                                                <td><?php echo htmlspecialchars((string) ($detail['local'] !== '' ? $detail['local'] : '-'), ENT_QUOTES, 'UTF-8') ?></td>
+                                                <td><?php echo htmlspecialchars((string) ($detail['dapodik'] !== '' ? $detail['dapodik'] : '-'), ENT_QUOTES, 'UTF-8') ?></td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    <?php endif; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button></div>
+                </div>
+            </div>
+        </div>
+    <?php endforeach; ?>
+<?php endif; ?>
 <?php include viewPath('includes/footer'); ?>
 <script>
     if (document.querySelector('#dataTable')) {

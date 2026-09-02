@@ -106,19 +106,15 @@ if ($is_guru) {
         const myAlert = document.getElementById('myAlert');
         if (myAlert) {
             setTimeout(function() {
-                const alertInstance = bootstrap.Alert.getInstance(myAlert); // Get the Bootstrap Alert instance
-                if (alertInstance) {
-                    alertInstance.close(); // Close the alert
-                } else {
-                    // If no instance exists (e.g., alert already dismissed manually), create one and close
-                    new bootstrap.Alert(myAlert).close();
+                try {
+                    const alertInstance = bootstrap.Alert.getOrCreateInstance(myAlert);
+                    alertInstance.close();
+                } catch (e) {
+                    $('#myAlert').fadeOut(300, function() { $(this).remove(); });
                 }
-            }, 7000); // 3000 milliseconds = 3 seconds
+            }, 6000);
         }
     });
-
-    // Toggle fade in/out
-    $('#myAlert').fadeToggle(8000); // 500 milliseconds duration
 
     // Auto scroll ke menu sidebar yang aktif
     $(document).ready(function() {
