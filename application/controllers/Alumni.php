@@ -51,17 +51,7 @@ class Alumni extends MY_Controller
         $this->db->order_by('master_jenis_dokumen_siswa.nama_jenis_dokumen', 'ASC');
         $this->page_data['dokumen'] = $this->db->get()->result();
 
-        $this->db->select('pm.id_pembelajaran_mapel, m.nama_mapel, tp.tahun_pelajaran, tp.semester, ans.nilai_harian, ans.nilai_psts, ans.nilai_psas, ans.nilai_rapor');
-        $this->db->from('alumni_nilai_siswa ans');
-        $this->db->join('pembelajaran_mapel pm', 'pm.id_pembelajaran_mapel = ans.id_pembelajaran_mapel', 'left');
-        $this->db->join('mapel m', 'm.id_mapel = pm.id_mapel', 'left');
-        $this->db->join('pembelajaran p', 'p.id_pembelajaran = pm.id_pembelajaran', 'left');
-        $this->db->join('pembelajaran_tahun_pelajaran tp', 'tp.id_tahun_pelajaran = p.id_tahun_pelajaran', 'left');
-        $this->db->where('ans.id_alumni', (int) $id);
-        $this->db->order_by('tp.id_tahun_pelajaran', 'ASC');
-        $this->db->order_by('m.nama_mapel', 'ASC');
-        $this->page_data['nilai'] = $this->db->get()->result();
-
+        $this->page_data['riwayat_pembelajaran'] = $this->getRiwayatPembelajaran($id, isset($row->id_siswa_asal) ? $row->id_siswa_asal : null);
 
         $this->load->view('alumni/detail', $this->page_data);
     }
@@ -350,103 +340,8 @@ class Alumni extends MY_Controller
 
     private function ensureAlumniTables()
     {
-        $this->load->dbforge();
-        if (!$this->db->table_exists('alumni')) {
-            $this->db->query('CREATE TABLE alumni LIKE siswa');
-            $this->db->query('ALTER TABLE alumni CHANGE id_siswa id_alumni INT(11) NOT NULL AUTO_INCREMENT');
-            $this->db->query('ALTER TABLE alumni ADD COLUMN id_siswa_asal INT(11) NULL AFTER id_alumni');
-            $this->db->query("ALTER TABLE alumni ADD COLUMN status_alumni VARCHAR(30) NULL AFTER status_keaktifan");
-            $this->db->query('ALTER TABLE alumni ADD COLUMN tanggal_alumni DATE NULL AFTER status_alumni');
-            $this->db->query('ALTER TABLE alumni ADD COLUMN sekolah_terakhir VARCHAR(150) NULL AFTER tanggal_alumni');
-            $this->db->query('ALTER TABLE alumni ADD COLUMN rombel_terakhir VARCHAR(150) NULL AFTER sekolah_terakhir');
-            $this->db->query('ALTER TABLE alumni ADD COLUMN created_from_siswa_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP AFTER tanggal_alumni');
-        }
-        if ($this->db->table_exists('alumni')) {
-            if (!$this->db->field_exists('sekolah_terakhir', 'alumni')) {
-                $this->dbforge->add_column('alumni', ['sekolah_terakhir' => ['type' => 'VARCHAR', 'constraint' => 150, 'null' => true]]);
-            }
-            if (!$this->db->field_exists('rombel_terakhir', 'alumni')) {
-                $this->dbforge->add_column('alumni', ['rombel_terakhir' => ['type' => 'VARCHAR', 'constraint' => 150, 'null' => true]]);
-            }
-            if (!$this->db->field_exists('id_siswa_kembali', 'alumni')) {
-                $this->dbforge->add_column('alumni', ['id_siswa_kembali' => ['type' => 'INT', 'constraint' => 11, 'null' => true]]);
-            }
-            if (!$this->db->field_exists('tanggal_kembali', 'alumni')) {
-                $this->dbforge->add_column('alumni', ['tanggal_kembali' => ['type' => 'DATE', 'null' => true]]);
-            }
-            if (!$this->db->field_exists('status_validasi', 'alumni')) {
-                $this->dbforge->add_column('alumni', [
-                    'status_validasi' => ['type' => 'VARCHAR', 'constraint' => 20, 'default' => 'Moderasi', 'null' => true]
-                ]);
-            }
-            if (!$this->db->field_exists('keterangan_validasi', 'alumni')) {
-                $this->dbforge->add_column('alumni', [
-                    'keterangan_validasi' => ['type' => 'TEXT', 'null' => true]
-                ]);
-            }
-            if (!$this->db->field_exists('validated_by', 'alumni')) {
-                $this->dbforge->add_column('alumni', [
-                    'validated_by' => ['type' => 'INT', 'constraint' => 11, 'null' => true]
-                ]);
-            }
-            if (!$this->db->field_exists('validated_at', 'alumni')) {
-                $this->dbforge->add_column('alumni', [
-                    'validated_at' => ['type' => 'DATETIME', 'null' => true]
-                ]);
-            }
-        }
-        if ($this->db->table_exists('siswa') && !$this->db->field_exists('id_alumni_asal', 'siswa')) {
-            $this->dbforge->add_column('siswa', ['id_alumni_asal' => ['type' => 'INT', 'constraint' => 11, 'null' => true]]);
-        }
-        if ($this->db->table_exists('siswa') && !$this->db->field_exists('tanggal_kembali', 'siswa')) {
-            $this->dbforge->add_column('siswa', ['tanggal_kembali' => ['type' => 'DATE', 'null' => true]]);
-        }
-
-        if (!$this->db->table_exists('alumni_foto')) {
-            $this->dbforge->add_field([
-                'id_foto_alumni' => ['type' => 'INT', 'constraint' => 11, 'auto_increment' => true],
-                'id_alumni' => ['type' => 'INT', 'constraint' => 11],
-                'id_foto_asal' => ['type' => 'INT', 'constraint' => 11, 'null' => true],
-                'foto' => ['type' => 'VARCHAR', 'constraint' => 255],
-                'label' => ['type' => 'VARCHAR', 'constraint' => 100, 'null' => true],
-                'created_at' => ['type' => 'TIMESTAMP', 'null' => true],
-            ]);
-            $this->dbforge->add_key('id_foto_alumni', true);
-            $this->dbforge->add_key('id_alumni');
-            $this->dbforge->create_table('alumni_foto', true);
-        }
-
-        if (!$this->db->table_exists('alumni_dokumen')) {
-            $this->dbforge->add_field([
-                'id_dokumen_alumni' => ['type' => 'INT', 'constraint' => 11, 'auto_increment' => true],
-                'id_alumni' => ['type' => 'INT', 'constraint' => 11],
-                'id_dokumen_asal' => ['type' => 'INT', 'constraint' => 11, 'null' => true],
-                'id_jenis_dokumen' => ['type' => 'INT', 'constraint' => 11, 'null' => true],
-                'nomor_dokumen' => ['type' => 'VARCHAR', 'constraint' => 100, 'null' => true],
-                'tanggal_dokumen' => ['type' => 'DATE', 'null' => true],
-                'berkas' => ['type' => 'VARCHAR', 'constraint' => 255, 'null' => true],
-                'keterangan' => ['type' => 'TEXT', 'null' => true],
-                'created_at' => ['type' => 'TIMESTAMP', 'null' => true],
-                'updated_at' => ['type' => 'TIMESTAMP', 'null' => true],
-            ]);
-            $this->dbforge->add_key('id_dokumen_alumni', true);
-            $this->dbforge->add_key('id_alumni');
-            $this->dbforge->create_table('alumni_dokumen', true);
-        }
-
-        if (!$this->db->table_exists('alumni_pembelajaran_siswa') && $this->db->table_exists('pembelajaran_siswa')) {
-            $this->db->query('CREATE TABLE alumni_pembelajaran_siswa LIKE pembelajaran_siswa');
-            $this->db->query('ALTER TABLE alumni_pembelajaran_siswa CHANGE id_pembelajaran_siswa id_alumni_pembelajaran_siswa INT(11) NOT NULL AUTO_INCREMENT');
-            $this->db->query('ALTER TABLE alumni_pembelajaran_siswa CHANGE peserta_didik_id id_alumni VARCHAR(100) NOT NULL');
-            $this->db->query('ALTER TABLE alumni_pembelajaran_siswa ADD COLUMN id_siswa_asal INT(11) NULL AFTER id_alumni');
-        }
-
-        if (!$this->db->table_exists('alumni_nilai_siswa') && $this->db->table_exists('nilai_siswa')) {
-            $this->db->query('CREATE TABLE alumni_nilai_siswa LIKE nilai_siswa');
-            $this->db->query('ALTER TABLE alumni_nilai_siswa CHANGE id_nilai_siswa id_alumni_nilai_siswa INT(11) NOT NULL AUTO_INCREMENT');
-            $this->db->query('ALTER TABLE alumni_nilai_siswa CHANGE id_siswa id_alumni INT(11) NOT NULL');
-            $this->db->query('ALTER TABLE alumni_nilai_siswa ADD COLUMN id_siswa_asal INT(11) NULL AFTER id_alumni');
-        }
+        $this->load->model('Alumni_model');
+        $this->Alumni_model->ensureAlumniTables();
     }
 
     private function dokumenData($id_alumni)
@@ -625,5 +520,282 @@ class Alumni extends MY_Controller
         $extension = pathinfo($source, PATHINFO_EXTENSION);
         $file_name = $prefix . '-' . uniqid() . ($extension ? '.' . $extension : '');
         return copy($source, $target_path . $file_name) ? $file_name : null;
+    }
+
+    public function getRiwayatPembelajaran($id_alumni, $id_siswa_asal = null)
+    {
+        $id_alumni = (int) $id_alumni;
+        $id_siswa_asal = (int) $id_siswa_asal;
+
+        $pembelajaran_ids = [];
+
+        // 1. Dari alumni_pembelajaran_siswa
+        if ($this->db->table_exists('alumni_pembelajaran_siswa')) {
+            $this->db->select('id_pembelajaran');
+            $this->db->group_start();
+            $this->db->where('id_alumni', (string) $id_alumni);
+            if ($id_siswa_asal > 0) {
+                $this->db->or_where('id_siswa_asal', $id_siswa_asal);
+            }
+            $this->db->group_end();
+            foreach ($this->db->get('alumni_pembelajaran_siswa')->result() as $r) {
+                if (!empty($r->id_pembelajaran)) {
+                    $pembelajaran_ids[] = (int) $r->id_pembelajaran;
+                }
+            }
+        }
+
+        // 2. Dari pembelajaran_siswa
+        if ($this->db->table_exists('pembelajaran_siswa')) {
+            $this->db->select('id_pembelajaran');
+            $this->db->group_start();
+            $this->db->where('peserta_didik_id', (string) $id_alumni);
+            if ($id_siswa_asal > 0) {
+                $this->db->or_where('peserta_didik_id', (string) $id_siswa_asal);
+            }
+            $this->db->group_end();
+            foreach ($this->db->get('pembelajaran_siswa')->result() as $r) {
+                if (!empty($r->id_pembelajaran)) {
+                    $pembelajaran_ids[] = (int) $r->id_pembelajaran;
+                }
+            }
+        }
+
+        // 3. Dari alumni_nilai_siswa
+        if ($this->db->table_exists('alumni_nilai_siswa') && $this->db->table_exists('pembelajaran_mapel')) {
+            $this->db->select('pm.id_pembelajaran');
+            $this->db->from('alumni_nilai_siswa ans');
+            $this->db->join('pembelajaran_mapel pm', 'pm.id_pembelajaran_mapel = ans.id_pembelajaran_mapel');
+            $this->db->group_start();
+            $this->db->where('ans.id_alumni', $id_alumni);
+            if ($id_siswa_asal > 0) {
+                $this->db->or_where('ans.id_siswa_asal', $id_siswa_asal);
+            }
+            $this->db->group_end();
+            foreach ($this->db->get()->result() as $r) {
+                if (!empty($r->id_pembelajaran)) {
+                    $pembelajaran_ids[] = (int) $r->id_pembelajaran;
+                }
+            }
+        }
+
+        // 4. Dari nilai_siswa
+        if ($this->db->table_exists('nilai_siswa') && $this->db->table_exists('pembelajaran_mapel')) {
+            $this->db->select('pm.id_pembelajaran');
+            $this->db->from('nilai_siswa ns');
+            $this->db->join('pembelajaran_mapel pm', 'pm.id_pembelajaran_mapel = ns.id_pembelajaran_mapel');
+            $this->db->group_start();
+            $this->db->where('ns.id_siswa', $id_alumni);
+            if ($id_siswa_asal > 0) {
+                $this->db->or_where('ns.id_siswa', $id_siswa_asal);
+            }
+            $this->db->group_end();
+            foreach ($this->db->get()->result() as $r) {
+                if (!empty($r->id_pembelajaran)) {
+                    $pembelajaran_ids[] = (int) $r->id_pembelajaran;
+                }
+            }
+        }
+
+        $pembelajaran_ids = array_unique($pembelajaran_ids);
+        if (empty($pembelajaran_ids)) {
+            return [];
+        }
+
+        $this->db->select('p.id_pembelajaran, p.id_lembaga, p.id_tahun_pelajaran, p.id_tingkat_sekolah, p.id_rombel,
+                           l.nama_lembaga, l.nama_lembaga_singkat,
+                           tp.tahun_pelajaran, tp.semester,
+                           t.nama_tingkat, r.nama_rombel,
+                           ptk.nama_ptk as wali_kelas');
+        $this->db->from('pembelajaran p');
+        $this->db->join('lembaga l', 'l.id_lembaga = p.id_lembaga', 'left');
+        $this->db->join('pembelajaran_tahun_pelajaran tp', 'tp.id_tahun_pelajaran = p.id_tahun_pelajaran', 'left');
+        $this->db->join('master_tingkat_sekolah t', 't.id_tingkat_sekolah = p.id_tingkat_sekolah', 'left');
+        $this->db->join('rombel r', 'r.id_rombel = p.id_rombel', 'left');
+        $this->db->join('ptk', 'ptk.id_ptk = p.id_ptk_wali', 'left');
+        $this->db->where_in('p.id_pembelajaran', $pembelajaran_ids);
+        $this->db->order_by('tp.id_tahun_pelajaran', 'DESC');
+        $this->db->order_by('p.id_pembelajaran', 'DESC');
+        return $this->db->get()->result();
+    }
+
+    public function getRekamDidikDetail($id_alumni, $id_pembelajaran, $id_siswa_asal = null)
+    {
+        $id_alumni = (int) $id_alumni;
+        $id_pembelajaran = (int) $id_pembelajaran;
+        $id_siswa_asal = (int) $id_siswa_asal;
+
+        // 1. Info Pembelajaran
+        $this->db->select('p.*, l.nama_lembaga, l.nama_lembaga_singkat, tp.tahun_pelajaran, tp.semester, t.nama_tingkat, r.nama_rombel, ptk.nama_ptk as wali_kelas');
+        $this->db->from('pembelajaran p');
+        $this->db->join('lembaga l', 'l.id_lembaga = p.id_lembaga', 'left');
+        $this->db->join('pembelajaran_tahun_pelajaran tp', 'tp.id_tahun_pelajaran = p.id_tahun_pelajaran', 'left');
+        $this->db->join('master_tingkat_sekolah t', 't.id_tingkat_sekolah = p.id_tingkat_sekolah', 'left');
+        $this->db->join('rombel r', 'r.id_rombel = p.id_rombel', 'left');
+        $this->db->join('ptk', 'ptk.id_ptk = p.id_ptk_wali', 'left');
+        $this->db->where('p.id_pembelajaran', $id_pembelajaran);
+        $pembelajaran = $this->db->get()->row();
+
+        if (!$pembelajaran) {
+            return null;
+        }
+
+        // 2. Daftar Nilai Mapel
+        $this->db->select('pm.id_pembelajaran_mapel, m.nama_mapel, m.mapel_singkat, ptk.nama_ptk as guru_pengampu,
+                           ans.nilai_harian as ans_harian, ans.nilai_psts as ans_psts, ans.nilai_psas as ans_psas, ans.nilai_rapor as ans_rapor,
+                           ns.nilai_harian as ns_harian, ns.nilai_psts as ns_psts, ns.nilai_psas as ns_psas, ns.nilai_rapor as ns_rapor');
+        $this->db->from('pembelajaran_mapel pm');
+        $this->db->join('mapel m', 'm.id_mapel = pm.id_mapel', 'left');
+        $this->db->join('ptk', 'ptk.id_ptk = pm.id_ptk', 'left');
+        
+        $join_ans = 'ans.id_pembelajaran_mapel = pm.id_pembelajaran_mapel AND (ans.id_alumni = ' . $id_alumni;
+        if ($id_siswa_asal > 0) {
+            $join_ans .= ' OR ans.id_siswa_asal = ' . $id_siswa_asal;
+        }
+        $join_ans .= ')';
+        $this->db->join('alumni_nilai_siswa ans', $join_ans, 'left');
+
+        $join_ns = 'ns.id_pembelajaran_mapel = pm.id_pembelajaran_mapel AND (ns.id_siswa = ' . $id_alumni;
+        if ($id_siswa_asal > 0) {
+            $join_ns .= ' OR ns.id_siswa = ' . $id_siswa_asal;
+        }
+        $join_ns .= ')';
+        $this->db->join('nilai_siswa ns', $join_ns, 'left');
+
+        $this->db->where('pm.id_pembelajaran', $id_pembelajaran);
+        $this->db->order_by('m.nama_mapel', 'ASC');
+        $raw_nilai = $this->db->get()->result();
+
+        $nilai_list = [];
+        foreach ($raw_nilai as $n) {
+            $harian = $n->ans_harian !== null ? $n->ans_harian : $n->ns_harian;
+            $psts   = $n->ans_psts !== null ? $n->ans_psts : $n->ns_psts;
+            $psas   = $n->ans_psas !== null ? $n->ans_psas : $n->ns_psas;
+            $rapor  = $n->ans_rapor !== null ? $n->ans_rapor : $n->ns_rapor;
+
+            $nilai_list[] = [
+                'id_pembelajaran_mapel' => $n->id_pembelajaran_mapel,
+                'nama_mapel'            => $n->nama_mapel ?: '-',
+                'mapel_singkat'         => $n->mapel_singkat ?: '-',
+                'guru_pengampu'         => $n->guru_pengampu ?: '-',
+                'nilai_harian'          => $harian !== null && $harian !== '' ? $harian : '-',
+                'nilai_psts'            => $psts !== null && $psts !== '' ? $psts : '-',
+                'nilai_psas'            => $psas !== null && $psas !== '' ? $psas : '-',
+                'nilai_rapor'           => $rapor !== null && $rapor !== '' ? $rapor : '-',
+            ];
+        }
+
+        // 3. Catatan Pelanggaran Kedisiplinan
+        $pelanggaran_list = [];
+        if ($this->db->table_exists('kedisiplinan_pelanggaran_siswa')) {
+            $this->db->select('kp.*, kk.nama_pelanggaran, kk.bobot_poin');
+            $this->db->from('kedisiplinan_pelanggaran_siswa kp');
+            $this->db->join('kedisiplinan_kategori_pelanggaran kk', 'kk.id_kategori = kp.id_kategori', 'left');
+            $this->db->group_start();
+            $this->db->where('kp.id_siswa', $id_alumni);
+            if ($id_siswa_asal > 0) {
+                $this->db->or_where('kp.id_siswa', $id_siswa_asal);
+            }
+            $this->db->group_end();
+            $this->db->order_by('kp.tanggal_pelanggaran', 'DESC');
+            $raw_pelanggaran = $this->db->get()->result();
+
+            foreach ($raw_pelanggaran as $p) {
+                $pelanggaran_list[] = [
+                    'id_pelanggaran_siswa' => $p->id_pelanggaran_siswa,
+                    'tanggal'              => $p->tanggal_pelanggaran,
+                    'nama_pelanggaran'     => $p->nama_pelanggaran ?: ($p->catatan ?: 'Pelanggaran Kedisiplinan'),
+                    'bobot_poin'           => $p->bobot_poin ?: 0,
+                    'catatan'              => $p->catatan ?: '-',
+                    'tindak_lanjut'        => $p->tindak_lanjut ?: '-',
+                    'pelapor'              => isset($p->pelapor) ? $p->pelapor : '-',
+                ];
+            }
+        }
+
+        // 4. Presensi / Kehadiran Siswa
+        $hadir = 0; $izin = 0; $sakit = 0; $alpa = 0;
+        if ($this->db->table_exists('presensi_agenda_siswa') && $this->db->table_exists('agenda_pembelajaran')) {
+            $this->db->select('pas.status, COUNT(*) as total');
+            $this->db->from('presensi_agenda_siswa pas');
+            $this->db->join('agenda_pembelajaran ap', 'ap.id_agenda = pas.id_agenda');
+            $this->db->join('pembelajaran_mapel pm', 'pm.id_pembelajaran_mapel = ap.id_pembelajaran_mapel');
+            $this->db->where('pm.id_pembelajaran', $id_pembelajaran);
+            $this->db->group_start();
+            $this->db->where('pas.id_siswa', $id_alumni);
+            if ($id_siswa_asal > 0) {
+                $this->db->or_where('pas.id_siswa', $id_siswa_asal);
+            }
+            $this->db->group_end();
+            $this->db->group_by('pas.status');
+            $rows_presensi = $this->db->get()->result();
+
+            foreach ($rows_presensi as $rp) {
+                $st = strtolower(trim((string)$rp->status));
+                if ($st === 'hadir') $hadir += (int)$rp->total;
+                elseif ($st === 'izin') $izin += (int)$rp->total;
+                elseif ($st === 'sakit') $sakit += (int)$rp->total;
+                elseif ($st === 'alpa' || $st === 'tanpa keterangan') $alpa += (int)$rp->total;
+            }
+        }
+
+        if (($hadir + $izin + $sakit + $alpa) === 0 && $this->db->table_exists('presensi_override')) {
+            $this->db->select('status, COUNT(*) as total');
+            $this->db->from('presensi_override');
+            $this->db->group_start();
+            $this->db->where('id_user', $id_alumni);
+            if ($id_siswa_asal > 0) {
+                $this->db->or_where('id_user', $id_siswa_asal);
+            }
+            $this->db->group_end();
+            $this->db->where('tipe_user', 'siswa');
+            $this->db->group_by('status');
+            $rows_ov = $this->db->get()->result();
+
+            foreach ($rows_ov as $rp) {
+                $st = strtolower(trim((string)$rp->status));
+                if ($st === 'hadir') $hadir += (int)$rp->total;
+                elseif ($st === 'izin') $izin += (int)$rp->total;
+                elseif ($st === 'sakit') $sakit += (int)$rp->total;
+                elseif ($st === 'alpa' || $st === 'tanpa keterangan') $alpa += (int)$rp->total;
+            }
+        }
+
+        $total_presensi = $hadir + $izin + $sakit + $alpa;
+        $persentase_hadir = $total_presensi > 0 ? round(($hadir / $total_presensi) * 100, 1) : 100;
+
+        return [
+            'pembelajaran' => $pembelajaran,
+            'nilai' => $nilai_list,
+            'pelanggaran' => $pelanggaran_list,
+            'presensi' => [
+                'hadir' => $hadir,
+                'izin' => $izin,
+                'sakit' => $sakit,
+                'alpa' => $alpa,
+                'total' => $total_presensi,
+                'persentase' => $persentase_hadir . '%',
+            ],
+        ];
+    }
+
+    public function rekam_didik_detail_ajax($id_alumni, $id_pembelajaran)
+    {
+        $alumni = $this->db->get_where('alumni', ['id_alumni' => (int) $id_alumni])->row();
+        if (!$alumni) {
+            $this->output->set_content_type('application/json')->set_output(json_encode(['status' => false, 'message' => 'Alumni tidak ditemukan']));
+            return;
+        }
+
+        $data = $this->getRekamDidikDetail($id_alumni, $id_pembelajaran, isset($alumni->id_siswa_asal) ? $alumni->id_siswa_asal : null);
+        if (!$data) {
+            $this->output->set_content_type('application/json')->set_output(json_encode(['status' => false, 'message' => 'Data rekam didik pembelajaran tidak ditemukan']));
+            return;
+        }
+
+        $this->output->set_content_type('application/json')->set_output(json_encode([
+            'status' => true,
+            'data'   => $data,
+        ]));
     }
 }

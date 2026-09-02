@@ -11,57 +11,68 @@ class Alumni_model extends CI_Model
 
     public function ensureAlumniTables()
     {
+        $this->load->dbforge();
+
+        // 1. Table alumni
         if (!$this->db->table_exists('alumni')) {
-            $this->db->query('CREATE TABLE alumni LIKE siswa');
-            $this->db->query('ALTER TABLE alumni CHANGE id_siswa id_alumni INT(11) NOT NULL AUTO_INCREMENT');
-            $this->db->query('ALTER TABLE alumni ADD COLUMN status_alumni VARCHAR(30) NULL AFTER status_keaktifan');
-            $this->db->query('ALTER TABLE alumni ADD COLUMN tanggal_alumni DATE NULL AFTER status_alumni');
-            $this->db->query('ALTER TABLE alumni ADD COLUMN sekolah_terakhir VARCHAR(150) NULL AFTER tanggal_alumni');
-            $this->db->query('ALTER TABLE alumni ADD COLUMN rombel_terakhir VARCHAR(150) NULL AFTER sekolah_terakhir');
-            $this->db->query('ALTER TABLE alumni ADD COLUMN id_siswa_asal INT(11) NULL AFTER rombel_terakhir');
+            if ($this->db->table_exists('siswa')) {
+                $this->db->query('CREATE TABLE alumni LIKE siswa');
+                $this->db->query('ALTER TABLE alumni CHANGE id_siswa id_alumni INT(11) NOT NULL AUTO_INCREMENT');
+            } else {
+                $this->dbforge->add_field([
+                    'id_alumni' => ['type' => 'INT', 'constraint' => 11, 'auto_increment' => true],
+                    'nama_siswa' => ['type' => 'VARCHAR', 'constraint' => 255],
+                ]);
+                $this->dbforge->add_key('id_alumni', true);
+                $this->dbforge->create_table('alumni', true);
+            }
         }
 
         if ($this->db->table_exists('alumni')) {
-            if (!$this->db->field_exists('status_validasi', 'alumni')) {
-                $this->dbforge->add_column('alumni', [
-                    'status_validasi' => ['type' => 'VARCHAR', 'constraint' => 20, 'default' => 'Moderasi', 'null' => true]
-                ]);
+            if (!$this->db->field_exists('id_alumni', 'alumni') && $this->db->field_exists('id_siswa', 'alumni')) {
+                $this->db->query('ALTER TABLE alumni CHANGE id_siswa id_alumni INT(11) NOT NULL AUTO_INCREMENT');
             }
-            if (!$this->db->field_exists('keterangan_validasi', 'alumni')) {
-                $this->dbforge->add_column('alumni', [
-                    'keterangan_validasi' => ['type' => 'TEXT', 'null' => true]
-                ]);
-            }
-            if (!$this->db->field_exists('validated_by', 'alumni')) {
-                $this->dbforge->add_column('alumni', [
-                    'validated_by' => ['type' => 'INT', 'constraint' => 11, 'null' => true]
-                ]);
-            }
-            if (!$this->db->field_exists('validated_at', 'alumni')) {
-                $this->dbforge->add_column('alumni', [
-                    'validated_at' => ['type' => 'DATETIME', 'null' => true]
-                ]);
-            }
-        }
 
-        if ($this->db->table_exists('alumni') && $this->db->table_exists('siswa')) {
-            $siswa_fields = $this->db->list_fields('siswa');
-            $alumni_fields = $this->db->list_fields('alumni');
-            $missing_fields = array_diff($siswa_fields, $alumni_fields);
-            if (!empty($missing_fields)) {
-                foreach ($missing_fields as $field) {
-                    if ($field === 'id_siswa') continue;
-                    $field_info = $this->db->query("SHOW COLUMNS FROM siswa WHERE Field = " . $this->db->escape($field))->row();
-                    if ($field_info) {
-                        $type = $field_info->Type;
-                        $null = $field_info->Null === 'YES' ? 'NULL' : 'NOT NULL';
-                        $default = $field_info->Default !== null ? "DEFAULT " . $this->db->escape($field_info->Default) : "";
-                        $this->db->query("ALTER TABLE alumni ADD COLUMN `$field` $type $null $default");
+            $alumni_required_columns = [
+                'status_alumni' => ['type' => 'VARCHAR', 'constraint' => 50, 'null' => true],
+                'tanggal_alumni' => ['type' => 'DATE', 'null' => true],
+                'sekolah_terakhir' => ['type' => 'VARCHAR', 'constraint' => 150, 'null' => true],
+                'rombel_terakhir' => ['type' => 'VARCHAR', 'constraint' => 150, 'null' => true],
+                'id_siswa_asal' => ['type' => 'INT', 'constraint' => 11, 'null' => true],
+                'id_siswa_kembali' => ['type' => 'INT', 'constraint' => 11, 'null' => true],
+                'tanggal_kembali' => ['type' => 'DATE', 'null' => true],
+                'created_from_siswa_at' => ['type' => 'TIMESTAMP', 'null' => true],
+                'status_validasi' => ['type' => 'VARCHAR', 'constraint' => 20, 'default' => 'Moderasi', 'null' => true],
+                'keterangan_validasi' => ['type' => 'TEXT', 'null' => true],
+                'validated_by' => ['type' => 'INT', 'constraint' => 11, 'null' => true],
+                'validated_at' => ['type' => 'DATETIME', 'null' => true],
+            ];
+
+            foreach ($alumni_required_columns as $col => $def) {
+                if (!$this->db->field_exists($col, 'alumni')) {
+                    $this->dbforge->add_column('alumni', [$col => $def]);
+                }
+            }
+
+            // Sync missing columns from siswa to alumni
+            if ($this->db->table_exists('siswa')) {
+                $siswa_fields = $this->db->list_fields('siswa');
+                $alumni_fields = $this->db->list_fields('alumni');
+                $missing_fields = array_diff($siswa_fields, $alumni_fields);
+                if (!empty($missing_fields)) {
+                    foreach ($missing_fields as $field) {
+                        if ($field === 'id_siswa') continue;
+                        $field_info = $this->db->query("SHOW COLUMNS FROM siswa WHERE Field = " . $this->db->escape($field))->row();
+                        if ($field_info) {
+                            $type = $field_info->Type;
+                            $this->db->query("ALTER TABLE alumni ADD COLUMN `$field` $type NULL");
+                        }
                     }
                 }
             }
         }
 
+        // 2. Table alumni_foto
         if (!$this->db->table_exists('alumni_foto')) {
             $this->dbforge->add_field([
                 'id_foto_alumni' => ['type' => 'INT', 'constraint' => 11, 'auto_increment' => true],
@@ -74,8 +85,15 @@ class Alumni_model extends CI_Model
             $this->dbforge->add_key('id_foto_alumni', true);
             $this->dbforge->add_key('id_alumni');
             $this->dbforge->create_table('alumni_foto', true);
+        } else {
+            if (!$this->db->field_exists('id_foto_asal', 'alumni_foto')) {
+                $this->dbforge->add_column('alumni_foto', [
+                    'id_foto_asal' => ['type' => 'INT', 'constraint' => 11, 'null' => true]
+                ]);
+            }
         }
 
+        // 3. Table alumni_dokumen
         if (!$this->db->table_exists('alumni_dokumen')) {
             $this->dbforge->add_field([
                 'id_dokumen_alumni' => ['type' => 'INT', 'constraint' => 11, 'auto_increment' => true],
@@ -92,20 +110,84 @@ class Alumni_model extends CI_Model
             $this->dbforge->add_key('id_dokumen_alumni', true);
             $this->dbforge->add_key('id_alumni');
             $this->dbforge->create_table('alumni_dokumen', true);
+        } else {
+            if (!$this->db->field_exists('id_dokumen_asal', 'alumni_dokumen')) {
+                $this->dbforge->add_column('alumni_dokumen', [
+                    'id_dokumen_asal' => ['type' => 'INT', 'constraint' => 11, 'null' => true]
+                ]);
+            }
         }
 
-        if (!$this->db->table_exists('alumni_pembelajaran_siswa') && $this->db->table_exists('pembelajaran_siswa')) {
-            $this->db->query('CREATE TABLE alumni_pembelajaran_siswa LIKE pembelajaran_siswa');
-            $this->db->query('ALTER TABLE alumni_pembelajaran_siswa CHANGE id_pembelajaran_siswa id_alumni_pembelajaran_siswa INT(11) NOT NULL AUTO_INCREMENT');
-            $this->db->query('ALTER TABLE alumni_pembelajaran_siswa CHANGE peserta_didik_id id_alumni VARCHAR(100) NOT NULL');
-            $this->db->query('ALTER TABLE alumni_pembelajaran_siswa ADD COLUMN id_siswa_asal INT(11) NULL AFTER id_alumni');
+        // 4. Table alumni_pembelajaran_siswa
+        if (!$this->db->table_exists('alumni_pembelajaran_siswa')) {
+            if ($this->db->table_exists('pembelajaran_siswa')) {
+                $this->db->query('CREATE TABLE alumni_pembelajaran_siswa LIKE pembelajaran_siswa');
+                $this->db->query('ALTER TABLE alumni_pembelajaran_siswa CHANGE id_pembelajaran_siswa id_alumni_pembelajaran_siswa INT(11) NOT NULL AUTO_INCREMENT');
+                if ($this->db->field_exists('peserta_didik_id', 'alumni_pembelajaran_siswa')) {
+                    $this->db->query('ALTER TABLE alumni_pembelajaran_siswa CHANGE peserta_didik_id id_alumni VARCHAR(100) NOT NULL');
+                }
+                $this->db->query('ALTER TABLE alumni_pembelajaran_siswa ADD COLUMN id_siswa_asal INT(11) NULL AFTER id_alumni');
+            } else {
+                $this->dbforge->add_field([
+                    'id_alumni_pembelajaran_siswa' => ['type' => 'INT', 'constraint' => 11, 'auto_increment' => true],
+                    'id_pembelajaran' => ['type' => 'INT', 'constraint' => 11],
+                    'id_alumni' => ['type' => 'VARCHAR', 'constraint' => 100],
+                    'id_siswa_asal' => ['type' => 'INT', 'constraint' => 11, 'null' => true],
+                ]);
+                $this->dbforge->add_key('id_alumni_pembelajaran_siswa', true);
+                $this->dbforge->create_table('alumni_pembelajaran_siswa', true);
+            }
+        } else {
+            if (!$this->db->field_exists('id_alumni', 'alumni_pembelajaran_siswa')) {
+                if ($this->db->field_exists('peserta_didik_id', 'alumni_pembelajaran_siswa')) {
+                    $this->db->query('ALTER TABLE alumni_pembelajaran_siswa CHANGE peserta_didik_id id_alumni VARCHAR(100) NOT NULL');
+                } else {
+                    $this->dbforge->add_column('alumni_pembelajaran_siswa', [
+                        'id_alumni' => ['type' => 'VARCHAR', 'constraint' => 100, 'null' => true]
+                    ]);
+                }
+            }
+            if (!$this->db->field_exists('id_siswa_asal', 'alumni_pembelajaran_siswa')) {
+                $this->dbforge->add_column('alumni_pembelajaran_siswa', [
+                    'id_siswa_asal' => ['type' => 'INT', 'constraint' => 11, 'null' => true]
+                ]);
+            }
         }
 
-        if (!$this->db->table_exists('alumni_nilai_siswa') && $this->db->table_exists('nilai_siswa')) {
-            $this->db->query('CREATE TABLE alumni_nilai_siswa LIKE nilai_siswa');
-            $this->db->query('ALTER TABLE alumni_nilai_siswa CHANGE id_nilai_siswa id_alumni_nilai_siswa INT(11) NOT NULL AUTO_INCREMENT');
-            $this->db->query('ALTER TABLE alumni_nilai_siswa CHANGE id_siswa id_alumni INT(11) NOT NULL');
-            $this->db->query('ALTER TABLE alumni_nilai_siswa ADD COLUMN id_siswa_asal INT(11) NULL AFTER id_alumni');
+        // 5. Table alumni_nilai_siswa
+        if (!$this->db->table_exists('alumni_nilai_siswa')) {
+            if ($this->db->table_exists('nilai_siswa')) {
+                $this->db->query('CREATE TABLE alumni_nilai_siswa LIKE nilai_siswa');
+                $this->db->query('ALTER TABLE alumni_nilai_siswa CHANGE id_nilai_siswa id_alumni_nilai_siswa INT(11) NOT NULL AUTO_INCREMENT');
+                if ($this->db->field_exists('id_siswa', 'alumni_nilai_siswa')) {
+                    $this->db->query('ALTER TABLE alumni_nilai_siswa CHANGE id_siswa id_alumni INT(11) NOT NULL');
+                }
+                $this->db->query('ALTER TABLE alumni_nilai_siswa ADD COLUMN id_siswa_asal INT(11) NULL AFTER id_alumni');
+            } else {
+                $this->dbforge->add_field([
+                    'id_alumni_nilai_siswa' => ['type' => 'INT', 'constraint' => 11, 'auto_increment' => true],
+                    'id_alumni' => ['type' => 'INT', 'constraint' => 11],
+                    'id_siswa_asal' => ['type' => 'INT', 'constraint' => 11, 'null' => true],
+                    'id_pembelajaran_mapel' => ['type' => 'INT', 'constraint' => 11],
+                ]);
+                $this->dbforge->add_key('id_alumni_nilai_siswa', true);
+                $this->dbforge->create_table('alumni_nilai_siswa', true);
+            }
+        } else {
+            if (!$this->db->field_exists('id_alumni', 'alumni_nilai_siswa')) {
+                if ($this->db->field_exists('id_siswa', 'alumni_nilai_siswa')) {
+                    $this->db->query('ALTER TABLE alumni_nilai_siswa CHANGE id_siswa id_alumni INT(11) NOT NULL');
+                } else {
+                    $this->dbforge->add_column('alumni_nilai_siswa', [
+                        'id_alumni' => ['type' => 'INT', 'constraint' => 11, 'null' => true]
+                    ]);
+                }
+            }
+            if (!$this->db->field_exists('id_siswa_asal', 'alumni_nilai_siswa')) {
+                $this->dbforge->add_column('alumni_nilai_siswa', [
+                    'id_siswa_asal' => ['type' => 'INT', 'constraint' => 11, 'null' => true]
+                ]);
+            }
         }
     }
 
@@ -121,7 +203,7 @@ class Alumni_model extends CI_Model
         $terakhir = $this->getPembelajaranTerakhirUntukAlumni($id_siswa);
         $this->db->trans_start();
 
-        // Check duplicate alumni by NISN and NIK
+        // Check duplicate alumni by NISN, NIK, or id_siswa_asal
         $existing_alumni = null;
         if (!empty($siswa['nisn']) || !empty($siswa['nik'])) {
             $this->db->group_start();
@@ -139,10 +221,15 @@ class Alumni_model extends CI_Model
             $existing_alumni = $this->db->get('alumni')->row_array();
         }
 
+        if (!$existing_alumni) {
+            $existing_alumni = $this->db->get_where('alumni', ['id_siswa_asal' => $id_siswa])->row_array();
+        }
+
+        $alumni_fields = $this->db->list_fields('alumni');
+
         if ($existing_alumni) {
             $id_alumni = $existing_alumni['id_alumni'];
             $alumni_data = [];
-            $alumni_fields = $this->db->list_fields('alumni');
             
             foreach ($alumni_fields as $field) {
                 if ($field === 'id_alumni') continue;
@@ -174,7 +261,6 @@ class Alumni_model extends CI_Model
             }
         } else {
             $alumni_data = [];
-            $alumni_fields = $this->db->list_fields('alumni');
             foreach ($siswa as $field => $value) {
                 if ($field !== 'id_siswa' && in_array($field, $alumni_fields, true)) {
                     $alumni_data[$field] = $value;
@@ -192,52 +278,121 @@ class Alumni_model extends CI_Model
             $id_alumni = $this->db->insert_id();
         }
 
-        foreach ($this->db->get_where('siswa_foto', ['id_siswa' => $id_siswa])->result_array() as $foto) {
-            $foto_file = $this->moveUploadedFile('uploads/siswa_foto/' . $foto['foto'], 'uploads/alumni_foto', $id_alumni);
-            $this->db->insert('alumni_foto', [
-                'id_alumni' => $id_alumni,
-                'id_foto_asal' => $foto['id_foto'],
-                'foto' => $foto_file,
-                'label' => $foto['label'],
-                'created_at' => $foto['created_at'],
-            ]);
+        if (!$id_alumni) {
+            $inserted = $this->db->get_where('alumni', ['id_siswa_asal' => $id_siswa])->row();
+            if ($inserted) {
+                $id_alumni = $inserted->id_alumni;
+            }
         }
 
-        foreach ($this->db->get_where('siswa_dokumen', ['id_siswa' => $id_siswa])->result_array() as $dokumen) {
-            $berkas = $this->moveUploadedFile('uploads/siswa_dokumen/' . $dokumen['berkas'], 'uploads/alumni_dokumen', $id_alumni);
-            $this->db->insert('alumni_dokumen', [
-                'id_alumni' => $id_alumni,
-                'id_dokumen_asal' => $dokumen['id_dokumen'],
-                'id_jenis_dokumen' => $dokumen['id_jenis_dokumen'],
-                'nomor_dokumen' => $dokumen['nomor_dokumen'],
-                'tanggal_dokumen' => $dokumen['tanggal_dokumen'],
-                'berkas' => $berkas,
-                'keterangan' => $dokumen['keterangan'],
-                'created_at' => $dokumen['created_at'],
-                'updated_at' => $dokumen['updated_at'],
-            ]);
+        if (!$id_alumni) {
+            $this->db->trans_rollback();
+            return null;
         }
 
-        foreach ($this->db->get_where('pembelajaran_siswa', ['peserta_didik_id' => (string) $id_siswa])->result_array() as $pembelajaran) {
-            unset($pembelajaran['id_pembelajaran_siswa']);
-            $pembelajaran['id_alumni'] = (string) $id_alumni;
-            $pembelajaran['id_siswa_asal'] = $id_siswa;
-            unset($pembelajaran['peserta_didik_id']);
-            $this->db->insert('alumni_pembelajaran_siswa', $pembelajaran);
+        // Move foto
+        if ($this->db->table_exists('siswa_foto') && $this->db->table_exists('alumni_foto')) {
+            $alumni_foto_fields = $this->db->list_fields('alumni_foto');
+            foreach ($this->db->get_where('siswa_foto', ['id_siswa' => $id_siswa])->result_array() as $foto) {
+                $foto_file = $this->moveUploadedFile('uploads/siswa_foto/' . $foto['foto'], 'uploads/alumni_foto', $id_alumni);
+                $foto_insert = [
+                    'id_alumni' => $id_alumni,
+                    'foto' => $foto_file,
+                    'label' => isset($foto['label']) ? $foto['label'] : null,
+                    'created_at' => isset($foto['created_at']) ? $foto['created_at'] : date('Y-m-d H:i:s'),
+                ];
+                if (in_array('id_foto_asal', $alumni_foto_fields, true)) {
+                    $foto_insert['id_foto_asal'] = isset($foto['id_foto']) ? $foto['id_foto'] : null;
+                }
+                $this->db->insert('alumni_foto', $foto_insert);
+            }
+            $this->db->delete('siswa_foto', ['id_siswa' => $id_siswa]);
         }
 
-        foreach ($this->db->get_where('nilai_siswa', ['id_siswa' => (int) $id_siswa])->result_array() as $nilai) {
-            unset($nilai['id_nilai_siswa']);
-            $nilai['id_alumni'] = $id_alumni;
-            $nilai['id_siswa_asal'] = $id_siswa;
-            unset($nilai['id_siswa']);
-            $this->db->insert('alumni_nilai_siswa', $nilai);
+        // Move dokumen
+        if ($this->db->table_exists('siswa_dokumen') && $this->db->table_exists('alumni_dokumen')) {
+            $alumni_dokumen_fields = $this->db->list_fields('alumni_dokumen');
+            foreach ($this->db->get_where('siswa_dokumen', ['id_siswa' => $id_siswa])->result_array() as $dokumen) {
+                $berkas = $this->moveUploadedFile('uploads/siswa_dokumen/' . $dokumen['berkas'], 'uploads/alumni_dokumen', $id_alumni);
+                $dokumen_insert = [
+                    'id_alumni' => $id_alumni,
+                    'id_jenis_dokumen' => isset($dokumen['id_jenis_dokumen']) ? $dokumen['id_jenis_dokumen'] : null,
+                    'nomor_dokumen' => isset($dokumen['nomor_dokumen']) ? $dokumen['nomor_dokumen'] : null,
+                    'tanggal_dokumen' => isset($dokumen['tanggal_dokumen']) ? $dokumen['tanggal_dokumen'] : null,
+                    'berkas' => $berkas,
+                    'keterangan' => isset($dokumen['keterangan']) ? $dokumen['keterangan'] : null,
+                    'created_at' => isset($dokumen['created_at']) ? $dokumen['created_at'] : date('Y-m-d H:i:s'),
+                    'updated_at' => isset($dokumen['updated_at']) ? $dokumen['updated_at'] : date('Y-m-d H:i:s'),
+                ];
+                if (in_array('id_dokumen_asal', $alumni_dokumen_fields, true)) {
+                    $dokumen_insert['id_dokumen_asal'] = isset($dokumen['id_dokumen']) ? $dokumen['id_dokumen'] : null;
+                }
+                $this->db->insert('alumni_dokumen', $dokumen_insert);
+            }
+            $this->db->delete('siswa_dokumen', ['id_siswa' => $id_siswa]);
         }
 
-        $this->db->delete('siswa_foto', ['id_siswa' => $id_siswa]);
-        $this->db->delete('siswa_dokumen', ['id_siswa' => $id_siswa]);
-        $this->db->delete('pembelajaran_siswa', ['peserta_didik_id' => (string) $id_siswa]);
-        $this->db->delete('nilai_siswa', ['id_siswa' => (int) $id_siswa]);
+        // Move pembelajaran_siswa
+        if ($this->db->table_exists('pembelajaran_siswa') && $this->db->table_exists('alumni_pembelajaran_siswa')) {
+            $alumni_ps_fields = $this->db->list_fields('alumni_pembelajaran_siswa');
+            foreach ($this->db->get_where('pembelajaran_siswa', ['peserta_didik_id' => (string) $id_siswa])->result_array() as $pembelajaran) {
+                unset($pembelajaran['id_pembelajaran_siswa']);
+                unset($pembelajaran['id_alumni_pembelajaran_siswa']);
+                $ps_insert = [];
+                foreach ($pembelajaran as $f => $v) {
+                    if (in_array($f, $alumni_ps_fields, true)) {
+                        $ps_insert[$f] = $v;
+                    }
+                }
+                if (in_array('id_alumni', $alumni_ps_fields, true)) {
+                    $ps_insert['id_alumni'] = (string) $id_alumni;
+                }
+                if (in_array('id_siswa_asal', $alumni_ps_fields, true)) {
+                    $ps_insert['id_siswa_asal'] = $id_siswa;
+                }
+                $this->db->insert('alumni_pembelajaran_siswa', $ps_insert);
+            }
+            $this->db->delete('pembelajaran_siswa', ['peserta_didik_id' => (string) $id_siswa]);
+        }
+
+        // Move nilai_siswa
+        if ($this->db->table_exists('nilai_siswa') && $this->db->table_exists('alumni_nilai_siswa')) {
+            $alumni_nilai_fields = $this->db->list_fields('alumni_nilai_siswa');
+            foreach ($this->db->get_where('nilai_siswa', ['id_siswa' => (int) $id_siswa])->result_array() as $nilai) {
+                unset($nilai['id_nilai_siswa']);
+                unset($nilai['id_alumni_nilai_siswa']);
+                $nilai_insert = [];
+                foreach ($nilai as $f => $v) {
+                    if (in_array($f, $alumni_nilai_fields, true)) {
+                        $nilai_insert[$f] = $v;
+                    }
+                }
+                if (in_array('id_alumni', $alumni_nilai_fields, true)) {
+                    $nilai_insert['id_alumni'] = $id_alumni;
+                }
+                if (in_array('id_siswa_asal', $alumni_nilai_fields, true)) {
+                    $nilai_insert['id_siswa_asal'] = $id_siswa;
+                }
+                $this->db->insert('alumni_nilai_siswa', $nilai_insert);
+            }
+            $this->db->delete('nilai_siswa', ['id_siswa' => (int) $id_siswa]);
+        }
+
+        // Bersihkan tabel child lainnya yang berelasi dengan id_siswa agar tidak terjadi foreign key error
+        if ($this->db->table_exists('pesantren_rombel_siswa')) {
+            $this->db->delete('pesantren_rombel_siswa', ['id_siswa' => (int) $id_siswa]);
+        }
+        if ($this->db->table_exists('kelas_jauh_siswa')) {
+            $this->db->delete('kelas_jauh_siswa', ['id_siswa' => (int) $id_siswa]);
+        }
+        if ($this->db->table_exists('siswa_rekam_medis')) {
+            $this->db->delete('siswa_rekam_medis', ['id_siswa' => (int) $id_siswa]);
+        }
+        if ($this->db->table_exists('siswa_prestasi')) {
+            $this->db->delete('siswa_prestasi', ['id_siswa' => (int) $id_siswa]);
+        }
+
+        // Delete from siswa
         $this->db->delete('siswa', ['id_siswa' => $id_siswa]);
 
         $this->db->trans_complete();

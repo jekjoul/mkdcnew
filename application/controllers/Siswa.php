@@ -650,7 +650,7 @@ class Siswa extends MY_Controller
 
     private function isAlumniStatus($status)
     {
-        return in_array(strtolower(trim((string) $status)), ['lulus', 'pindah', 'keluar'], true);
+        return in_array(strtolower(trim((string) $status)), ['lulus', 'pindah', 'keluar', 'mutasi', 'nonaktif'], true);
     }
 
     private function uploadFotoSiswa($id_siswa)
