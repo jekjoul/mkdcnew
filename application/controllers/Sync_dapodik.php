@@ -19,7 +19,7 @@ class Sync_dapodik extends MY_Controller
         ifPermissions('sync_dapodik_view');
         $this->page_data['page']->title = 'Kesiswaan';
         $this->page_data['page']->titleUrl = 'siswa/all';
-        $this->page_data['page']->subtitle = 'Sinkronisasi Dapodik';
+        $this->page_data['page']->subtitle = 'Sinkronisasi Dapodik SMP';
         $this->page_data['page']->subtitleUrl = 'sync_dapodik';
         $this->page_data['page']->icon = 'lucide:refresh-cw';
 
@@ -32,6 +32,7 @@ class Sync_dapodik extends MY_Controller
             $summary_items = $this->db->get_where('dapodik_sync_items', ['id_run' => $run->id_run])->result();
             $this->db->order_by('match_status', 'ASC');
             $this->db->order_by('nama_dapodik', 'ASC');
+            $this->db->order_by('nama_lokal', 'ASC');
             $items = $this->db->get_where('dapodik_sync_items', ['id_run' => $run->id_run, 'match_status !=' => 'sama'])->result();
         }
 
@@ -101,7 +102,7 @@ class Sync_dapodik extends MY_Controller
         $this->db->where('id_run', $run_id);
         $this->db->where_in('id_item', $item_ids);
         $items = $this->db->get('dapodik_sync_items')->result();
-        $locals = $this->db->get('siswa')->result();
+        $locals = $this->getLocalSiswaSMP();
 
         foreach ($items as $item) {
             $data = json_decode($item->payload, true);
@@ -125,7 +126,7 @@ class Sync_dapodik extends MY_Controller
                 $created++;
             }
 
-            $locals = $this->db->get('siswa')->result();
+            $locals = $this->getLocalSiswaSMP();
         }
 
         $this->db->where('id_run', $run_id);
@@ -148,10 +149,15 @@ class Sync_dapodik extends MY_Controller
         ]);
         $run_id = $this->db->insert_id();
 
-        $locals = $this->db->get('siswa')->result();
+        $locals = $this->getLocalSiswaSMP();
+        $matched_local_ids = [];
+
         foreach ($rows as $row) {
             $dapodik = $this->normalizeDapodikSiswa($row);
-            $local = $this->findLocalSiswa($dapodik, $locals);
+            $local = $this->findLocalSiswa($dapodik, $locals, $matched_local_ids);
+            if ($local && !empty($local->id_siswa)) {
+                $matched_local_ids[] = (int) $local->id_siswa;
+            }
             $diff = $this->diffSiswa($local, $dapodik);
             $status = !$local ? 'baru' : (empty($diff) ? 'sama' : 'berbeda');
             $diff_fields = array_keys($diff);
@@ -170,6 +176,31 @@ class Sync_dapodik extends MY_Controller
                 'diff_details' => json_encode($diff),
                 'local_payload' => json_encode($local ? $this->normalizeLocalSiswa($local) : []),
                 'payload' => json_encode($dapodik),
+                'created_at' => date('Y-m-d H:i:s'),
+            ]);
+        }
+
+        // Catat siswa lokal yang belum ada / belum masuk di Dapodik
+        foreach ($locals as $local) {
+            if (in_array((int) $local->id_siswa, $matched_local_ids, true)) {
+                continue;
+            }
+
+            $local_data = $this->normalizeLocalSiswa($local);
+            $this->db->insert('dapodik_sync_items', [
+                'id_run' => $run_id,
+                'match_status' => 'belum masuk dapodik',
+                'local_id_siswa' => $local->id_siswa,
+                'nama_lokal' => $local->nama_siswa,
+                'nama_dapodik' => null,
+                'nisn_lokal' => $local->nisn,
+                'nisn_dapodik' => null,
+                'rombel_lokal' => $local->rombel,
+                'rombel_dapodik' => null,
+                'diff_fields' => 'Belum terdaftar di Dapodik',
+                'diff_details' => json_encode([]),
+                'local_payload' => json_encode($local_data),
+                'payload' => json_encode([]),
                 'created_at' => date('Y-m-d H:i:s'),
             ]);
         }
@@ -283,27 +314,146 @@ class Sync_dapodik extends MY_Controller
             $siswa_data['status_keaktifan'] = 'Aktif';
         }
 
-        return $siswa_data;
-    }
-
-    private function findLocalSiswa($dapodik, $locals)
-    {
-        foreach ($locals as $local) {
-            if ($dapodik['nisn'] !== '' && $local->nisn === $dapodik['nisn']) {
-                return $local;
-            }
-            if ($dapodik['nik'] !== '' && $local->nik === $dapodik['nik']) {
-                return $local;
+        if ($this->db->field_exists('id_lembaga_tujuan', 'siswa') && !isset($siswa_data['id_lembaga_tujuan'])) {
+            $smp_lembaga = $this->db->where('(nama_lembaga LIKE "%SMP%" OR nama_lembaga_singkat LIKE "%SMP%" OR bentuk_pendidikan = "SMP")')->get('lembaga')->row();
+            if ($smp_lembaga) {
+                $siswa_data['id_lembaga_tujuan'] = $smp_lembaga->id_lembaga;
             }
         }
 
-        foreach ($locals as $local) {
-            if ($this->norm($local->nama_siswa) === $this->norm($dapodik['nama_siswa']) && $local->tanggal_lahir === $dapodik['tanggal_lahir']) {
-                return $local;
+        return $siswa_data;
+    }
+
+    private function getLocalSiswaSMP()
+    {
+        // 1. Ambil siswa yang terdaftar di pembelajaran SMP pada tahun ajaran aktif
+        $this->db->select('s.*, r.nama_rombel as nama_rombel_pembelajaran');
+        $this->db->from('siswa s');
+        $this->db->join('pembelajaran_siswa ps', 'ps.peserta_didik_id = s.id_siswa');
+        $this->db->join('pembelajaran p', 'p.id_pembelajaran = ps.id_pembelajaran');
+        $this->db->join('lembaga l', 'l.id_lembaga = p.id_lembaga');
+        $this->db->join('pembelajaran_tahun_pelajaran tp', 'tp.id_tahun_pelajaran = p.id_tahun_pelajaran');
+        $this->db->join('rombel r', 'r.id_rombel = p.id_rombel', 'left');
+        $this->db->where('tp.status', 'Aktif');
+        $this->db->where('s.status_keaktifan', 'Aktif');
+        $this->db->where('(l.nama_lembaga LIKE "%SMP%" OR l.nama_lembaga_singkat LIKE "%SMP%" OR l.bentuk_pendidikan = "SMP")');
+        $this->db->group_by('s.id_siswa');
+        $this->db->order_by('s.nama_siswa', 'ASC');
+        $smp_aktif = $this->db->get();
+
+        $smp_ids = [];
+        $result = [];
+        if ($smp_aktif && is_object($smp_aktif)) {
+            foreach ($smp_aktif->result() as $s) {
+                $smp_ids[] = (int) $s->id_siswa;
+                if (!empty($s->nama_rombel_pembelajaran) && empty($s->rombel)) {
+                    $s->rombel = $s->nama_rombel_pembelajaran;
+                }
+                $result[] = $s;
+            }
+        }
+
+        // 2. Tambahkan siswa aktif lainnya dengan rombel kelas 7-9 atau mengandung kata SMP
+        $this->db->select('s.*');
+        $this->db->from('siswa s');
+        $this->db->where('s.status_keaktifan', 'Aktif');
+        $this->db->where('(s.rombel LIKE "7%" OR s.rombel LIKE "8%" OR s.rombel LIKE "9%" OR s.rombel LIKE "%SMP%")');
+        if (!empty($smp_ids)) {
+            $this->db->where_not_in('s.id_siswa', $smp_ids);
+        }
+        $this->db->order_by('s.nama_siswa', 'ASC');
+        $smp_tambahan = $this->db->get();
+        if ($smp_tambahan && is_object($smp_tambahan)) {
+            foreach ($smp_tambahan->result() as $s) {
+                $result[] = $s;
+            }
+        }
+
+        // Fallback jika belum ada data pembelajaran/rombel: ambil seluruh siswa aktif non-SMA
+        if (empty($result)) {
+            $this->db->select('s.*');
+            $this->db->from('siswa s');
+            $this->db->where('s.status_keaktifan', 'Aktif');
+            $this->db->where('(s.rombel NOT LIKE "10%" AND s.rombel NOT LIKE "11%" AND s.rombel NOT LIKE "12%" AND s.rombel NOT LIKE "%SMA%")');
+            $this->db->order_by('s.nama_siswa', 'ASC');
+            $all_fallback = $this->db->get();
+            if ($all_fallback && is_object($all_fallback)) {
+                $result = $all_fallback->result();
+            }
+        }
+
+        return $result;
+    }
+
+    private function findLocalSiswa($dapodik, $locals, $exclude_ids = [])
+    {
+        $dapodik_nisn = preg_replace('/[^0-9]/', '', (string) (isset($dapodik['nisn']) ? $dapodik['nisn'] : ''));
+        $dapodik_nik  = preg_replace('/[^0-9]/', '', (string) (isset($dapodik['nik']) ? $dapodik['nik'] : ''));
+        $dapodik_nama = $this->cleanName(isset($dapodik['nama_siswa']) ? $dapodik['nama_siswa'] : '');
+        $dapodik_tgl  = isset($dapodik['tanggal_lahir']) ? trim((string) $dapodik['tanggal_lahir']) : '';
+
+        // 1. Prioritas Utama: Perbandingan berdasarkan NISN
+        if ($dapodik_nisn !== '' && strlen($dapodik_nisn) >= 5) {
+            foreach ($locals as $local) {
+                if (!empty($exclude_ids) && in_array((int) $local->id_siswa, $exclude_ids, true)) {
+                    continue;
+                }
+                $local_nisn = preg_replace('/[^0-9]/', '', (string) $local->nisn);
+                if ($local_nisn !== '' && $local_nisn === $dapodik_nisn) {
+                    return $local;
+                }
+            }
+        }
+
+        // 2. Prioritas Kedua: Jika tidak ada NISN / belum ketemu, perbandingan berdasarkan NIK
+        if ($dapodik_nik !== '' && strlen($dapodik_nik) >= 8) {
+            foreach ($locals as $local) {
+                if (!empty($exclude_ids) && in_array((int) $local->id_siswa, $exclude_ids, true)) {
+                    continue;
+                }
+                $local_nik = preg_replace('/[^0-9]/', '', (string) $local->nik);
+                if ($local_nik !== '' && $local_nik === $dapodik_nik) {
+                    return $local;
+                }
+            }
+        }
+
+        // 3. Prioritas Ketiga: Jika masih tidak ada NIK / belum ketemu, perbandingan berdasarkan Nama
+        if ($dapodik_nama !== '') {
+            // 3a. Cari berdasarkan kecocokan nama + tanggal lahir sama persis
+            if ($dapodik_tgl !== '') {
+                foreach ($locals as $local) {
+                    if (!empty($exclude_ids) && in_array((int) $local->id_siswa, $exclude_ids, true)) {
+                        continue;
+                    }
+                    $local_nama = $this->cleanName($local->nama_siswa);
+                    $local_tgl  = trim((string) $local->tanggal_lahir);
+                    if ($local_nama === $dapodik_nama && $local_tgl === $dapodik_tgl) {
+                        return $local;
+                    }
+                }
+            }
+
+            // 3b. Cari berdasarkan kecocokan nama lengkap saja
+            foreach ($locals as $local) {
+                if (!empty($exclude_ids) && in_array((int) $local->id_siswa, $exclude_ids, true)) {
+                    continue;
+                }
+                $local_nama = $this->cleanName($local->nama_siswa);
+                if ($local_nama === $dapodik_nama) {
+                    return $local;
+                }
             }
         }
 
         return null;
+    }
+
+    private function cleanName($name)
+    {
+        $name = strtolower(trim((string) $name));
+        $name = preg_replace('/[^a-z0-9\s]/', '', $name);
+        return preg_replace('/\s+/', ' ', $name);
     }
 
     private function diffSiswa($local, $dapodik)

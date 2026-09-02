@@ -32,6 +32,7 @@ class Sync_dapodik_ptk extends MY_Controller
             $summary_items = $this->db->get_where('dapodik_ptk_sync_items', ['id_run' => $run->id_run])->result();
             $this->db->order_by('match_status', 'ASC');
             $this->db->order_by('nama_dapodik', 'ASC');
+            $this->db->order_by('nama_lokal', 'ASC');
             $items = $this->db->get_where('dapodik_ptk_sync_items', ['id_run' => $run->id_run, 'match_status !=' => 'sama'])->result();
         }
 
@@ -150,9 +151,14 @@ class Sync_dapodik_ptk extends MY_Controller
         $run_id = $this->db->insert_id();
 
         $locals = $this->db->get('ptk')->result();
+        $matched_local_ids = [];
+
         foreach ($rows as $row) {
             $dapodik = $this->normalizeDapodikPtk($row);
             $local = $this->findLocalPtk($dapodik, $locals);
+            if ($local && !empty($local->id_ptk)) {
+                $matched_local_ids[] = (int) $local->id_ptk;
+            }
             $diff = $this->diffPtk($local, $dapodik);
             $status = !$local ? 'baru' : (empty($diff) ? 'sama' : 'berbeda');
 
@@ -172,6 +178,33 @@ class Sync_dapodik_ptk extends MY_Controller
                 'diff_details' => json_encode($diff),
                 'local_payload' => json_encode($local ? $this->normalizeLocalPtk($local) : []),
                 'payload' => json_encode($dapodik),
+                'created_at' => date('Y-m-d H:i:s'),
+            ]);
+        }
+
+        // Catat PTK lokal yang belum masuk ke Dapodik
+        foreach ($locals as $local) {
+            if (in_array((int) $local->id_ptk, $matched_local_ids, true)) {
+                continue;
+            }
+
+            $local_data = $this->normalizeLocalPtk($local);
+            $this->db->insert('dapodik_ptk_sync_items', [
+                'id_run' => $run_id,
+                'match_status' => 'belum masuk dapodik',
+                'local_id_ptk' => $local->id_ptk,
+                'nama_lokal' => $local->nama_ptk,
+                'nama_dapodik' => null,
+                'nik_lokal' => $local->nik,
+                'nik_dapodik' => null,
+                'nuptk_lokal' => $local->nuptk,
+                'nuptk_dapodik' => null,
+                'penugasan_lokal' => $local->penugasan,
+                'penugasan_dapodik' => null,
+                'diff_fields' => 'Belum terdaftar di Dapodik',
+                'diff_details' => json_encode([]),
+                'local_payload' => json_encode($local_data),
+                'payload' => json_encode([]),
                 'created_at' => date('Y-m-d H:i:s'),
             ]);
         }

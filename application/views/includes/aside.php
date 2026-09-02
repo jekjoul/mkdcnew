@@ -375,7 +375,7 @@
                                 <li>
                                     <a href="<?php echo url('sync_dapodik') ?>">
                                         <i class="ri-circle-fill circle-icon"></i>
-                                        Singkron Dapodik
+                                        Singkron Dapodik SMP
                                     </a>
                                 </li>
                             <?php endif; ?>
