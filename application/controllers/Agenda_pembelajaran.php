@@ -116,6 +116,7 @@ class Agenda_pembelajaran extends MY_Controller
         $available_mapels = $this->agenda_model->getAvailableMapelForGuru($filter_ptk > 0 ? $filter_ptk : null, $status_tahun);
 
         $generated_count = 0;
+        $item_count = 0;
         foreach ($available_mapels as $amp) {
             // Pastikan belum ada judul agenda
             if (!empty($amp->judul_agenda)) {
@@ -135,11 +136,27 @@ class Agenda_pembelajaran extends MY_Controller
             $this->db->where('id_pembelajaran_mapel', $amp->id_pembelajaran_mapel);
             $this->db->update('pembelajaran_mapel', ['judul_agenda' => $label_agenda]);
             $generated_count++;
+
+            // Sekaligus generate item-item agenda pertemuan kosong berdasarkan jadwal & hari efektif
+            $existing_items = $this->db->where('id_pembelajaran_mapel', $amp->id_pembelajaran_mapel)
+                ->count_all_results('agenda_pembelajaran');
+            if ($existing_items == 0) {
+                $result = $this->perangkat_model->generateAgenda($amp->id_pembelajaran_mapel);
+                if ($result) {
+                    $new_items = $this->db->where('id_pembelajaran_mapel', $amp->id_pembelajaran_mapel)
+                        ->count_all_results('agenda_pembelajaran');
+                    $item_count += $new_items;
+                }
+            }
         }
 
         if ($generated_count > 0) {
+            $msg = 'Berhasil men-generate ' . $generated_count . ' Agenda Pembelajaran Baru secara otomatis.';
+            if ($item_count > 0) {
+                $msg .= ' Total ' . $item_count . ' item pertemuan agenda berhasil dibuat.';
+            }
             $this->session->set_flashdata('alert-type', 'success');
-            $this->session->set_flashdata('alert', 'Berhasil men-generate ' . $generated_count . ' Agenda Pembelajaran Baru secara otomatis.');
+            $this->session->set_flashdata('alert', $msg);
         } else {
             $this->session->set_flashdata('alert-type', 'info');
             $this->session->set_flashdata('alert', 'Semua penugasan mata pelajaran sudah memiliki agenda pembelajaran (tidak ada yang perlu digenerate).');
@@ -720,6 +737,84 @@ class Agenda_pembelajaran extends MY_Controller
         }
 
         redirect('agenda_pembelajaran/detail/' . $item->id_pembelajaran_mapel);
+    }
+
+    /**
+     * Halaman Semua Agenda - Menampilkan seluruh item agenda aktif dari semua guru/PTK
+     */
+    public function semua()
+    {
+        $this->page_data['page']->title = 'Agenda Pembelajaran';
+        $this->page_data['page']->titleUrl = 'agenda_pembelajaran/semua';
+        $this->page_data['page']->subtitle = 'Semua Agenda Pembelajaran';
+        $this->page_data['page']->subtitleUrl = 'agenda_pembelajaran/semua';
+        $this->page_data['page']->icon = 'solar:calendar-date-linear';
+
+        $selected_ptk    = $this->input->get('id_ptk') ? (int) $this->input->get('id_ptk') : null;
+        $selected_rombel = $this->input->get('id_rombel') ? (int) $this->input->get('id_rombel') : null;
+        $selected_mapel  = $this->input->get('id_mapel') ? (int) $this->input->get('id_mapel') : null;
+        $selected_status = $this->input->get('status') ?: null;
+
+        $agendas = $this->agenda_model->getAllActiveAgendaItems($selected_ptk, $selected_rombel, $selected_mapel, $selected_status);
+
+        $this->page_data['agendas']         = $agendas;
+        $this->page_data['selected_ptk']    = $selected_ptk;
+        $this->page_data['selected_rombel'] = $selected_rombel;
+        $this->page_data['selected_mapel']  = $selected_mapel;
+        $this->page_data['selected_status'] = $selected_status;
+
+        // Data untuk filter dropdown
+        $this->page_data['teachers'] = $this->db->where('status_keaktifan', 'Aktif')->order_by('nama_ptk', 'ASC')->get('ptk')->result();
+        $this->page_data['rombels']  = $this->db
+            ->select('r.id_rombel, r.nama_rombel, t.nama_tingkat')
+            ->from('rombel r')
+            ->join('pembelajaran p', 'p.id_rombel = r.id_rombel')
+            ->join('pembelajaran_tahun_pelajaran tp', 'tp.id_tahun_pelajaran = p.id_tahun_pelajaran')
+            ->join('master_tingkat_sekolah t', 't.id_tingkat_sekolah = p.id_tingkat_sekolah', 'left')
+            ->where('tp.status', 'Aktif')
+            ->where('p.status', 'Aktif')
+            ->group_by('r.id_rombel')
+            ->order_by('t.tingkat_angka', 'ASC')
+            ->order_by('r.nama_rombel', 'ASC')
+            ->get()->result();
+        $this->page_data['mapels'] = $this->db
+            ->select('m.id_mapel, m.nama_mapel')
+            ->from('mapel m')
+            ->join('pembelajaran_mapel pm', 'pm.id_mapel = m.id_mapel')
+            ->join('pembelajaran p', 'p.id_pembelajaran = pm.id_pembelajaran')
+            ->join('pembelajaran_tahun_pelajaran tp', 'tp.id_tahun_pelajaran = p.id_tahun_pelajaran')
+            ->where('tp.status', 'Aktif')
+            ->where('p.status', 'Aktif')
+            ->group_by('m.id_mapel')
+            ->order_by('m.nama_mapel', 'ASC')
+            ->get()->result();
+
+        $this->load->view('agenda_pembelajaran/semua', $this->page_data);
+    }
+
+    /**
+     * Sesuaikan jadwal seluruh agenda yang belum terlaksana dengan jadwal master KBM.
+     * Agenda berstatus Terlaksana TIDAK AKAN DIUBAH.
+     */
+    public function sesuaikan_jadwal_semua()
+    {
+        postAllowed();
+
+        $id_ptk    = $this->input->post('id_ptk') ? (int) $this->input->post('id_ptk') : null;
+        $id_mapel  = $this->input->post('id_mapel') ? (int) $this->input->post('id_mapel') : null;
+        $id_rombel = $this->input->post('id_rombel') ? (int) $this->input->post('id_rombel') : null;
+
+        $updated_count = $this->agenda_model->syncSemuaAgendaDenganJadwal($id_ptk, $id_mapel, $id_rombel);
+
+        if ($updated_count > 0) {
+            $this->session->set_flashdata('alert-type', 'success');
+            $this->session->set_flashdata('alert', 'Berhasil menyelaraskan ' . $updated_count . ' item agenda pembelajaran (belum terlaksana) dengan Jadwal Master KBM. Agenda yang sudah terlaksana tidak diubah.');
+        } else {
+            $this->session->set_flashdata('alert-type', 'info');
+            $this->session->set_flashdata('alert', 'Tidak ada item agenda yang perlu disesuaikan. Semua agenda sudah selaras dengan Jadwal Master, atau tidak ada agenda yang belum terlaksana.');
+        }
+
+        redirect('agenda_pembelajaran/semua');
     }
 
 }

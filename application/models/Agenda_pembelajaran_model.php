@@ -1034,4 +1034,144 @@ class Agenda_pembelajaran_model extends MY_Model
             'jam_selesai' => $h_end . ':' . $m_end
         ];
     }
+
+    /**
+     * Mengambil seluruh item agenda aktif dari semua guru/PTK untuk halaman "Semua Agenda" admin.
+     * Mendukung filter: id_ptk, id_rombel, id_mapel, status.
+     */
+    public function getAllActiveAgendaItems($id_ptk = null, $id_rombel = null, $id_mapel = null, $status = null)
+    {
+        $this->db->select('a.*, pm.id_pembelajaran_mapel, pm.judul_agenda, r.id_rombel, r.nama_rombel, t.nama_tingkat, t.tingkat_angka, m.id_mapel, m.nama_mapel, tp.tahun_pelajaran, tp.semester, COALESCE(ptk.nama_ptk, ptk_pemilik.nama_ptk, ptk_takeover.nama_ptk) as nama_ptk, pm.id_ptk');
+        $this->db->from('agenda_pembelajaran a');
+        $this->db->join('pembelajaran_mapel pm', 'pm.id_pembelajaran_mapel = a.id_pembelajaran_mapel');
+        $this->db->join('pembelajaran p', 'p.id_pembelajaran = pm.id_pembelajaran');
+        $this->db->join('rombel r', 'r.id_rombel = p.id_rombel');
+        $this->db->join('master_tingkat_sekolah t', 't.id_tingkat_sekolah = p.id_tingkat_sekolah', 'left');
+        $this->db->join('mapel m', 'm.id_mapel = pm.id_mapel');
+        $this->db->join('pembelajaran_tahun_pelajaran tp', 'tp.id_tahun_pelajaran = p.id_tahun_pelajaran');
+        $this->db->join('ptk', 'ptk.id_ptk = pm.id_ptk', 'left');
+        $this->db->join('ptk ptk_pemilik', 'ptk_pemilik.id_ptk = pm.id_ptk_pemilik', 'left');
+        $this->db->join('ptk ptk_takeover', 'ptk_takeover.id_ptk = pm.id_ptk_takeover', 'left');
+
+        $this->db->where('tp.status', 'Aktif');
+        $this->db->where('p.status', 'Aktif');
+
+        if ($id_ptk) {
+            $this->db->group_start();
+            $this->db->where('pm.id_ptk', (int) $id_ptk);
+            $this->db->or_where('pm.id_ptk_pemilik', (int) $id_ptk);
+            $this->db->or_where('pm.id_ptk_takeover', (int) $id_ptk);
+            $this->db->group_end();
+        }
+        if ($id_rombel) {
+            $this->db->where('r.id_rombel', (int) $id_rombel);
+        }
+        if ($id_mapel) {
+            $this->db->where('m.id_mapel', (int) $id_mapel);
+        }
+        if ($status) {
+            if ($status === 'Terlambat') {
+                $today = date('Y-m-d');
+                $this->db->where('a.status !=', 'Terlaksana');
+                $this->db->where('a.tanggal <', $today);
+            } else {
+                $this->db->where('a.status', $status);
+            }
+        }
+
+        $this->db->order_by('a.tanggal', 'ASC');
+        $this->db->order_by('a.jam_mulai', 'ASC');
+        $this->db->order_by('a.pertemuan_ke', 'ASC');
+
+        return $this->db->get()->result();
+    }
+
+    /**
+     * Sinkronisasi massal seluruh agenda aktif yang belum terlaksana dengan jadwal master KBM.
+     * Agenda yang sudah berstatus "Terlaksana" MUTLAK TIDAK DIUBAH.
+     */
+    public function syncSemuaAgendaDenganJadwal($id_ptk = null, $id_mapel = null, $id_rombel = null)
+    {
+        $this->db->select('a.id_agenda, a.id_pembelajaran_mapel, a.tanggal, a.hari');
+        $this->db->from('agenda_pembelajaran a');
+        $this->db->join('pembelajaran_mapel pm', 'pm.id_pembelajaran_mapel = a.id_pembelajaran_mapel');
+        $this->db->join('pembelajaran p', 'p.id_pembelajaran = pm.id_pembelajaran');
+        $this->db->join('pembelajaran_tahun_pelajaran tp', 'tp.id_tahun_pelajaran = p.id_tahun_pelajaran');
+
+        $this->db->where('tp.status', 'Aktif');
+        $this->db->where('p.status', 'Aktif');
+        // PROTEKSI UTAMA: JANGAN sentuh agenda yang sudah terlaksana
+        $this->db->where('a.status !=', 'Terlaksana');
+
+        if ($id_ptk) {
+            $this->db->group_start();
+            $this->db->where('pm.id_ptk', (int) $id_ptk);
+            $this->db->or_where('pm.id_ptk_pemilik', (int) $id_ptk);
+            $this->db->or_where('pm.id_ptk_takeover', (int) $id_ptk);
+            $this->db->group_end();
+        }
+        if ($id_mapel) {
+            $this->db->where('pm.id_mapel', (int) $id_mapel);
+        }
+        if ($id_rombel) {
+            $this->db->where('p.id_rombel', (int) $id_rombel);
+        }
+
+        $agendas = $this->db->get()->result();
+        if (empty($agendas)) {
+            return 0;
+        }
+
+        $count_updated = 0;
+        // Cache master jadwal per id_pembelajaran_mapel + hari
+        $cache = [];
+
+        foreach ($agendas as $ag) {
+            $cache_key = $ag->id_pembelajaran_mapel . '_' . $ag->hari;
+            if (!isset($cache[$cache_key])) {
+                $pm = $this->db->get_where('pembelajaran_mapel', ['id_pembelajaran_mapel' => (int) $ag->id_pembelajaran_mapel])->row();
+                if ($pm && $this->db->table_exists('jadwal_pelajaran_item')) {
+                    $this->db->select('hari, MIN(slot_ke) AS min_slot, MAX(slot_ke) AS max_slot, COUNT(slot_ke) AS jumlah_jam');
+                    $this->db->from('jadwal_pelajaran_item');
+                    $this->db->where('id_pembelajaran', (int) $pm->id_pembelajaran);
+                    $this->db->where('id_mapel', (int) $pm->id_mapel);
+                    $this->db->where('hari', $ag->hari);
+                    if ($this->db->field_exists('status_draft', 'jadwal_pelajaran_item')) {
+                        $this->db->where('status_draft', 'Aktif');
+                    }
+                    $this->db->group_by('hari');
+                    $row = $this->db->get()->row();
+
+                    if ($row) {
+                        $setting = $this->getJadwalPengaturanPembelajaran($pm->id_pembelajaran, $row->hari);
+                        $time_range = $this->calculateSlotTimeRange($setting, (int) $row->min_slot, (int) $row->max_slot);
+                        $cache[$cache_key] = (object) [
+                            'jam_mulai'   => $time_range['jam_mulai'],
+                            'jam_selesai' => $time_range['jam_selesai'],
+                            'jumlah_jam'  => (int) $row->jumlah_jam
+                        ];
+                    } else {
+                        $cache[$cache_key] = null;
+                    }
+                } else {
+                    $cache[$cache_key] = null;
+                }
+            }
+
+            $master = $cache[$cache_key];
+            if ($master) {
+                $update_data = [
+                    'jam_mulai'   => $master->jam_mulai,
+                    'jam_selesai' => $master->jam_selesai,
+                    'jumlah_jam'  => $master->jumlah_jam,
+                    'updated_at'  => date('Y-m-d H:i:s')
+                ];
+                $this->db->where('id_agenda', $ag->id_agenda);
+                $this->db->update($this->agenda_table, $update_data);
+                $count_updated++;
+            }
+        }
+
+        return $count_updated;
+    }
 }

@@ -464,6 +464,11 @@
                                     </a>
                                     <ul class="sidebar-submenu">
                                         <li>
+                                            <a href="<?php echo url('agenda_pembelajaran/semua') ?>">
+                                                <i class="ri-checkbox-blank-circle-line circle-icon"></i> Semua Agenda
+                                            </a>
+                                        </li>
+                                        <li>
                                             <a href="<?php echo url('agenda_pembelajaran/ptk') ?>">
                                                 <i class="ri-checkbox-blank-circle-line circle-icon"></i> Agenda Per Guru
                                             </a>
