@@ -442,7 +442,7 @@
                                 <li>
                                     <a href="<?php echo url('sync_dapodik') ?>">
                                         <i class="ri-circle-fill circle-icon"></i>
-                                        Singkron Dapodik
+                                        Singkron Dapodik SMP
                                     </a>
                                 </li>
                             <?php endif; ?>
@@ -530,6 +530,11 @@
                                         <span>Agenda Guru</span>
                                     </a>
                                     <ul class="sidebar-submenu">
+                                        <li>
+                                            <a href="<?php echo url('agenda_pembelajaran/semua') ?>">
+                                                <i class="ri-checkbox-blank-circle-line circle-icon"></i> Semua Agenda
+                                            </a>
+                                        </li>
                                         <li>
                                             <a href="<?php echo url('agenda_pembelajaran/ptk') ?>">
                                                 <i class="ri-checkbox-blank-circle-line circle-icon"></i> Agenda Per Guru

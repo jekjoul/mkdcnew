@@ -176,9 +176,20 @@ if (!isset($url) || !is_object($url)) {
             -webkit-backface-visibility: hidden;
         }
 
-        /* Konten utama — isolasi scroll context agar tidak terpengaruh layer fixed */
+        /* Konten utama */
         .dashboard-main-body {
-            isolation: isolate;
+            position: relative;
+        }
+
+        @keyframes slideInAlert {
+            from {
+                transform: translateY(-20px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
         }
 
         /* Smooth scroll di seluruh app */
@@ -870,27 +881,14 @@ elseif ($seg1 === 'guru') {
 
 
         <?php if ($this->session->flashdata('alert')): $time = time();  ?>
-
-            <?php if ($this->session->flashdata('alert-type') == "success") { ?>
-
-                <section>
-                    <div id="myAlert" class="alert alert-success bg-success-100 text-success-600 border-success-100 px-24 py-11 m-20 fw-semibold text-lg radius-8 d-flex align-items-center justify-content-between alert-fade show position-absolute top-10 end-0" role="alert">
-                        <div class="d-flex align-items-center gap-2">
-                            <iconify-icon icon="akar-icons:double-check" class="icon text-xl"></iconify-icon>
-                            <?php echo $this->session->flashdata('alert') ?>
-                        </div>
+            <?php $alert_is_success = ($this->session->flashdata('alert-type') == "success"); ?>
+            <section id="globalAlertSection" style="position: fixed; top: 20px; right: 20px; z-index: 99999; max-width: 480px; width: calc(100% - 40px); pointer-events: none;">
+                <div id="myAlert" class="alert <?php echo $alert_is_success ? 'alert-success bg-success-100 text-success-600 border-success-200' : 'alert-danger bg-danger-100 text-danger-600 border-danger-200'; ?> px-20 py-12 fw-semibold text-md radius-8 d-flex align-items-center justify-content-between shadow-lg fade show" style="pointer-events: auto; animation: slideInAlert 0.3s cubic-bezier(0.16, 1, 0.3, 1);" role="alert">
+                    <div class="d-flex align-items-center gap-2">
+                        <iconify-icon icon="<?php echo $alert_is_success ? 'akar-icons:double-check' : 'solar:danger-triangle-bold'; ?>" class="icon text-xl flex-shrink-0"></iconify-icon>
+                        <span class="text-break"><?php echo $this->session->flashdata('alert') ?></span>
                     </div>
-                </section>
-
-            <?php } else { ?>
-                <section>
-                    <div id="myAlert" class="alert alert-danger bg-danger-100 text-danger-600 border-danger-100 px-24 py-11 m-20 fw-semibold text-lg radius-8 d-flex align-items-center justify-content-between alert-fade show position-absolute top-10 end-0" role="alert">
-                        <div class="d-flex align-items-center gap-2">
-                            <iconify-icon icon="solar:danger-triangle-bold" class="icon text-xl"></iconify-icon>
-                            <?php echo $this->session->flashdata('alert') ?>
-                        </div>
-                    </div>
-                </section>
-
-        <?php }
-        endif ?>
+                    <button type="button" class="btn-close ms-2 flex-shrink-0" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            </section>
+        <?php endif ?>

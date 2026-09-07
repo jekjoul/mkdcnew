@@ -382,8 +382,13 @@
                     <div class="alert alert-success bg-success-50 border-success-200 radius-8 p-16 mb-20 text-sm text-success-900 d-flex align-items-start gap-2">
                         <iconify-icon icon="solar:info-circle-bold" class="text-xl text-success-600 flex-shrink-0 mt-2"></iconify-icon>
                         <div>
+<<<<<<< HEAD
                             Fitur ini hanya akan men-generate <strong>Agenda Pembelajaran Baru</strong> untuk penugasan kelas, mata pelajaran, dan guru pengampu yang <strong>belum pernah dibuat</strong>.
                             <br>Penugasan kelas dan mapel yang sudah memiliki agenda pembelajaran <strong>tidak akan digenerate ulang atau ditimpa</strong>.
+=======
+                            Fitur ini akan men-generate <strong>Agenda Pembelajaran Baru</strong> untuk semua penugasan mata pelajaran &amp; rombel yang <strong>belum pernah dibuat</strong>, sekaligus <strong>membuat item-item pertemuan agenda kosong</strong> berdasarkan jadwal pelajaran &amp; hari efektif sekolah.
+                            <br>Penugasan yang sudah memiliki agenda <strong>tidak akan diubah / tidak akan ditimpa</strong>.
+>>>>>>> ed708c200c25a385cb847c194a3f9802b8a6672f
                         </div>
                     </div>
 

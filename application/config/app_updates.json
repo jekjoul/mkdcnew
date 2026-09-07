@@ -5,7 +5,11 @@
     "type": "Penguncian Jadwal Pelajaran & Perbaikan Agenda",
     "details": [
       "Penguncian Jadwal Pelajaran Aktif: Jadwal yang sedang aktif/efektif otomatis terkunci (Read-Only) dan hanya dapat diedit melalui duplikasi ke versi Draft baru.",
-      "Perbaikan Bug Agenda Pembelajaran: Perbaikan logika update mata pelajaran agar tidak mereset judul agenda pembelajaran dan pemulihan data relasi KBM."
+      "Perbaikan Bug Agenda Pembelajaran: Perbaikan logika update mata pelajaran agar tidak mereset judul agenda pembelajaran dan pemulihan data relasi KBM.",
+      "Perbaikan alert dan modal di menu singkron dapodik: Memperbaiki posisi alert global dan stacking context modal agar tidak tertutup div lain atau backdrop.",
+      "Singkron Dapodik SMP: Penyesuaian submenu menjadi 'Singkron Dapodik SMP' khusus pembandingan siswa SMP lokal (153 siswa), logika pencocokan bertingkat (NISN -> NIK -> Nama), serta menampilkan siswa lokal yang belum ada di Dapodik dengan status 'Belum Masuk Dapodik'.",
+      "Perbaikan Mutasi Siswa ke Alumni: Memperbaiki migrasi skema tabel alumni, relasi riwayat nilai, pembelajaran, foto/dokumen, serta penanganan dependensi foreign key saat proses mutasi/keluar/lulus.",
+      "Rekam Didik Alumni: Mengganti tab Nilai dengan Rekam Didik di menu detail alumni (No, Nama Lembaga, Tahun Pelajaran, Rombel, Aksi) beserta modal rangkuman pembelajaran terintegrasi (Nilai Mapel, Catatan Pelanggaran Kedisiplinan, dan Rekap Kehadiran/Presensi)."
     ]
   },
   {
