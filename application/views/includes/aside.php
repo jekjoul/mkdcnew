@@ -136,6 +136,29 @@
                     </li>
                 <?php endif; ?>
 
+                <?php if (hasPermissions('menu_gaji_saya')): ?>
+                    <li class="dropdown menu-theme-green">
+                        <a href="javascript:void(0)">
+                            <span class="menu-icon-box"><iconify-icon icon="solar:wallet-money-bold"></iconify-icon></span>
+                            <span>Penggajian Saya</span>
+                        </a>
+                        <ul class="sidebar-submenu">
+                            <li>
+                                <a href="<?php echo url('gaji_saya') ?>">
+                                    <i class="ri-circle-fill circle-icon"></i>
+                                    Laporan Realtime
+                                </a>
+                            </li>
+                            <li>
+                                <a href="<?php echo url('gaji_saya/slip') ?>">
+                                    <i class="ri-circle-fill circle-icon"></i>
+                                    Slip Gaji Resmi
+                                </a>
+                            </li>
+                        </ul>
+                    </li>
+                <?php endif; ?>
+
                 <li class="menu-theme-darkblue">
                     <a href="<?php echo url('kedisiplinan/tambah') ?>" class="text-danger">
                         <span class="menu-icon-box"><iconify-icon icon="solar:shield-warning-bold"></iconify-icon></span>
@@ -164,7 +187,7 @@
                                           hasPermissions('menu_kesiswaan_data_siswa') || hasPermissions('menu_generate_nipd') || hasPermissions('menu_edit_inline_siswa') || hasPermissions('menu_export_siswa') || (hasPermissions('menu_calon_siswa') && is_daftar_ulang_aktif()) ||
                                           hasPermissions('menu_kedisiplinan') || hasPermissions('kedisiplinan_kategori') ||
                                           hasPermissions('pembelajaran_list') || hasPermissions('menu_jadwal_pelajaran') || hasPermissions('menu_perangkat_pembelajaran') || hasPermissions('menu_agenda_pembelajaran') || hasPermissions('menu_nilai_siswa') || hasPermissions('menu_ekstrakurikuler') || hasPermissions('menu_kelas_jauh') || hasPermissions('menu_tahun_pelajaran') ||
-                                          hasPermissions('menu_presensi') ||
+                                          hasPermissions('menu_presensi') || hasPermissions('menu_penggajian') ||
                                           hasPermissions('menu_surat_menyurat') ||
                                           hasPermissions('menu_sarpras') || hasPermissions('menu_lembaga') ||
                                           hasPermissions('menu_alumni') || hasPermissions('menu_buku_induk_siswa') ||
@@ -238,6 +261,50 @@
                                     <a href="<?php echo url('ptk/ptkNonaktif') ?>">
                                         <i class="ri-circle-fill circle-icon"></i>
                                         Data PTK Nonaktif
+                                    </a>
+                                </li>
+                            <?php endif; ?>
+                        </ul>
+                    </li>
+                <?php endif; ?>
+
+                <!-- PENGGAJIAN GURU & PEGAWAI (HIJAU EMERALD) -->
+                <?php if (hasPermissions('menu_penggajian')): ?>
+                    <li class="dropdown menu-theme-green">
+                        <a href="javascript:void(0)">
+                            <span class="menu-icon-box"><iconify-icon icon="solar:wallet-money-bold"></iconify-icon></span>
+                            <span>Penggajian Guru & TAS</span>
+                        </a>
+                        <ul class="sidebar-submenu">
+                            <?php if (hasPermissions('penggajian_list')): ?>
+                                <li>
+                                    <a href="<?php echo url('penggajian') ?>">
+                                        <i class="ri-circle-fill circle-icon"></i>
+                                        Dashboard & Periode Gaji
+                                    </a>
+                                </li>
+                            <?php endif; ?>
+                            <?php if (hasPermissions('penggajian_ceklis')): ?>
+                                <li>
+                                    <a href="<?php echo url('penggajian/ceklis_harian') ?>">
+                                        <i class="ri-circle-fill circle-icon"></i>
+                                        Ceklis Harian KBM & Presensi
+                                    </a>
+                                </li>
+                            <?php endif; ?>
+                            <?php if (hasPermissions('penggajian_template')): ?>
+                                <li>
+                                    <a href="<?php echo url('penggajian/template_ptk') ?>">
+                                        <i class="ri-circle-fill circle-icon"></i>
+                                        Template Tunjangan PTK & TAS
+                                    </a>
+                                </li>
+                            <?php endif; ?>
+                            <?php if (hasPermissions('penggajian_pengaturan')): ?>
+                                <li>
+                                    <a href="<?php echo url('penggajian/pengaturan') ?>">
+                                        <i class="ri-circle-fill circle-icon"></i>
+                                        Pengaturan Tarif & Master
                                     </a>
                                 </li>
                             <?php endif; ?>

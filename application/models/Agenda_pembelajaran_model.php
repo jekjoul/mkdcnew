@@ -215,6 +215,19 @@ class Agenda_pembelajaran_model extends MY_Model
         $this->db->group_end();
         $this->db->where("NOT EXISTS (SELECT 1 FROM agenda_pembelajaran ap WHERE ap.id_pembelajaran_mapel = pm.id_pembelajaran_mapel)", NULL, FALSE);
 
+        // Proteksi: Jangan tampilkan jika Kelas & Mapel pada Tahun Pelajaran yang sama SUDAH dibuat agendanya
+        $this->db->where("NOT EXISTS (
+            SELECT 1 FROM pembelajaran_mapel pm_ex
+            JOIN pembelajaran p_ex ON p_ex.id_pembelajaran = pm_ex.id_pembelajaran
+            WHERE p_ex.id_tahun_pelajaran = p.id_tahun_pelajaran
+              AND p_ex.id_rombel = p.id_rombel
+              AND pm_ex.id_mapel = pm.id_mapel
+              AND (
+                  (pm_ex.judul_agenda IS NOT NULL AND TRIM(pm_ex.judul_agenda) != '')
+                  OR EXISTS (SELECT 1 FROM agenda_pembelajaran ap_ex WHERE ap_ex.id_pembelajaran_mapel = pm_ex.id_pembelajaran_mapel)
+              )
+        )", NULL, FALSE);
+
         if (!empty($id_ptk)) {
             $this->db->group_start();
             $this->db->where('pm.id_ptk', (int) $id_ptk);
@@ -225,6 +238,8 @@ class Agenda_pembelajaran_model extends MY_Model
 
         if ($status_tahun === 'Aktif') {
             $this->db->where('tp.status', 'Aktif');
+        } elseif ($status_tahun === 'Tidak Aktif') {
+            $this->db->where('tp.status !=', 'Aktif');
         }
 
         $this->db->order_by('tp.id_tahun_pelajaran', 'DESC');

@@ -58,7 +58,7 @@ class Agenda_pembelajaran extends MY_Controller
         $this->page_data['master_tahun_pelajaran'] = $this->db->order_by('id_tahun_pelajaran', 'DESC')->get('pembelajaran_tahun_pelajaran')->result();
         
         $filter_ptk_available = (!$is_admin && $ptk_id > 0) ? $ptk_id : $selected_ptk;
-        $this->page_data['available_mapels'] = $this->agenda_model->getAvailableMapelForGuru($filter_ptk_available, null);
+        $this->page_data['available_mapels'] = $this->agenda_model->getAvailableMapelForGuru($filter_ptk_available, $status_tahun);
 
         $this->load->view('agenda_pembelajaran/list', $this->page_data);
     }
@@ -117,8 +117,37 @@ class Agenda_pembelajaran extends MY_Controller
 
         $generated_count = 0;
         foreach ($available_mapels as $amp) {
-            // Pastikan belum ada judul agenda
+            // Pastikan belum ada judul agenda pada objek
             if (!empty($amp->judul_agenda)) {
+                continue;
+            }
+
+            // Proteksi ganda di database: Cek apakah penugasan ini ATAU kelas & mapel pada TP ini SUDAH memiliki agenda
+            $already_exists = $this->db->query("
+                SELECT 1 FROM pembelajaran_mapel pm_chk
+                JOIN pembelajaran p_chk ON p_chk.id_pembelajaran = pm_chk.id_pembelajaran
+                WHERE (
+                    pm_chk.id_pembelajaran_mapel = ?
+                    OR (
+                        p_chk.id_tahun_pelajaran = ?
+                        AND p_chk.id_rombel = (SELECT p_sub.id_rombel FROM pembelajaran p_sub JOIN pembelajaran_mapel pm_sub ON pm_sub.id_pembelajaran = p_sub.id_pembelajaran WHERE pm_sub.id_pembelajaran_mapel = ?)
+                        AND pm_chk.id_mapel = ?
+                    )
+                )
+                AND (
+                    (pm_chk.judul_agenda IS NOT NULL AND TRIM(pm_chk.judul_agenda) != '')
+                    OR EXISTS (SELECT 1 FROM agenda_pembelajaran ap_chk WHERE ap_chk.id_pembelajaran_mapel = pm_chk.id_pembelajaran_mapel)
+                )
+                LIMIT 1
+            ", [
+                $amp->id_pembelajaran_mapel,
+                $amp->id_tahun_pelajaran,
+                $amp->id_pembelajaran_mapel,
+                $amp->id_mapel
+            ])->num_rows();
+
+            if ($already_exists > 0) {
+                // Jangan digenerate ulang
                 continue;
             }
 

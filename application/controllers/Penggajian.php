@@ -1,0 +1,532 @@
+<?php
+defined('BASEPATH') or exit('No direct script access allowed');
+
+class Penggajian extends MY_Controller
+{
+    public function __construct()
+    {
+        parent::__construct();
+        ifPermissions('menu_penggajian');
+        $this->load->model('Gaji_model', 'gaji_model');
+        $this->load->helper('url');
+    }
+
+    // =========================================================================
+    // 1. DASHBOARD & DAFTAR PERIODE PENGGAJIAN
+    // =========================================================================
+    public function index()
+    {
+        $this->page_data['page']->title = 'Penggajian Guru & Pegawai';
+        $this->page_data['page']->subtitle = 'Manajemen Penggajian, Ceklis Jam KBM, Kehadiran, & Tunjangan';
+        $this->page_data['page']->icon = 'solar:wallet-money-bold';
+
+        $data['periode_list'] = $this->gaji_model->get_all_periode();
+        $data['tarif']        = $this->gaji_model->get_pengaturan();
+        $data['total_ptk']    = count($this->gaji_model->get_all_ptk_active());
+
+        // Hitung total pengeluaran bulan ini
+        $bulan_ini = date('n');
+        $tahun_ini = date('Y');
+        $periode_ini = $this->db->get_where('gaji_periode', ['bulan' => $bulan_ini, 'tahun' => $tahun_ini])->row();
+        $data['periode_ini'] = $periode_ini;
+
+        $this->load->view('penggajian/index', $data);
+    }
+
+    public function periode_simpan()
+    {
+        postAllowed();
+        $nama_periode = trim($this->input->post('nama_periode'));
+        $bulan        = (int)$this->input->post('bulan');
+        $tahun        = (int)$this->input->post('tahun');
+        $tgl_mulai    = $this->input->post('tanggal_mulai');
+        $tgl_selesai  = $this->input->post('tanggal_selesai');
+        $keterangan   = trim($this->input->post('keterangan'));
+
+        if (empty($nama_periode) || empty($bulan) || empty($tahun) || empty($tgl_mulai) || empty($tgl_selesai)) {
+            $this->session->set_flashdata('alert_type', 'danger');
+            $this->session->set_flashdata('alert', 'Harap lengkapi semua isian periode penggajian!');
+            redirect('penggajian');
+            return;
+        }
+
+        $id_periode = $this->gaji_model->create_periode($nama_periode, $bulan, $tahun, $tgl_mulai, $tgl_selesai, $keterangan);
+        
+        // Langsung lakukan kalkulasi awal
+        $this->gaji_model->kalkulasi_periode($id_periode);
+
+        $this->session->set_flashdata('alert_type', 'success');
+        $this->session->set_flashdata('alert', 'Periode penggajian berhasil dibuat dan dikalkulasi otomatis!');
+        redirect('penggajian/periode_detail/' . $id_periode);
+    }
+
+    public function periode_detail($id_periode)
+    {
+        $periode = $this->gaji_model->get_periode_by_id($id_periode);
+        if (!$periode) {
+            show_404();
+            return;
+        }
+
+        $this->page_data['page']->title = 'Detail Penggajian: ' . $periode->nama_periode;
+        $this->page_data['page']->subtitle = 'Rekapitulasi Gaji, Tunjangan Insidental, & Rincian Penerimaan';
+        $this->page_data['page']->icon = 'solar:document-text-bold';
+
+        $data['periode']   = $periode;
+        $data['slip_list'] = $this->gaji_model->get_slip_list_by_periode($id_periode);
+        $data['tarif']     = $this->gaji_model->get_pengaturan();
+
+        $this->load->view('penggajian/periode_detail', $data);
+    }
+
+    public function periode_kalkulasi($id_periode)
+    {
+        $periode = $this->gaji_model->get_periode_by_id($id_periode);
+        if (!$periode) {
+            show_404();
+            return;
+        }
+
+        $this->gaji_model->kalkulasi_periode($id_periode);
+        $this->session->set_flashdata('alert_type', 'success');
+        $this->session->set_flashdata('alert', 'Data penggajian berhasil dihitung ulang dari ceklis KBM, fingerprint, dan template tunjangan!');
+        redirect('penggajian/periode_detail/' . $id_periode);
+    }
+
+    public function periode_status($id_periode)
+    {
+        postAllowed();
+        $status    = $this->input->post('status');
+        $tgl_bayar = $this->input->post('tanggal_pembayaran');
+
+        $this->gaji_model->update_status_periode($id_periode, $status, $tgl_bayar);
+        $this->session->set_flashdata('alert_type', 'success');
+        $this->session->set_flashdata('alert', 'Status periode penggajian berhasil diubah menjadi ' . $status . '!');
+        redirect('penggajian/periode_detail/' . $id_periode);
+    }
+
+    public function slip_tambah_detail()
+    {
+        postAllowed();
+        $id_slip    = (int)$this->input->post('id_slip');
+        $id_periode = (int)$this->input->post('id_periode');
+        $items      = $this->input->post('items');
+
+        $added_count = 0;
+        if (!empty($items) && is_array($items)) {
+            foreach ($items as $it) {
+                $jenis      = $it['jenis'] ?? 'Tunjangan_Insidental';
+                $nama_item  = trim($it['nama_item'] ?? '');
+                $nominal    = (float)preg_replace('/[^0-9.]/', '', (string)($it['nominal'] ?? 0));
+                $keterangan = trim($it['keterangan'] ?? '');
+
+                if ($id_slip > 0 && !empty($nama_item) && $nominal > 0) {
+                    $this->gaji_model->add_slip_detail_item($id_slip, $jenis, $nama_item, $nominal, $keterangan);
+                    $added_count++;
+                }
+            }
+        } else {
+            // Single item fallback
+            $jenis      = $this->input->post('jenis');
+            $nama_item  = trim($this->input->post('nama_item'));
+            $nominal    = (float)preg_replace('/[^0-9.]/', '', $this->input->post('nominal'));
+            $keterangan = trim($this->input->post('keterangan'));
+
+            if ($id_slip > 0 && !empty($nama_item) && $nominal > 0) {
+                $this->gaji_model->add_slip_detail_item($id_slip, $jenis, $nama_item, $nominal, $keterangan);
+                $added_count++;
+            }
+        }
+
+        if ($added_count > 0) {
+            $this->session->set_flashdata('alert_type', 'success');
+            $this->session->set_flashdata('alert', $added_count . ' item tunjangan insidental/potongan berhasil disimpan ke slip!');
+            $this->session->set_flashdata('open_slip_id', $id_slip);
+        } else {
+            $this->session->set_flashdata('alert_type', 'danger');
+            $this->session->set_flashdata('alert', 'Nama item dan nominal harus diisi dengan benar!');
+        }
+
+        redirect('penggajian/periode_detail/' . $id_periode);
+    }
+
+    public function slip_hapus_detail($id_detail, $id_periode)
+    {
+        $item = $this->db->get_where('gaji_slip_detail', ['id' => (int)$id_detail])->row();
+        $id_slip = $item ? $item->id_slip : null;
+
+        $this->gaji_model->delete_slip_detail_item($id_detail);
+        $this->session->set_flashdata('alert_type', 'success');
+        $this->session->set_flashdata('alert', 'Item rincian berhasil dihapus!');
+        redirect('penggajian/periode_detail/' . $id_periode);
+    }
+
+    public function update_literasi_slip()
+    {
+        $id_periode          = (int)$this->input->post('id_periode');
+        $id_slip             = (int)$this->input->post('id_slip');
+        $total_hari_literasi = (int)$this->input->post('total_hari_literasi');
+
+        if ($id_slip > 0) {
+            $this->gaji_model->update_literasi_slip($id_slip, $total_hari_literasi);
+            $this->session->set_flashdata('alert_type', 'success');
+            $this->session->set_flashdata('alert', 'Jumlah kegiatan/hari literasi berhasil diperbarui!');
+            $this->session->set_flashdata('open_slip_id', $id_slip);
+        }
+
+        redirect('penggajian/periode_detail/' . $id_periode);
+    }
+
+    // =========================================================================
+    // 2. CEKLIS MANUAL HARIAN KBM PER ROMBEL & KEHADIRAN (FINGERPRINT + LITERASI)
+    // =========================================================================
+    public function ceklis_harian()
+    {
+        $tab = $this->input->get('tab') ?: 'kbm';
+        $tanggal = $this->input->get('tanggal') ?: date('Y-m-d');
+
+        $this->page_data['page']->title = 'Ceklis Jam Mengajar KBM';
+        $this->page_data['page']->subtitle = 'Ceklis KBM Rombel Harian, Guru Masuk, Status Mengajar, & Presensi Fingerprint';
+        $this->page_data['page']->icon = 'solar:calendar-check-bold';
+
+        $rombel_list = $this->gaji_model->get_all_rombel_pembelajaran();
+        $id_pembelajaran = $this->input->get('id_pembelajaran');
+        if ($id_pembelajaran === null) {
+            $id_pembelajaran = !empty($rombel_list) ? (int)$rombel_list[0]->id_pembelajaran : 0;
+        } else {
+            $id_pembelajaran = (int)$id_pembelajaran;
+        }
+
+        // Ambil Data Jadwal KBM pada Hari dan Tanggal tersebut untuk Rombel yang dipilih
+        $data['rombel_list']     = $rombel_list;
+        $data['id_pembelajaran'] = $id_pembelajaran;
+        $data['tanggal']         = $tanggal;
+        $data['hari']            = $this->gaji_model->get_nama_hari_indonesia($tanggal);
+        $data['jadwal_kbm']      = $this->gaji_model->get_jadwal_kbm_by_date($tanggal, $id_pembelajaran);
+
+        // Deteksi perbedaan jadwal aktif vs ceklis tersimpan
+        $total_perbedaan = 0;
+        $items_perbedaan = [];
+        if (!empty($data['jadwal_kbm'])) {
+            foreach ($data['jadwal_kbm'] as $kbm) {
+                if (!empty($kbm->has_difference)) {
+                    $total_perbedaan++;
+                    $items_perbedaan[] = $kbm;
+                }
+            }
+        }
+        $data['total_perbedaan'] = $total_perbedaan;
+        $data['items_perbedaan'] = $items_perbedaan;
+
+        // PTK untuk dropdown Guru Masuk (Guru & TAS)
+        $data['all_ptk']         = $this->gaji_model->get_all_ptk_active();
+        $data['tarif']           = $this->gaji_model->get_pengaturan();
+
+        // Data Kehadiran Fingerprint & Literasi Harian (Tab 2)
+        $data['kehadiran_ptk']   = $this->gaji_model->get_ceklis_kehadiran_by_date($tanggal);
+
+        $this->load->view('penggajian/ceklis_harian', $data);
+    }
+
+    public function ceklis_sesuaikan_jadwal()
+    {
+        postAllowed();
+        $id_pembelajaran = (int)$this->input->post('id_pembelajaran');
+        $tanggal         = $this->input->post('tanggal');
+
+        // Slot yang sudah dihitung tetap aman dipertahankan, slot yang belum dihitung diselaraskan dengan jadwal aktif
+        $this->gaji_model->sync_ceklis_with_active_jadwal($tanggal, $id_pembelajaran);
+
+        $this->session->set_flashdata('alert_type', 'info');
+        $this->session->set_flashdata('alert', 'Penyesuaian jadwal selesai. Seluruh slot yang BELUM DIHITUNG telah disesuaikan dengan jadwal aktif terbaru. Slot yang SUDAH DIHITUNG tetap aman dipertahankan sesuai riwayat.');
+
+        redirect('penggajian/ceklis_harian?tab=kbm&id_pembelajaran=' . $id_pembelajaran . '&tanggal=' . $tanggal);
+    }
+
+    public function ceklis_harian_simpan()
+    {
+        postAllowed();
+        $tab_type        = $this->input->post('tab_type'); // 'kbm' atau 'kehadiran'
+        $id_pembelajaran = (int)$this->input->post('id_pembelajaran');
+        $tanggal         = $this->input->post('tanggal');
+        $user_id         = logged('id');
+
+        if ($tab_type === 'kbm') {
+            $kbm_rows = $this->input->post('kbm') ?: [];
+            $this->gaji_model->save_ceklis_kbm_batch($tanggal, $kbm_rows, $user_id);
+
+            $this->session->set_flashdata('alert_type', 'success');
+            $this->session->set_flashdata('alert', 'Ceklis KBM tanggal ' . date('d-m-Y', strtotime($tanggal)) . ' berhasil disimpan!');
+            
+            redirect('penggajian/ceklis_harian?tab=kbm&id_pembelajaran=' . $id_pembelajaran . '&tanggal=' . $tanggal);
+            return;
+        } elseif ($tab_type === 'kehadiran') {
+            $items = $this->input->post('kehadiran') ?: [];
+            $this->gaji_model->save_ceklis_kehadiran_batch($tanggal, $items);
+            $this->session->set_flashdata('alert_type', 'success');
+            $this->session->set_flashdata('alert', 'Ceklis kehadiran transport & literasi tanggal ' . date('d-m-Y', strtotime($tanggal)) . ' berhasil disimpan!');
+            redirect('penggajian/ceklis_harian?tanggal=' . $tanggal . '&tab=kehadiran');
+            return;
+        }
+
+        redirect('penggajian/ceklis_harian');
+    }
+
+    // =========================================================================
+    // 3. TEMPLATE PTK (GAJI POKOK TAS, TRANSPORT KHUSUS, & TUNJANGAN RUTIN)
+    // =========================================================================
+    public function template_ptk()
+    {
+        $this->page_data['page']->title = 'Template Penggajian Guru & Pegawai';
+        $this->page_data['page']->subtitle = 'Atur Gaji Pokok TAS, Tarif Transport Khusus, & Tunjangan Rutin Bulanan';
+        $this->page_data['page']->icon = 'solar:users-group-rounded-bold';
+
+        $data['ptk_list']         = $this->gaji_model->get_all_ptk_active();
+        $data['tarif_global']     = $this->gaji_model->get_pengaturan();
+        $data['master_tunjangan'] = $this->gaji_model->get_master_tunjangan('Rutin');
+
+        $this->load->view('penggajian/template_ptk', $data);
+    }
+
+    public function template_ptk_simpan()
+    {
+        postAllowed();
+        $id_ptk         = (int)$this->input->post('id_ptk');
+        $rate_transport = $this->input->post('rate_transport');
+        $gaji_pokok     = $this->input->post('gaji_pokok');
+        $nomor_rekening = trim($this->input->post('nomor_rekening'));
+        $nama_bank      = trim($this->input->post('nama_bank'));
+        $atas_nama      = trim($this->input->post('atas_nama'));
+        $tunjangan_rows = $this->input->post('tunjangan') ?: [];
+
+        if ($id_ptk <= 0) {
+            redirect('penggajian/template_ptk');
+            return;
+        }
+
+        $setting_data = [
+            'rate_transport' => ($rate_transport !== '' && $rate_transport !== null) ? (float)preg_replace('/[^0-9.]/', '', $rate_transport) : null,
+            'gaji_pokok'     => (float)preg_replace('/[^0-9.]/', '', $gaji_pokok),
+            'nomor_rekening' => $nomor_rekening,
+            'nama_bank'      => $nama_bank,
+            'atas_nama'      => $atas_nama,
+        ];
+
+        $this->gaji_model->save_ptk_setting($id_ptk, $setting_data);
+        $this->gaji_model->save_tunjangan_rutin_ptk($id_ptk, $tunjangan_rows);
+
+        $this->session->set_flashdata('alert_type', 'success');
+        $this->session->set_flashdata('alert', 'Template penggajian PTK berhasil diperbarui!');
+        redirect('penggajian/template_ptk');
+    }
+
+    // =========================================================================
+    // 4. PENGATURAN TARIF & MASTER TUNJANGAN
+    // =========================================================================
+    public function pengaturan()
+    {
+        $this->page_data['page']->title = 'Pengaturan Tarif Penggajian';
+        $this->page_data['page']->subtitle = 'Konfigurasi Tarif Jam Hadir, Titip Tugas, Transport Default, & Literasi';
+        $this->page_data['page']->icon = 'solar:settings-bold';
+
+        $data['tarif']            = $this->gaji_model->get_pengaturan();
+        $data['master_tunjangan'] = $this->gaji_model->get_master_tunjangan();
+
+        $this->load->view('penggajian/pengaturan', $data);
+    }
+
+    public function pengaturan_simpan()
+    {
+        postAllowed();
+
+        $rate_hadir_smp = $this->input->post('rate_jam_hadir_smp') ?: ($this->input->post('rate_jam_hadir') ?: 5000);
+        $rate_hadir_sma = $this->input->post('rate_jam_hadir_sma') ?: 7000;
+        $rate_hadir_ponpes = $this->input->post('rate_jam_hadir_ponpes') ?: 5000;
+
+        $rates = [
+            // Global Fallback
+            'rate_jam_hadir'                  => $rate_hadir_smp,
+            'rate_jam_titip_guru'             => $this->input->post('rate_jam_titip_guru_smp') ?: ($rate_hadir_smp / 2),
+            'rate_jam_titip_pengganti'        => $this->input->post('rate_jam_titip_pengganti_smp') ?: ($rate_hadir_smp / 2),
+            'rate_jam_inval_penuh'            => $this->input->post('rate_jam_inval_penuh_smp') ?: $rate_hadir_smp,
+
+            // SMP
+            'rate_jam_hadir_smp'              => $rate_hadir_smp,
+            'rate_jam_titip_guru_smp'         => $this->input->post('rate_jam_titip_guru_smp') ?: ($rate_hadir_smp / 2),
+            'rate_jam_titip_pengganti_smp'    => $this->input->post('rate_jam_titip_pengganti_smp') ?: ($rate_hadir_smp / 2),
+            'rate_jam_inval_penuh_smp'        => $this->input->post('rate_jam_inval_penuh_smp') ?: $rate_hadir_smp,
+
+            // SMA
+            'rate_jam_hadir_sma'              => $rate_hadir_sma,
+            'rate_jam_titip_guru_sma'         => $this->input->post('rate_jam_titip_guru_sma') ?: ($rate_hadir_sma / 2),
+            'rate_jam_titip_pengganti_sma'    => $this->input->post('rate_jam_titip_pengganti_sma') ?: ($rate_hadir_sma / 2),
+            'rate_jam_inval_penuh_sma'        => $this->input->post('rate_jam_inval_penuh_sma') ?: $rate_hadir_sma,
+
+            // Pondok Pesantren
+            'rate_jam_hadir_ponpes'           => $rate_hadir_ponpes,
+            'rate_jam_titip_guru_ponpes'      => $this->input->post('rate_jam_titip_guru_ponpes') ?: ($rate_hadir_ponpes / 2),
+            'rate_jam_titip_pengganti_ponpes' => $this->input->post('rate_jam_titip_pengganti_ponpes') ?: ($rate_hadir_ponpes / 2),
+            'rate_jam_inval_penuh_ponpes'     => $this->input->post('rate_jam_inval_penuh_ponpes') ?: $rate_hadir_ponpes,
+
+            // Transport & Literasi
+            'rate_transport_default'          => $this->input->post('rate_transport_default'),
+            'rate_literasi_default'           => $this->input->post('rate_literasi_default'),
+        ];
+
+        $this->gaji_model->save_pengaturan($rates);
+        $this->session->set_flashdata('alert_type', 'success');
+        $this->session->set_flashdata('alert', 'Pengaturan tarif penggajian per lembaga berhasil disimpan!');
+        redirect('penggajian/pengaturan');
+    }
+
+    public function master_tunjangan_simpan()
+    {
+        postAllowed();
+        $id         = $this->input->post('id');
+        $nama       = trim($this->input->post('nama_tunjangan'));
+        $kategori   = $this->input->post('kategori') ?: 'Rutin';
+        $nominal    = (float)preg_replace('/[^0-9.]/', '', $this->input->post('nominal_default'));
+        $keterangan = trim($this->input->post('keterangan'));
+
+        if (!empty($nama)) {
+            $payload = [
+                'nama_tunjangan'  => $nama,
+                'kategori'        => $kategori,
+                'nominal_default' => $nominal,
+                'keterangan'      => $keterangan
+            ];
+            $this->gaji_model->save_master_tunjangan($payload, $id ? (int)$id : null);
+            $this->session->set_flashdata('alert_type', 'success');
+            $this->session->set_flashdata('alert', 'Master tunjangan berhasil disimpan!');
+        }
+        redirect('penggajian/pengaturan');
+    }
+
+    public function master_tunjangan_hapus($id)
+    {
+        $this->gaji_model->delete_master_tunjangan($id);
+        $this->session->set_flashdata('alert_type', 'success');
+        $this->session->set_flashdata('alert', 'Master tunjangan berhasil dihapus!');
+        redirect('penggajian/pengaturan');
+    }
+
+    // =========================================================================
+    // 5. CETAK & EKSPOR SLIP GAJI
+    // =========================================================================
+    public function slip_cetak($id_slip)
+    {
+        $slip = $this->gaji_model->get_slip_by_id($id_slip);
+        if (!$slip) {
+            show_404();
+            return;
+        }
+
+        // Ambil kop surat yayasan yang telah disetting & kota lembaga yayasan
+        $kop          = $this->gaji_model->get_kop_yayasan();
+        $kota_lembaga = $this->gaji_model->get_kota_yayasan();
+
+        $data['slip']         = $slip;
+        $data['kop']          = $kop;
+        $data['kota_lembaga'] = $kota_lembaga;
+        $data['terbilang']    = $this->gaji_model->terbilang($slip->gaji_bersih) . ' Rupiah';
+
+        $this->load->view('penggajian/slip_cetak', $data);
+    }
+
+    public function slip_cetak_massal($id_periode)
+    {
+        $periode = $this->gaji_model->get_periode_by_id($id_periode);
+        if (!$periode) {
+            show_404();
+            return;
+        }
+
+        $slips        = $this->gaji_model->get_slip_list_by_periode($id_periode);
+        $kop          = $this->gaji_model->get_kop_yayasan();
+        $kota_lembaga = $this->gaji_model->get_kota_yayasan();
+
+        // Ambil detail untuk masing-masing slip
+        foreach ($slips as &$s) {
+            $s->details   = $this->db->get_where('gaji_slip_detail', ['id_slip' => $s->id_slip])->result();
+            $s->terbilang = $this->gaji_model->terbilang($s->gaji_bersih) . ' Rupiah';
+        }
+
+        $data['periode']      = $periode;
+        $data['slips']        = $slips;
+        $data['kop']          = $kop;
+        $data['kota_lembaga'] = $kota_lembaga;
+
+        $this->load->view('penggajian/slip_cetak_massal', $data);
+    }
+
+    public function export_excel($id_periode)
+    {
+        $periode = $this->gaji_model->get_periode_by_id($id_periode);
+        if (!$periode) {
+            show_404();
+            return;
+        }
+
+        $slips = $this->gaji_model->get_slip_list_by_periode($id_periode);
+
+        $filename = 'Rekap_Penggajian_' . preg_replace('/[^a-zA-Z0-9_-]/', '_', $periode->nama_periode) . '.csv';
+
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename=' . $filename);
+
+        $output = fopen('php://output', 'w');
+        // BOM untuk UTF-8 di Excel
+        fputs($output, "\xEF\xBB\xBF");
+
+        fputcsv($output, ['REKAPITULASI PENGGAJIAN GURU & PEGAWAI']);
+        fputcsv($output, ['Periode:', $periode->nama_periode, 'Bulan:', $periode->bulan, 'Tahun:', $periode->tahun]);
+        fputcsv($output, ['Rentang:', $periode->tanggal_mulai . ' s/d ' . $periode->tanggal_selesai]);
+        fputcsv($output, []);
+
+        fputcsv($output, [
+            'No', 'Nama PTK', 'Penugasan', 'Status Pegawai', 'NIY',
+            'Gaji Pokok', 'JP Hadir', 'Honor JP Hadir', 'JP Titip Asli', 'Honor JP Titip Asli',
+            'JP Pengganti Titip', 'Honor Pengganti Titip', 'JP Pengganti Penuh', 'Honor Pengganti Penuh',
+            'Hari Transport', 'Honor Transport', 'Hari Literasi', 'Honor Literasi',
+            'Tunjangan Rutin', 'Tunjangan Insidental', 'Total Potongan', 'Gaji Bersih', 'Status'
+        ]);
+
+        $no = 1;
+        $total_bersih = 0;
+
+        foreach ($slips as $s) {
+            $total_bersih += (float)$s->gaji_bersih;
+            fputcsv($output, [
+                $no++,
+                $s->nama_ptk . ($s->gelar_belakang ? ', ' . $s->gelar_belakang : ''),
+                $s->penugasan,
+                $s->status_pegawai,
+                "'" . $s->niy,
+                $s->gaji_pokok,
+                $s->total_jam_hadir,
+                $s->honor_jam_hadir,
+                $s->total_jam_titip_asli,
+                $s->honor_jam_titip_asli,
+                $s->total_jam_pengganti_titip,
+                $s->honor_jam_pengganti_titip,
+                $s->total_jam_pengganti_penuh,
+                $s->honor_jam_pengganti_penuh,
+                $s->total_hari_transport,
+                $s->honor_transport,
+                $s->total_hari_literasi,
+                $s->honor_literasi,
+                $s->total_tunjangan_rutin,
+                $s->total_tunjangan_insidental,
+                $s->total_potongan,
+                $s->gaji_bersih,
+                $s->status_pembayaran
+            ]);
+        }
+
+        fputcsv($output, []);
+        fputcsv($output, ['', 'TOTAL PENGELUARAN GAJI', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', $total_bersih]);
+
+        fclose($output);
+        exit;
+    }
+}
