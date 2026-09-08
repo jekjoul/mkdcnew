@@ -1040,6 +1040,18 @@ class Surat extends MY_Controller
             return;
         }
 
+        // Jika surat dibuat dari Slip Gaji Penggajian
+        if ($row->jenis_template === 'slip_gaji') {
+            $slip = $this->db->get_where('gaji_slip', ['id_surat_keluar' => $id])->row();
+            $this->flashSuccess('Slip gaji dikelola melalui modul Penggajian.');
+            if ($slip) {
+                redirect('penggajian/periode_detail/' . $slip->id_periode);
+                return;
+            }
+            redirect('penggajian/periode');
+            return;
+        }
+
         // Jika surat memiliki id_template_surat dengan target_url
         if (!empty($row->id_template_surat)) {
             $tmpl = $this->db->get_where('surat_template', ['id_template_surat' => $row->id_template_surat])->row();
@@ -1079,7 +1091,7 @@ class Surat extends MY_Controller
 
         $tahun = (int) date('Y', strtotime($tanggal));
         $nomor_urut = $this->nextNomorUrut($id_kode_surat, $tahun, $exclude_id);
-        $nomor_surat = $this->formatNomorSurat($kode, $nomor_urut, $tahun);
+        $nomor_surat = $this->formatNomorSurat($kode, $nomor_urut, $tahun, $tanggal);
 
         $this->output->set_content_type('application/json')->set_output(json_encode([
             'nomor_urut' => $nomor_urut,
@@ -1429,7 +1441,7 @@ class Surat extends MY_Controller
         $nomor_custom = post('nomor_custom');
         
         $nomor_urut = post('nomor_urut') !== '' ? (int) post('nomor_urut') : $this->nextNomorUrut($kode->id_kode_surat, $tahun, $id);
-        $nomor_surat = post('nomor_surat') ?: ($nomor_custom ?: $this->formatNomorSurat($kode, $nomor_urut, $tahun));
+        $nomor_surat = post('nomor_surat') ?: ($nomor_custom ?: $this->formatNomorSurat($kode, $nomor_urut, $tahun, $tanggal));
         $token = post('token_validasi') ?: bin2hex(random_bytes(16));
         $metode = post('metode_pembuatan') ?: 'Manual';
         $jenis_template = post('jenis_template') ?: null;
@@ -1622,6 +1634,15 @@ class Surat extends MY_Controller
             show_404();
         }
 
+        // Jika surat adalah Slip Gaji, redirect langsung ke tampilan slip cetak resmi
+        if ($surat->jenis_template === 'slip_gaji') {
+            $slip = $this->db->get_where('gaji_slip', ['id_surat_keluar' => $surat->id_surat_keluar])->row();
+            if ($slip) {
+                redirect('penggajian/slip_cetak/' . $slip->id_slip);
+                return;
+            }
+        }
+
         $this->page_data['surat'] = $surat;
         $this->page_data['validasi_url'] = url('surat/validasi/' . $surat->token_validasi);
         $this->page_data['isi_render'] = $this->renderTemplate($surat->isi_surat, $surat, $this->page_data['validasi_url']);
@@ -1755,13 +1776,23 @@ class Surat extends MY_Controller
         return ((int) ($row ? $row->max_nomor : 0)) + 1;
     }
 
-    private function formatNomorSurat($kode, $nomor_urut, $tahun)
+    private function formatNomorSurat($kode, $nomor_urut, $tahun, $tanggal = null)
     {
         $nomor = str_pad((int) $nomor_urut, 3, '0', STR_PAD_LEFT);
-        $format = $kode->format_nomor ?: '{kode_jenis}/{nomor}-{kode_lembaga}/{lokasi}/{tahun}';
+        $format = $kode->format_nomor ?: '{kode_jenis}/{nomor}-{kode_lembaga}/{lokasi}/{bulan_romawi}/{tahun}';
+
+        $romawi = [
+            1 => 'I', 2 => 'II', 3 => 'III', 4 => 'IV', 5 => 'V', 6 => 'VI',
+            7 => 'VII', 8 => 'VIII', 9 => 'IX', 10 => 'X', 11 => 'XI', 12 => 'XII'
+        ];
+        $time = $tanggal ? strtotime($tanggal) : time();
+        $bulan_num = (int) date('n', $time);
+        $bulan_romawi = $romawi[$bulan_num] ?? 'I';
+        $bulan_angka = str_pad($bulan_num, 2, '0', STR_PAD_LEFT);
+
         return str_replace(
-            ['{kode_jenis}', '{nomor}', '{kode_lembaga}', '{lokasi}', '{tahun}'],
-            [$kode->kode_jenis, $nomor, $kode->kode_lembaga, $kode->lokasi, $tahun],
+            ['{kode_jenis}', '{nomor}', '{kode_lembaga}', '{lokasi}', '{bulan_romawi}', '{romawi}', '{bulan}', '{tahun}'],
+            [$kode->kode_jenis, $nomor, $kode->kode_lembaga, $kode->lokasi, $bulan_romawi, $bulan_romawi, $bulan_angka, $tahun],
             $format
         );
     }

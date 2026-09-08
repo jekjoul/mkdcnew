@@ -1366,8 +1366,39 @@ class Gaji_model extends CI_Model
             'kbm_pengganti'           => $kbm_pengganti,
             'kehadiran_map'           => $kehadiran_map,
             'kbm_per_lembaga'         => $kbm_per_lembaga,
-            'kbm_components'          => $kbm_components
+            'kbm_components'          => $kbm_components,
+            'last_update_kbm'         => $this->get_last_update_kbm_ptk($id_ptk, $start_date, $end_date)
         ];
+    }
+
+    /**
+     * Mengambil waktu terakhir data pembelajaran guru diinput/diupdate oleh admin penggajian
+     * dari tabel gaji_ceklis_harian_kbm
+     */
+    public function get_last_update_kbm_ptk($id_ptk, $start_date = null, $end_date = null)
+    {
+        $id_ptk = (int)$id_ptk;
+        if ($id_ptk <= 0) return null;
+
+        // 1. Coba cari di rentang tanggal periode yang dipilih
+        if (!empty($start_date) && !empty($end_date)) {
+            $row_periode = $this->db->select_max('updated_at', 'last_update')
+                                    ->where("(id_ptk_asli = {$id_ptk} OR id_ptk_pengganti = {$id_ptk})")
+                                    ->where("tanggal BETWEEN '{$start_date}' AND '{$end_date}'")
+                                    ->get('gaji_ceklis_harian_kbm')
+                                    ->row();
+            if (!empty($row_periode) && !empty($row_periode->last_update)) {
+                return $row_periode->last_update;
+            }
+        }
+
+        // 2. Fallback: Ambil data pembelajaran terakhir guru tersebut secara keseluruhan
+        $row_all = $this->db->select_max('updated_at', 'last_update')
+                            ->where("(id_ptk_asli = {$id_ptk} OR id_ptk_pengganti = {$id_ptk})")
+                            ->get('gaji_ceklis_harian_kbm')
+                            ->row();
+
+        return (!empty($row_all) && !empty($row_all->last_update)) ? $row_all->last_update : null;
     }
 
     // =========================================================================
@@ -1400,6 +1431,181 @@ class Gaji_model extends CI_Model
         return $this->db->insert_id();
     }
 
+    public function get_kode_surat_slip_gaji()
+    {
+        $set = $this->db->get_where('gaji_pengaturan', ['key_name' => 'id_kode_surat_slip'])->row();
+        if ($set && (int)$set->value > 0) {
+            $kode = $this->db->get_where('surat_kode', ['id_kode_surat' => (int)$set->value])->row();
+            if ($kode) return $kode;
+        }
+
+        $this->db->like('nama_jenis', 'Slip Gaji');
+        $kode = $this->db->get('surat_kode')->row();
+        if ($kode) return $kode;
+
+        $this->db->like('nama_jenis', 'Gaji');
+        $kode = $this->db->get('surat_kode')->row();
+        if ($kode) return $kode;
+
+        $kode = $this->db->get_where('surat_kode', ['id_kode_surat' => 6])->row();
+        if ($kode) return $kode;
+
+        $kode = $this->db->get_where('surat_kode', ['id_lembaga' => 4])->row();
+        if ($kode) return $kode;
+
+        return $this->db->get('surat_kode')->row();
+    }
+
+    public function format_nomor_surat_kode($kode, $nomor_urut, $tahun, $tanggal = null)
+    {
+        $nomor = str_pad((int)$nomor_urut, 3, '0', STR_PAD_LEFT);
+        $format = !empty($kode->format_nomor) ? $kode->format_nomor : '{kode_jenis}.{nomor}/{kode_lembaga}/{bulan_romawi}/{tahun}';
+
+        $romawi = [
+            1 => 'I', 2 => 'II', 3 => 'III', 4 => 'IV', 5 => 'V', 6 => 'VI',
+            7 => 'VII', 8 => 'VIII', 9 => 'IX', 10 => 'X', 11 => 'XI', 12 => 'XII'
+        ];
+        $time = $tanggal ? strtotime($tanggal) : time();
+        $bulan_num = (int)date('n', $time);
+        $bulan_romawi = $romawi[$bulan_num] ?? 'I';
+        $bulan_angka = str_pad($bulan_num, 2, '0', STR_PAD_LEFT);
+
+        return str_replace(
+            ['{kode_jenis}', '{nomor}', '{kode_lembaga}', '{lokasi}', '{bulan_romawi}', '{romawi}', '{bulan}', '{tahun}'],
+            [$kode->kode_jenis, $nomor, $kode->kode_lembaga, $kode->lokasi, $bulan_romawi, $bulan_romawi, $bulan_angka, $tahun],
+            $format
+        );
+    }
+
+    public function generate_nomor_slip_dan_surat_keluar($id_periode, $tgl_bayar = null)
+    {
+        $id_periode = (int)$id_periode;
+        $periode = $this->get_periode_by_id($id_periode);
+        if (!$periode) return false;
+
+        $tanggal_surat = !empty($tgl_bayar) ? $tgl_bayar : (!empty($periode->tanggal_pembayaran) ? $periode->tanggal_pembayaran : date('Y-m-d'));
+        $tahun = (int)date('Y', strtotime($tanggal_surat));
+
+        $kode_surat = $this->get_kode_surat_slip_gaji();
+        if (!$kode_surat) return false;
+
+        $id_kode_surat = (int)$kode_surat->id_kode_surat;
+
+        // Ambil surat keluar lama dari periode ini jika ada untuk mencegah nomor urut loncat
+        $existing_surat_ids = [];
+        $existing_slips = $this->db->get_where('gaji_slip', ['id_periode' => $id_periode])->result();
+        foreach ($existing_slips as $es) {
+            if (!empty($es->id_surat_keluar)) {
+                $existing_surat_ids[] = (int)$es->id_surat_keluar;
+            }
+        }
+
+        // Cari nomor urut berikutnya dari tabel surat_keluar
+        $this->db->select_max('nomor_urut', 'max_nomor');
+        $this->db->where('id_kode_surat', $id_kode_surat);
+        $this->db->where('YEAR(tanggal_surat) = ' . $tahun, null, false);
+        if (!empty($existing_surat_ids)) {
+            $this->db->where_not_in('id_surat_keluar', $existing_surat_ids);
+        }
+        $row_max = $this->db->get('surat_keluar')->row();
+        $nomor_urut = ((int)($row_max ? $row_max->max_nomor : 0)) + 1;
+
+        // Ambil semua slip aktif periode ini (gaji_bersih > 0)
+        $this->db->select('s.*, p.nama_ptk, p.gelar_depan, p.gelar_belakang, p.penugasan, p.niy, p.nuptk');
+        $this->db->from('gaji_slip s');
+        $this->db->join('ptk p', 'p.id_ptk = s.id_ptk');
+        $this->db->where('s.id_periode', $id_periode);
+        $this->db->where('s.gaji_bersih >', 0);
+        $this->db->order_by("FIELD(p.penugasan, 'Guru', 'Guru & TAS', 'TAS', 'Kepala Sekolah')", '', false);
+        $this->db->order_by('p.nama_ptk', 'ASC');
+        $slips = $this->db->get()->result();
+
+        // Data penandatangan yayasan
+        $kop = $this->get_kop_yayasan();
+        $penandatangan_nama = !empty($kop->nama_ketua) ? $kop->nama_ketua : 'Ketua Yayasan';
+        $penandatangan_jabatan = 'Ketua Yayasan';
+
+        foreach ($slips as $s) {
+            $ptk_nama_lengkap = trim(($s->gelar_depan ? $s->gelar_depan . ' ' : '') . $s->nama_ptk . ($s->gelar_belakang ? ', ' . $s->gelar_belakang : ''));
+
+            // Format nomor surat resmi sesuai setting kode surat slip gaji
+            $nomor_surat = $this->format_nomor_surat_kode($kode_surat, $nomor_urut, $tahun, $tanggal_surat);
+
+            $surat_payload = [
+                'id_lembaga'           => (int)$kode_surat->id_lembaga,
+                'id_kode_surat'        => $id_kode_surat,
+                'metode_pembuatan'     => 'Otomatis',
+                'jenis_template'       => 'slip_gaji',
+                'tanggal_surat'        => $tanggal_surat,
+                'nomor_urut'           => $nomor_urut,
+                'nomor_surat'          => $nomor_surat,
+                'tujuan_surat'         => $ptk_nama_lengkap,
+                'perihal'              => 'Slip Gaji Periode ' . $periode->nama_periode . ' - ' . $s->nama_ptk,
+                'isi_surat'            => 'Penerimaan Slip Gaji Periode ' . $periode->nama_periode . ' atas nama ' . $ptk_nama_lengkap . ' dengan total gaji bersih Rp ' . number_format((float)$s->gaji_bersih, 0, ',', '.'),
+                'keterangan'           => 'Diterbitkan otomatis dari Finalisasi Penggajian Periode ' . $periode->nama_periode . ' (Slip ID #' . $s->id_slip . ')',
+                'penandatangan_nama'   => $penandatangan_nama,
+                'penandatangan_jabatan'=> $penandatangan_jabatan,
+                'tipe_ttd'             => 'digital',
+                'status'               => 'Disetujui',
+                'token_validasi'       => bin2hex(random_bytes(16)),
+            ];
+
+            if (!empty($s->id_surat_keluar)) {
+                $check_sk = $this->db->get_where('surat_keluar', ['id_surat_keluar' => (int)$s->id_surat_keluar])->row();
+                if ($check_sk) {
+                    $this->db->where('id_surat_keluar', (int)$s->id_surat_keluar)->update('surat_keluar', $surat_payload);
+                    $id_surat_keluar = (int)$s->id_surat_keluar;
+                } else {
+                    $surat_payload['created_at'] = date('Y-m-d H:i:s');
+                    $this->db->insert('surat_keluar', $surat_payload);
+                    $id_surat_keluar = $this->db->insert_id();
+                }
+            } else {
+                $surat_payload['created_at'] = date('Y-m-d H:i:s');
+                $this->db->insert('surat_keluar', $surat_payload);
+                $id_surat_keluar = $this->db->insert_id();
+            }
+
+            // Update nomor_slip dan id_surat_keluar pada gaji_slip
+            $this->db->where('id_slip', (int)$s->id_slip)->update('gaji_slip', [
+                'nomor_slip'      => $nomor_surat,
+                'id_surat_keluar' => $id_surat_keluar,
+                'updated_at'      => date('Y-m-d H:i:s')
+            ]);
+
+            $nomor_urut++;
+        }
+
+        return true;
+    }
+
+    public function hapus_surat_keluar_periode($id_periode)
+    {
+        $id_periode = (int)$id_periode;
+        $slips = $this->db->get_where('gaji_slip', ['id_periode' => $id_periode])->result();
+        $surat_ids = [];
+        foreach ($slips as $s) {
+            if (!empty($s->id_surat_keluar)) {
+                $surat_ids[] = (int)$s->id_surat_keluar;
+            }
+        }
+
+        if (!empty($surat_ids)) {
+            $this->db->where_in('id_surat_keluar', $surat_ids)->delete('surat_keluar');
+        }
+
+        $nomor_urut = 1;
+        $periode = $this->get_periode_by_id($id_periode);
+        foreach ($slips as $s) {
+            $draft_no = sprintf('DRAFT/%04d%02d/%03d', $periode->tahun, $periode->bulan, $nomor_urut++);
+            $this->db->where('id_slip', $s->id_slip)->update('gaji_slip', [
+                'nomor_slip'      => $draft_no,
+                'id_surat_keluar' => null
+            ]);
+        }
+        return true;
+    }
+
     public function update_status_periode($id_periode, $status, $tgl_bayar = null)
     {
         $payload = [
@@ -1417,6 +1623,14 @@ class Gaji_model extends CI_Model
         if ($status === 'Dibayarkan') $slip_status = 'Dibayar';
 
         $this->db->where('id_periode', (int)$id_periode)->update('gaji_slip', ['status_pembayaran' => $slip_status]);
+
+        // Generate nomor slip resmi dan registrasikan ke surat_keluar saat Final / Dibayarkan
+        if ($status === 'Final' || $status === 'Dibayarkan') {
+            $this->generate_nomor_slip_dan_surat_keluar($id_periode, $tgl_bayar);
+        } elseif ($status === 'Draft') {
+            $this->hapus_surat_keluar_periode($id_periode);
+        }
+
         return true;
     }
 
@@ -1440,8 +1654,6 @@ class Gaji_model extends CI_Model
             // Ambil rincian realtime (menghitung presensi langsung dari database presensi guru sesuai rentang tanggal periode)
             $rt = $this->get_realtime_ptk($id_ptk, $periode->bulan, $periode->tahun, $periode->tanggal_mulai, $periode->tanggal_selesai);
 
-            $nomor_slip = sprintf('SLIP/%04d%02d/%03d', $periode->tahun, $periode->bulan, $nomor_urut++);
-
             // Cek apakah slip sudah ada
             $existing_slip = $this->db->get_where('gaji_slip', [
                 'id_periode' => (int)$id_periode,
@@ -1463,7 +1675,26 @@ class Gaji_model extends CI_Model
             }
 
             $gaji_bersih = $rt['estimasi_total'] + $tot_tunjangan_insidental - $tot_potongan;
+
+            // Jika gaji <= 0, tidak dihitung dan tidak dibuatkan slip gaji (untuk menghemat kertas dan file)
+            if ($gaji_bersih <= 0) {
+                if ($existing_slip) {
+                    $this->db->where('id_slip', $existing_slip->id_slip)->delete('gaji_slip_detail');
+                    $this->db->where('id_slip', $existing_slip->id_slip)->delete('gaji_slip');
+                }
+                continue;
+            }
+
             $total_semua_gaji += $gaji_bersih;
+
+            // Penomoran resmi surat keluar digenerate saat finalisasi
+            if ($existing_slip && !empty($existing_slip->nomor_slip) && ($periode->status === 'Final' || $periode->status === 'Dibayarkan') && strpos($existing_slip->nomor_slip, 'DRAFT') === false) {
+                $nomor_slip = $existing_slip->nomor_slip;
+            } else {
+                $nomor_slip = ($periode->status === 'Final' || $periode->status === 'Dibayarkan')
+                    ? sprintf('SLIP/%04d%02d/%03d', $periode->tahun, $periode->bulan, $nomor_urut++)
+                    : sprintf('DRAFT/%04d%02d/%03d', $periode->tahun, $periode->bulan, $nomor_urut++);
+            }
 
             $slip_payload = [
                 'id_periode'                => (int)$id_periode,
@@ -1673,6 +1904,7 @@ class Gaji_model extends CI_Model
         $this->db->from('gaji_slip s');
         $this->db->join('ptk p', 'p.id_ptk = s.id_ptk');
         $this->db->where('s.id_periode', (int)$id_periode);
+        $this->db->where('s.gaji_bersih >', 0);
         $this->db->order_by("FIELD(p.penugasan, 'Guru', 'Guru & TAS', 'TAS', 'Kepala Sekolah')", '', false);
         $this->db->order_by('p.nama_ptk', 'ASC');
         $slips = $this->db->get()->result();
@@ -1707,7 +1939,7 @@ class Gaji_model extends CI_Model
     {
         $this->db->select('s.*, p.nama_ptk, p.gelar_depan, p.gelar_belakang, p.niy, p.nuptk, p.penugasan, p.status_pegawai, p.alamat, p.telepon,
                            st.nomor_rekening, st.nama_bank, st.atas_nama,
-                           pr.nama_periode, pr.bulan, pr.tahun, pr.tanggal_mulai, pr.tanggal_selesai, pr.tanggal_pembayaran');
+                           pr.nama_periode, pr.bulan, pr.tahun, pr.tanggal_mulai, pr.tanggal_selesai, pr.tanggal_pembayaran, pr.status as status_periode');
         $this->db->from('gaji_slip s');
         $this->db->join('ptk p', 'p.id_ptk = s.id_ptk');
         $this->db->join('gaji_ptk_setting st', 'st.id_ptk = s.id_ptk', 'left');

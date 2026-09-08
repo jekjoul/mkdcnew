@@ -152,15 +152,16 @@ $active_tab = $this->input->get('tab') ?: 'kbm';
                 </div>
             <?php endif; ?>
 
-            <form action="<?php echo url('penggajian/ceklis_harian_simpan'); ?>" method="POST" id="formCeklisKbm">
+            <form action="<?php echo url('penggajian/ceklis_harian_simpan'); ?>" method="POST" id="formCeklisKbm" onsubmit="return prepareKbmSubmit()">
                 <input type="hidden" name="tab_type" value="kbm">
                 <input type="hidden" name="id_pembelajaran" value="<?php echo $id_pembelajaran; ?>">
                 <input type="hidden" name="tanggal" value="<?php echo $tanggal; ?>">
 
-                <div class="card border mb-24 shadow-sm">
-                    <div class="card-header bg-neutral-200 d-flex flex-wrap align-items-center justify-content-between gap-2 p-3">
-                        <div class="d-flex align-items-center gap-2">
-                            <span class="fw-bold text-dark text-uppercase">
+                <!-- TOP CONTROL BAR -->
+                <div class="card border mb-20 shadow-xs radius-8 bg-neutral-100">
+                    <div class="card-body p-16 d-flex flex-wrap align-items-center justify-content-between gap-3">
+                        <div class="d-flex align-items-center flex-wrap gap-2">
+                            <span class="fw-bold text-dark text-uppercase fs-14">
                                 Form Ceklis KBM - Hari <?php echo $hari; ?>, Tanggal <?php echo date('d-m-Y', strtotime($tanggal)); ?>
                                 <?php if ($id_pembelajaran > 0): ?>
                                     <span class="text-primary-600 ms-1">
@@ -175,19 +176,24 @@ $active_tab = $this->input->get('tab') ?: 'kbm';
                                     </span>
                                 <?php endif; ?>
                             </span>
-                            <span class="badge bg-primary-600 text-white ms-1"><?php echo count($jadwal_kbm); ?> Slot JP</span>
+                            <span class="badge bg-primary-600 text-white ms-1"><?php echo count($jadwal_kbm); ?> Slot JP KBM</span>
                         </div>
                         <div class="d-flex gap-2">
-                            <button type="button" class="btn btn-sm btn-outline-success radius-4 px-12" onclick="setAllFull()">
-                                <iconify-icon icon="solar:check-circle-bold"></iconify-icon> Tandai Semua FULL
+                            <button type="button" class="btn btn-sm btn-outline-success radius-6 px-14 py-8 d-flex align-items-center gap-1 shadow-xs fw-semibold" onclick="setAllFull()">
+                                <iconify-icon icon="solar:check-circle-bold" class="fs-15"></iconify-icon> Tandai Semua FULL
                             </button>
-                            <button type="submit" class="btn btn-sm btn-primary-600 radius-4 px-16 py-8 d-flex align-items-center gap-2 shadow-sm">
-                                <iconify-icon icon="solar:diskette-bold" class="text-lg"></iconify-icon>
+                            <button type="submit" class="btn btn-sm btn-primary-600 radius-6 px-18 py-8 d-flex align-items-center gap-2 shadow-xs fw-semibold">
+                                <iconify-icon icon="solar:diskette-bold" class="fs-15"></iconify-icon>
                                 Simpan Ceklis KBM
                             </button>
                         </div>
                     </div>
+                </div>
 
+                <!-- ============================================================
+                     1. TAMPILAN DESKTOP: FORMAT TABEL LENGKAP (d-none d-lg-block)
+                     ============================================================ -->
+                <div class="card border mb-24 shadow-sm d-none d-lg-block kbm-desk-container">
                     <div class="card-body p-0">
                         <div class="table-responsive">
                             <table class="table table-bordered table-kbm-custom align-middle mb-0">
@@ -207,10 +213,6 @@ $active_tab = $this->input->get('tab') ?: 'kbm';
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <?php
-                                    // Hitung rowspan per hari
-                                    $hari_total = count($jadwal_kbm);
-                                    ?>
                                     <?php foreach ($jadwal_kbm as $idx => $row): ?>
                                         <?php
                                         $cur_status    = $row->status_format ?? 'FULL';
@@ -218,6 +220,7 @@ $active_tab = $this->input->get('tab') ?: 'kbm';
                                         $is_calculated = !empty($row->is_saved);
                                         $row_style     = $is_calculated ? 'background-color: #d1e7dd !important;' : '';
                                         $td_bg_class   = $is_calculated ? '' : 'bg-neutral-50';
+                                        $is_guru_asli  = ((string)$cur_ptk_masuk === (string)$row->id_ptk_asli);
                                         ?>
                                         <tr style="<?php echo $row_style; ?>">
                                             <!-- Kolom HARI -->
@@ -230,7 +233,7 @@ $active_tab = $this->input->get('tab') ?: 'kbm';
                                                 <?php echo date('d/m/Y', strtotime($tanggal)); ?>
                                             </td>
 
-                                            <!-- Hidden identity inputs -->
+                                            <!-- Hidden identity inputs untuk desktop -->
                                             <input type="hidden" name="kbm[<?php echo $idx; ?>][id_jadwal]" value="<?php echo $row->id_jadwal; ?>">
                                             <input type="hidden" name="kbm[<?php echo $idx; ?>][id_pembelajaran]" value="<?php echo $row->id_pembelajaran; ?>">
                                             <input type="hidden" name="kbm[<?php echo $idx; ?>][id_mapel]" value="<?php echo $row->id_mapel; ?>">
@@ -277,7 +280,7 @@ $active_tab = $this->input->get('tab') ?: 'kbm';
 
                                             <!-- Kolom GURU MASUK -->
                                             <td class="border-dark-subtle p-1">
-                                                <select name="kbm[<?php echo $idx; ?>][id_ptk_masuk]" id="guru_masuk_<?php echo $idx; ?>" class="form-select form-select-sm select-guru-masuk bg-white" data-idx="<?php echo $idx; ?>" data-ptk-asli="<?php echo $row->id_ptk_asli; ?>" onchange="onGuruMasukChange(this)">
+                                                <select name="kbm[<?php echo $idx; ?>][id_ptk_masuk]" id="guru_masuk_desk_<?php echo $idx; ?>" class="form-select form-select-sm select-guru-masuk bg-white" data-idx="<?php echo $idx; ?>" data-mode="desk" data-ptk-asli="<?php echo $row->id_ptk_asli; ?>" onchange="onGuruMasukChange(this)">
                                                     <?php foreach ($all_ptk as $p): ?>
                                                         <option value="<?php echo $p->id_ptk; ?>" <?php echo ($cur_ptk_masuk == $p->id_ptk) ? 'selected' : ''; ?>>
                                                             <?php echo html_escape($p->nama_ptk); ?> (<?php echo $p->penugasan; ?>)
@@ -287,11 +290,8 @@ $active_tab = $this->input->get('tab') ?: 'kbm';
                                             </td>
 
                                             <!-- Kolom STATUS -->
-                                            <?php
-                                            $is_guru_asli = ((string)$cur_ptk_masuk === (string)$row->id_ptk_asli);
-                                            ?>
                                             <td class="border-dark-subtle p-1">
-                                                <select name="kbm[<?php echo $idx; ?>][status]" id="status_<?php echo $idx; ?>" class="form-select form-select-sm select-kbm-status <?php echo ($cur_status === 'TUGAS') ? 'bg-warning-50 border-warning' : (($cur_status === 'INVAL') ? 'bg-info-50 border-info' : (($cur_status === 'KOSONG') ? 'bg-danger-50 border-danger' : 'bg-white')); ?>" onchange="onKbmStatusChange(this)">
+                                                <select name="kbm[<?php echo $idx; ?>][status]" id="status_desk_<?php echo $idx; ?>" class="form-select form-select-sm select-kbm-status <?php echo ($cur_status === 'TUGAS') ? 'bg-warning-50 border-warning text-warning-900' : (($cur_status === 'INVAL') ? 'bg-info-50 border-info text-info-900' : (($cur_status === 'KOSONG') ? 'bg-danger-50 border-danger text-danger-900' : 'bg-success-50 border-success text-success-900')); ?>" data-idx="<?php echo $idx; ?>" data-mode="desk" onchange="onKbmStatusChange(this)">
                                                     <?php if ($is_guru_asli): ?>
                                                         <option value="FULL" <?php echo ($cur_status === 'FULL') ? 'selected' : ''; ?>>FULL</option>
                                                         <option value="KOSONG" <?php echo ($cur_status === 'KOSONG') ? 'selected' : ''; ?>>KOSONG</option>
@@ -331,13 +331,196 @@ $active_tab = $this->input->get('tab') ?: 'kbm';
                             </table>
                         </div>
                     </div>
+                </div>
 
-                    <div class="card-footer bg-neutral-100 d-flex flex-wrap align-items-center justify-content-between gap-3 p-3">
-                        <div class="text-xs text-secondary-light">
-                            <iconify-icon icon="solar:info-circle-bold" class="me-1"></iconify-icon>
-                            Status <strong>FULL</strong>: Hadir mengajar penuh. Status <strong>TUGAS</strong>: Titip tugas (honor dibagi dua 50% guru asli dan 50% guru masuk). Status <strong>INVAL</strong>: Diganti penuh (100% honor ke guru masuk).
+                <!-- ============================================================
+                     2. TAMPILAN MOBILE: FORMAT CARD PER ITEM (d-block d-lg-none)
+                     ============================================================ -->
+                <div class="d-block d-lg-none kbm-mob-container mb-24">
+                    <div class="row g-3">
+                        <?php foreach ($jadwal_kbm as $idx => $row): ?>
+                            <?php
+                            $cur_status    = $row->status_format ?? 'FULL';
+                            $cur_ptk_masuk = $row->id_ptk_masuk ?? $row->id_ptk_asli;
+                            $is_calculated = !empty($row->is_saved);
+                            $is_guru_asli  = ((string)$cur_ptk_masuk === (string)$row->id_ptk_asli);
+
+                            $card_border_class = $is_calculated ? 'border-success-300' : 'border-neutral-200';
+                            $card_bg_style     = $is_calculated ? 'background-color: #f6fcf8 !important; border-left: 5px solid #198754 !important;' : 'background-color: #ffffff !important; border-left: 5px solid #64748b !important;';
+                            $header_bg_class   = $is_calculated ? 'bg-success-50 border-bottom border-success-200' : 'bg-neutral-50 border-bottom border-neutral-200';
+                            $badge_slot_class  = $is_calculated ? 'bg-success-600' : 'bg-primary-600';
+                            ?>
+                            <div class="col-12">
+                                <div class="card h-100 shadow-sm border radius-12 overflow-hidden card-kbm-item <?php echo $card_border_class; ?>" style="<?php echo $card_bg_style; ?>">
+                                    
+                                    <!-- Hidden identity inputs untuk mobile -->
+                                    <input type="hidden" name="kbm[<?php echo $idx; ?>][id_jadwal]" value="<?php echo $row->id_jadwal; ?>">
+                                    <input type="hidden" name="kbm[<?php echo $idx; ?>][id_pembelajaran]" value="<?php echo $row->id_pembelajaran; ?>">
+                                    <input type="hidden" name="kbm[<?php echo $idx; ?>][id_mapel]" value="<?php echo $row->id_mapel; ?>">
+                                    <input type="hidden" name="kbm[<?php echo $idx; ?>][slot_ke]" value="<?php echo $row->slot_ke; ?>">
+                                    <input type="hidden" name="kbm[<?php echo $idx; ?>][id_ptk_asli]" value="<?php echo $row->id_ptk_asli; ?>">
+                                    <input type="hidden" name="kbm[<?php echo $idx; ?>][catatan]" value="<?php echo html_escape($row->catatan); ?>">
+
+                                    <!-- Header Card Item -->
+                                    <div class="card-header py-12 px-16 d-flex flex-wrap align-items-center justify-content-between gap-2 <?php echo $header_bg_class; ?>">
+                                        <div class="d-flex align-items-center flex-wrap gap-2">
+                                            <!-- Badge Jam Ke- -->
+                                            <span class="badge <?php echo $badge_slot_class; ?> text-white fw-bold px-10 py-6 radius-6 fs-12 d-inline-flex align-items-center gap-1">
+                                                <iconify-icon icon="solar:clock-circle-bold" class="fs-13"></iconify-icon>
+                                                Jam Ke-<?php echo $row->slot_ke; ?>
+                                            </span>
+
+                                            <!-- Badge Kelas (jika semua rombel ditampilkan) -->
+                                            <?php if ($id_pembelajaran === 0): ?>
+                                                <span class="badge bg-neutral-200 text-dark fw-semibold px-8 py-5 radius-6 text-xs d-inline-flex align-items-center gap-1">
+                                                    <iconify-icon icon="solar:users-group-rounded-bold" class="text-primary-600"></iconify-icon>
+                                                    <?php echo html_escape($row->nama_lembaga ?: 'SMP'); ?> - <?php echo html_escape($row->nama_rombel); ?>
+                                                </span>
+                                            <?php endif; ?>
+
+                                            <!-- Badge Mapel -->
+                                            <span class="fw-bold text-dark text-sm d-inline-flex align-items-center gap-1" title="<?php echo html_escape($row->nama_mapel); ?>">
+                                                <iconify-icon icon="solar:book-bookmark-bold" class="text-primary-600 fs-14"></iconify-icon>
+                                                <?php echo html_escape($row->kode_mapel); ?>
+                                                <span class="text-xs text-muted fw-normal text-truncate" style="max-width: 150px;">(<?php echo html_escape($row->nama_mapel); ?>)</span>
+                                            </span>
+                                        </div>
+
+                                        <!-- Status Hitung Badge -->
+                                        <div class="d-flex align-items-center gap-1">
+                                            <?php if ($is_calculated): ?>
+                                                <span class="badge bg-success-100 text-success-700 border border-success-300 px-10 py-5 radius-6 text-xs d-inline-flex align-items-center gap-1 fw-semibold">
+                                                    <iconify-icon icon="solar:check-circle-bold" class="text-success-600"></iconify-icon>
+                                                    Sudah Dihitung
+                                                </span>
+                                                <?php if (!empty($row->has_difference)): ?>
+                                                    <span class="badge bg-neutral-200 text-secondary-light px-8 py-4 radius-6 text-2xs" title="Data riwayat tersimpan sebelum perubahan jadwal">
+                                                        <iconify-icon icon="solar:lock-bold" class="text-success-600"></iconify-icon> Terkunci
+                                                    </span>
+                                                <?php endif; ?>
+                                            <?php else: ?>
+                                                <span class="badge bg-neutral-100 text-secondary border border-neutral-300 px-10 py-5 radius-6 text-xs d-inline-flex align-items-center gap-1">
+                                                    <iconify-icon icon="solar:clock-circle-bold" class="text-muted"></iconify-icon>
+                                                    Belum Dihitung
+                                                </span>
+                                                <?php if (!empty($row->has_difference)): ?>
+                                                    <span class="badge bg-warning-100 text-warning-800 border border-warning-300 px-8 py-4 radius-6 text-2xs">
+                                                        <iconify-icon icon="solar:info-circle-bold"></iconify-icon> Update Jadwal
+                                                    </span>
+                                                <?php endif; ?>
+                                            <?php endif; ?>
+                                        </div>
+                                    </div>
+
+                                    <!-- Body Card Item -->
+                                    <div class="card-body p-16">
+                                        <div class="row g-3">
+                                            <!-- Sisi Kiri: Guru Seharusnya & Info Jadwal -->
+                                            <div class="col-12 col-md-5 border-end-md-dashed">
+                                                <div class="pe-md-2">
+                                                    <label class="text-xs fw-bold text-muted text-uppercase mb-1 d-block">
+                                                        <iconify-icon icon="solar:user-bold" class="me-1 align-middle text-secondary-light"></iconify-icon>
+                                                        Guru Mapel Seharusnya
+                                                    </label>
+                                                    <div class="fw-bold text-dark fs-13 mb-1 text-truncate" title="<?php echo html_escape($row->nama_ptk_asli); ?>">
+                                                        <?php echo html_escape($row->nama_ptk_asli); ?>
+                                                    </div>
+                                                    <span class="badge bg-neutral-100 text-secondary-light border radius-4 px-6 py-2 text-2xs">
+                                                        <?php echo html_escape($row->penugasan_asli ?: 'Guru Mapel'); ?>
+                                                    </span>
+
+                                                    <div class="mt-2 text-xs text-secondary-light d-flex align-items-center gap-2">
+                                                        <span>Hari: <strong><?php echo $row->hari; ?></strong></span>
+                                                        <span>•</span>
+                                                        <span>Tgl: <?php echo date('d/m/Y', strtotime($tanggal)); ?></span>
+                                                    </div>
+
+                                                    <?php if (!empty($row->has_difference)): ?>
+                                                        <div class="alert alert-warning py-6 px-10 radius-6 text-2xs mt-2 mb-0 border border-warning-300 bg-warning-50 text-warning-900 d-flex align-items-start gap-1">
+                                                            <iconify-icon icon="solar:danger-triangle-bold" class="fs-6 mt-1 text-warning flex-shrink-0"></iconify-icon>
+                                                            <div>
+                                                                <strong>Perubahan Jadwal:</strong><br>
+                                                                <?php echo html_escape($row->diff_text); ?>
+                                                            </div>
+                                                        </div>
+                                                    <?php endif; ?>
+                                                </div>
+                                            </div>
+
+                                            <!-- Sisi Kanan: Guru Masuk & Status Kehadiran (Interaktif) -->
+                                            <div class="col-12 col-md-7">
+                                                <div class="ps-md-1">
+                                                    <div class="mb-2">
+                                                        <label class="form-label fw-bold text-dark text-xs mb-1 d-flex align-items-center justify-content-between">
+                                                            <span>
+                                                                <iconify-icon icon="solar:user-check-bold" class="text-primary-600 me-1 align-middle"></iconify-icon>
+                                                                Guru Masuk / Pengganti:
+                                                            </span>
+                                                        </label>
+                                                        <select name="kbm[<?php echo $idx; ?>][id_ptk_masuk]" id="guru_masuk_mob_<?php echo $idx; ?>" class="form-select form-select-sm select-guru-masuk bg-white border radius-6 fs-12" data-idx="<?php echo $idx; ?>" data-mode="mob" data-ptk-asli="<?php echo $row->id_ptk_asli; ?>" onchange="onGuruMasukChange(this)">
+                                                            <?php foreach ($all_ptk as $p): ?>
+                                                                <option value="<?php echo $p->id_ptk; ?>" <?php echo ($cur_ptk_masuk == $p->id_ptk) ? 'selected' : ''; ?>>
+                                                                    <?php echo html_escape($p->nama_ptk); ?> (<?php echo $p->penugasan; ?>)
+                                                                </option>
+                                                            <?php endforeach; ?>
+                                                        </select>
+                                                    </div>
+
+                                                    <div>
+                                                        <label class="form-label fw-bold text-dark text-xs mb-1 d-flex align-items-center justify-content-between">
+                                                            <span>
+                                                                <iconify-icon icon="solar:shield-check-bold" class="text-success-600 me-1 align-middle"></iconify-icon>
+                                                                Status Kehadiran:
+                                                            </span>
+                                                            <span class="text-2xs text-muted fw-normal">(FULL / TUGAS / INVAL / KOSONG)</span>
+                                                        </label>
+                                                        <select name="kbm[<?php echo $idx; ?>][status]" id="status_mob_<?php echo $idx; ?>" class="form-select form-select-sm select-kbm-status radius-6 fs-12 fw-semibold <?php echo ($cur_status === 'TUGAS') ? 'bg-warning-50 border-warning text-warning-900' : (($cur_status === 'INVAL') ? 'bg-info-50 border-info text-info-900' : (($cur_status === 'KOSONG') ? 'bg-danger-50 border-danger text-danger-900' : 'bg-success-50 border-success text-success-900')); ?>" data-idx="<?php echo $idx; ?>" data-mode="mob" onchange="onKbmStatusChange(this)">
+                                                            <?php if ($is_guru_asli): ?>
+                                                                <option value="FULL" <?php echo ($cur_status === 'FULL') ? 'selected' : ''; ?>>FULL (Hadir Mengajar Penuh)</option>
+                                                                <option value="KOSONG" <?php echo ($cur_status === 'KOSONG') ? 'selected' : ''; ?>>KOSONG (Tidak Masuk & Tanpa Tugas)</option>
+                                                                <option value="LIBUR" <?php echo ($cur_status === 'LIBUR') ? 'selected' : ''; ?>>LIBUR (Hari Libur / Dispensasi)</option>
+                                                            <?php else: ?>
+                                                                <option value="TUGAS" <?php echo ($cur_status === 'TUGAS' || $cur_status === 'FULL') ? 'selected' : ''; ?>>TUGAS (Titip Tugas - Bagi Dua 50%:50%)</option>
+                                                                <option value="INVAL" <?php echo ($cur_status === 'INVAL') ? 'selected' : ''; ?>>INVAL (Diganti Penuh - 100% Pengganti)</option>
+                                                            <?php endif; ?>
+                                                        </select>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Footer Card Item -->
+                                    <div class="card-footer py-8 px-16 <?php echo $is_calculated ? 'bg-success-50/50' : 'bg-neutral-50'; ?> border-top text-2xs d-flex align-items-center justify-content-between">
+                                        <span class="text-muted">
+                                            <iconify-icon icon="solar:tag-price-bold" class="me-1 align-middle text-primary-600"></iconify-icon>
+                                            Lembaga: <strong><?php echo strtoupper($row->nama_lembaga ?: $active_lem_kode); ?></strong>
+                                        </span>
+                                        <span class="text-muted">
+                                            Slot #<?php echo ($idx + 1); ?> (ID: <?php echo $row->id_jadwal; ?>)
+                                        </span>
+                                    </div>
+
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+
+                <!-- BOTTOM ACTION BAR -->
+                <div class="card border radius-8 p-16 bg-neutral-100 mb-24 shadow-xs">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+                        <div class="text-xs text-secondary-light d-flex align-items-center gap-2">
+                            <iconify-icon icon="solar:info-circle-bold" class="fs-5 text-primary-600 flex-shrink-0"></iconify-icon>
+                            <div>
+                                <strong>Petunjuk Status:</strong> 
+                                <span class="badge bg-success-100 text-success-700 me-1">FULL: Hadir Penuh</span>
+                                <span class="badge bg-warning-100 text-warning-700 me-1">TUGAS: Titip Tugas (50%:50%)</span>
+                                <span class="badge bg-info-100 text-info-700 me-1">INVAL: Diganti Penuh (100%)</span>
+                                <span class="badge bg-danger-100 text-danger-700">KOSONG: Tidak Mengajar</span>
+                            </div>
                         </div>
-                        <button type="submit" class="btn btn-primary-600 px-24 py-10 radius-8 d-flex align-items-center gap-2 shadow-sm">
+                        <button type="submit" class="btn btn-primary-600 px-24 py-10 radius-8 d-flex align-items-center gap-2 shadow-sm fw-semibold">
                             <iconify-icon icon="solar:diskette-bold" class="text-lg"></iconify-icon>
                             Simpan Ceklis KBM
                         </button>
@@ -483,7 +666,7 @@ $active_tab = $this->input->get('tab') ?: 'kbm';
 
 </div>
 
-<!-- CSS Khusus Tabel Ceklis KBM Format Hari & Tanggal -->
+<!-- CSS Khusus Tabel Desktop & Card Mobile Ceklis KBM -->
 <style>
 .table-kbm-custom {
     border: 2px solid #334155 !important;
@@ -494,24 +677,33 @@ $active_tab = $this->input->get('tab') ?: 'kbm';
 }
 .select-guru-masuk, .select-kbm-status {
     border-radius: 4px;
-    height: 32px;
 }
 .select-kbm-status {
     font-weight: 600;
-    text-align: center;
 }
-.vertical-hari-text {
-    letter-spacing: 1px;
-    font-size: 15px;
+.card-kbm-item {
+    transition: transform 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+}
+.card-kbm-item:hover {
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08) !important;
+}
+.text-2xs {
+    font-size: 11px !important;
+}
+@media (min-width: 768px) {
+    .border-end-md-dashed {
+        border-right: 1px dashed #cbd5e1 !important;
+    }
 }
 </style>
 
 <script>
 function onGuruMasukChange(elem) {
     var idx = elem.getAttribute('data-idx');
+    var mode = elem.getAttribute('data-mode') || 'desk'; // 'desk' atau 'mob'
     var ptkAsli = String(elem.getAttribute('data-ptk-asli') || '');
     var ptkMasuk = String(elem.value || '');
-    var statusSelect = document.getElementById('status_' + idx);
+    var statusSelect = document.getElementById('status_' + mode + '_' + idx);
     if (!statusSelect) return;
 
     var currentVal = statusSelect.value;
@@ -519,9 +711,9 @@ function onGuruMasukChange(elem) {
 
     if (ptkMasuk === ptkAsli) {
         // GURU ASLI SEHARUSNYA: Pilihan HANYA FULL, KOSONG, LIBUR
-        var optFull = new Option('FULL', 'FULL');
-        var optKosong = new Option('KOSONG', 'KOSONG');
-        var optLibur = new Option('LIBUR', 'LIBUR');
+        var optFull = new Option(mode === 'desk' ? 'FULL' : 'FULL (Hadir Mengajar Penuh)', 'FULL');
+        var optKosong = new Option(mode === 'desk' ? 'KOSONG' : 'KOSONG (Tidak Masuk & Tanpa Tugas)', 'KOSONG');
+        var optLibur = new Option(mode === 'desk' ? 'LIBUR' : 'LIBUR (Hari Libur / Dispensasi)', 'LIBUR');
 
         statusSelect.add(optFull);
         statusSelect.add(optKosong);
@@ -534,8 +726,8 @@ function onGuruMasukChange(elem) {
         }
     } else {
         // GURU LAIN / TAS (PENGGANTI): Pilihan HANYA TUGAS atau INVAL
-        var optTugas = new Option('TUGAS', 'TUGAS');
-        var optInval = new Option('INVAL', 'INVAL');
+        var optTugas = new Option(mode === 'desk' ? 'TUGAS' : 'TUGAS (Titip Tugas - Bagi Dua 50%:50%)', 'TUGAS');
+        var optInval = new Option(mode === 'desk' ? 'INVAL' : 'INVAL (Diganti Penuh - 100% Pengganti)', 'INVAL');
 
         statusSelect.add(optTugas);
         statusSelect.add(optInval);
@@ -547,22 +739,56 @@ function onGuruMasukChange(elem) {
         }
     }
 
-    onKbmStatusChange(statusSelect);
+    onKbmStatusChange(statusSelect, true);
+
+    // Sinkronkan ke pasangan seberangnya (desk <-> mob)
+    var otherMode = (mode === 'desk') ? 'mob' : 'desk';
+    var otherGuruSelect = document.getElementById('guru_masuk_' + otherMode + '_' + idx);
+    var otherStatusSelect = document.getElementById('status_' + otherMode + '_' + idx);
+
+    if (otherGuruSelect && otherGuruSelect.value !== ptkMasuk) {
+        otherGuruSelect.value = ptkMasuk;
+        if (otherStatusSelect) {
+            var currStatusVal = statusSelect.value;
+            otherStatusSelect.innerHTML = '';
+            if (ptkMasuk === ptkAsli) {
+                otherStatusSelect.add(new Option(otherMode === 'desk' ? 'FULL' : 'FULL (Hadir Mengajar Penuh)', 'FULL'));
+                otherStatusSelect.add(new Option(otherMode === 'desk' ? 'KOSONG' : 'KOSONG (Tidak Masuk & Tanpa Tugas)', 'KOSONG'));
+                otherStatusSelect.add(new Option(otherMode === 'desk' ? 'LIBUR' : 'LIBUR (Hari Libur / Dispensasi)', 'LIBUR'));
+            } else {
+                otherStatusSelect.add(new Option(otherMode === 'desk' ? 'TUGAS' : 'TUGAS (Titip Tugas - Bagi Dua 50%:50%)', 'TUGAS'));
+                otherStatusSelect.add(new Option(otherMode === 'desk' ? 'INVAL' : 'INVAL (Diganti Penuh - 100% Pengganti)', 'INVAL'));
+            }
+            otherStatusSelect.value = currStatusVal;
+            onKbmStatusChange(otherStatusSelect, true);
+        }
+    }
 }
 
-function onKbmStatusChange(elem) {
+function onKbmStatusChange(elem, skipSync) {
     var val = elem.value;
-    elem.classList.remove('bg-success-50', 'border-success', 'bg-warning-50', 'border-warning', 'bg-info-50', 'border-info', 'bg-danger-50', 'border-danger', 'bg-neutral-100');
+    elem.classList.remove('bg-success-50', 'border-success', 'text-success-900', 'bg-warning-50', 'border-warning', 'text-warning-900', 'bg-info-50', 'border-info', 'text-info-900', 'bg-danger-50', 'border-danger', 'text-danger-900', 'bg-neutral-100', 'text-dark');
     if (val === 'FULL') {
-        elem.classList.add('bg-success-50', 'border-success');
+        elem.classList.add('bg-success-50', 'border-success', 'text-success-900');
     } else if (val === 'TUGAS') {
-        elem.classList.add('bg-warning-50', 'border-warning');
+        elem.classList.add('bg-warning-50', 'border-warning', 'text-warning-900');
     } else if (val === 'INVAL') {
-        elem.classList.add('bg-info-50', 'border-info');
+        elem.classList.add('bg-info-50', 'border-info', 'text-info-900');
     } else if (val === 'KOSONG') {
-        elem.classList.add('bg-danger-50', 'border-danger');
+        elem.classList.add('bg-danger-50', 'border-danger', 'text-danger-900');
     } else if (val === 'LIBUR') {
-        elem.classList.add('bg-neutral-100');
+        elem.classList.add('bg-neutral-100', 'text-dark');
+    }
+
+    if (!skipSync) {
+        var idx = elem.getAttribute('data-idx');
+        var mode = elem.getAttribute('data-mode') || 'desk';
+        var otherMode = (mode === 'desk') ? 'mob' : 'desk';
+        var otherStatus = document.getElementById('status_' + otherMode + '_' + idx);
+        if (otherStatus && otherStatus.value !== val) {
+            otherStatus.value = val;
+            onKbmStatusChange(otherStatus, true);
+        }
     }
 }
 
@@ -574,6 +800,28 @@ function setAllFull() {
             onGuruMasukChange(sel);
         }
     });
+}
+
+function prepareKbmSubmit() {
+    var isDesktop = window.innerWidth >= 992;
+    if (isDesktop) {
+        // Desktop aktif: disable semua input di container mobile agar data POST bersih dari tabel desktop
+        document.querySelectorAll('.kbm-mob-container input, .kbm-mob-container select').forEach(function(el) {
+            el.disabled = true;
+        });
+        document.querySelectorAll('.kbm-desk-container input, .kbm-desk-container select').forEach(function(el) {
+            el.disabled = false;
+        });
+    } else {
+        // Mobile aktif: disable semua input di container desktop agar data POST bersih dari card mobile
+        document.querySelectorAll('.kbm-desk-container input, .kbm-desk-container select').forEach(function(el) {
+            el.disabled = true;
+        });
+        document.querySelectorAll('.kbm-mob-container input, .kbm-mob-container select').forEach(function(el) {
+            el.disabled = false;
+        });
+    }
+    return true;
 }
 
 function setAllLiterasi(checked) {

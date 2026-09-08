@@ -50,6 +50,12 @@
                                             <iconify-icon icon="solar:pen-bold-duotone" class="text-xs"></iconify-icon> TTD Digital
                                         </span>
                                     <?php endif; ?>
+
+                                    <?php if ($row->jenis_template === 'slip_gaji'): ?>
+                                        <span class="badge bg-purple-100 text-purple-700 radius-6 d-inline-flex align-items-center gap-1">
+                                            <iconify-icon icon="solar:wallet-money-bold-duotone" class="text-xs"></iconify-icon> Slip Gaji
+                                        </span>
+                                    <?php endif; ?>
                                 </div>
                             </td>
                             <td>
@@ -108,7 +114,15 @@
                                         </li>
 
                                         <!-- Edit (dikunci jika TTD Basah sudah diupload) -->
-                                        <?php if (!$locked): ?>
+                                        <?php if ($row->jenis_template === 'slip_gaji'): ?>
+                                        <li>
+                                            <a class="dropdown-item radius-8 d-flex align-items-center gap-2 px-12 py-8"
+                                               href="<?php echo url('penggajian/periode') ?>">
+                                                <iconify-icon icon="solar:wallet-money-bold-duotone" class="text-primary-600 text-base"></iconify-icon>
+                                                <span class="text-sm">Kelola di Penggajian</span>
+                                            </a>
+                                        </li>
+                                        <?php elseif (!$locked): ?>
                                         <li>
                                             <a class="dropdown-item radius-8 d-flex align-items-center gap-2 px-12 py-8"
                                                href="<?php echo $edit_url ?>">

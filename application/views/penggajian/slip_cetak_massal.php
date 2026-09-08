@@ -198,7 +198,18 @@
     $sz_sub       = !empty($kop->font_size_sub) ? $kop->font_size_sub . 'px' : '11px';
     $sz_alamat    = !empty($kop->font_size_alamat) ? $kop->font_size_alamat . 'px' : '10px';
     $case_trans   = (!empty($kop->case_style) && $kop->case_style === 'custom') ? 'none' : 'uppercase';
+
+    // Filter slip hanya yang memiliki gaji bersih > 0 untuk menghemat kertas dan file
+    $slips = array_values(array_filter($slips, function($s) {
+        return (float)($s->gaji_bersih ?? 0) > 0;
+    }));
     ?>
+
+    <?php if (empty($slips)): ?>
+        <div class="slip-container text-center py-5">
+            <h5 class="text-muted">Tidak ada data slip gaji yang dapat dicetak (seluruh pegawai memiliki gaji Rp 0).</h5>
+        </div>
+    <?php endif; ?>
 
     <?php foreach ($slips as $idx => $slip): ?>
         <div class="slip-container <?php echo ($idx < count($slips) - 1) ? 'page-break' : ''; ?>">
@@ -382,21 +393,21 @@
                         <?php endforeach; ?>
                     <?php endif; ?>
 
-                    <!-- 9. Honor Insidental (Tunjangan Insidental, hanya jika nominal > 0) -->
+                    <!-- 9. Honor Tambahan (Tunjangan Tambahan, hanya jika nominal > 0) -->
                     <?php if (!empty($slip->details)): ?>
                         <?php foreach ($slip->details as $det): ?>
                             <?php if ($det->jenis !== 'Tunjangan_Rutin' && $det->jenis !== 'Potongan' && (float)$det->nominal > 0): ?>
                                 <?php
                                 $nama_item = trim($det->nama_item);
-                                if (stripos($nama_item, 'Honor Insidental') === false && stripos($nama_item, 'Insidental') === false) {
-                                    $label_insidental = "Honor Insidental - " . $nama_item;
+                                if (stripos($nama_item, 'Honor Tambahan') === false && stripos($nama_item, 'Tunjangan Tambahan') === false && stripos($nama_item, 'Honor') === false) {
+                                    $label_tambahan = "Honor Tambahan - " . $nama_item;
                                 } else {
-                                    $label_insidental = $nama_item;
+                                    $label_tambahan = $nama_item;
                                 }
                                 ?>
                                 <tr>
                                     <td class="text-center"><?php echo $no++; ?></td>
-                                    <td><strong><?php echo html_escape($label_insidental); ?></strong></td>
+                                    <td><strong><?php echo html_escape($label_tambahan); ?></strong></td>
                                     <td class="text-center">1 Keg</td>
                                     <td class="text-end">Rp <?php echo number_format((float)$det->nominal, 0, ',', '.'); ?></td>
                                     <td class="text-end fw-semibold">Rp <?php echo number_format((float)$det->nominal, 0, ',', '.'); ?></td>

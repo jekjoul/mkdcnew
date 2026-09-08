@@ -2198,15 +2198,37 @@ class Guru extends MY_Controller
             show_404();
         }
 
+        // Agenda yang sudah terlaksana tidak boleh diubah jadwalnya
+        if (!empty($agenda->status) && in_array(strtolower(trim($agenda->status)), ['terlaksana', 'sudah'], true)) {
+            $this->load->library('user_agent');
+            $this->session->set_flashdata('alert-type', 'warning');
+            $this->session->set_flashdata('alert', 'Agenda yang sudah terlaksana tidak dapat diubah jadwalnya.');
+            redirect($this->agent->referrer() ?: 'guru/agenda');
+            return;
+        }
+
         $tanggal     = post('tanggal') ?: $agenda->tanggal;
         $jam_mulai   = post('jam_mulai');
         $jam_selesai = post('jam_selesai');
 
         if (post('sync_master') == '1') {
-            $master = $this->perangkat_model->getJadwalMasterPembelajaran($agenda->id_pembelajaran_mapel);
-            if ($master) {
-                if (!empty($master->jam_mulai)) $jam_mulai = $master->jam_mulai;
-                if (!empty($master->jam_selesai)) $jam_selesai = $master->jam_selesai;
+            $master_days = $this->perangkat_model->getJadwalMasterHariList($agenda->id_pembelajaran_mapel);
+            if (!empty($master_days)) {
+                $current_day = $this->perangkat_model->getNamaHariIndo($tanggal);
+                $master_days_lower = array_map('strtolower', array_map('trim', $master_days));
+
+                if (in_array(strtolower(trim($current_day)), $master_days_lower, true)) {
+                    $target_day = $current_day;
+                } else {
+                    $target_day = $master_days[0];
+                    $tanggal = $this->perangkat_model->getDateForDayInSameWeek($tanggal, $target_day);
+                }
+
+                $master = $this->perangkat_model->getJadwalMasterPembelajaran($agenda->id_pembelajaran_mapel, $target_day);
+                if ($master) {
+                    if (!empty($master->jam_mulai)) $jam_mulai = $master->jam_mulai;
+                    if (!empty($master->jam_selesai)) $jam_selesai = $master->jam_selesai;
+                }
             }
         }
 

@@ -4,8 +4,8 @@
     <!-- Breadcrumb & Flash Message -->
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-24">
         <div>
-            <h6 class="fw-semibold mb-0">Laporan Detail Realtime Penggajian</h6>
-            <span class="text-secondary-light text-sm">Transparansi Data Mengajar KBM, Pengganti, Absensi Fingerprint, & Estimasi Honor Berjalan</span>
+            <h6 class="fw-semibold mb-0">Laporan Detail Realtime Penghasilan</h6>
+            <span class="text-secondary-light text-sm">Transparansi Data Mengajar KBM, Pengganti, Absensi Fingerprint, & Estimasi Penghasilan Berjalan</span>
         </div>
         <ul class="d-flex align-items-center gap-2">
             <li class="fw-medium">
@@ -15,7 +15,7 @@
                 </a>
             </li>
             <li>-</li>
-            <li class="fw-medium text-secondary-light">Laporan Realtime</li>
+            <li class="fw-medium text-secondary-light">Laporan Realtime Penghasilan</li>
         </ul>
     </div>
 
@@ -62,7 +62,7 @@
 
                 <div class="align-self-end">
                     <a href="<?php echo url('gaji_saya/slip'); ?>" class="btn btn-sm btn-outline-primary radius-4 px-14 py-7 d-flex align-items-center gap-1">
-                        <iconify-icon icon="solar:bill-list-bold"></iconify-icon> Lihat Slip Gaji Resmi Saya
+                        <iconify-icon icon="solar:bill-list-bold"></iconify-icon> Lihat Slip Penghasilan Resmi Saya
                     </a>
                 </div>
             </form>
@@ -107,7 +107,12 @@
                         <div class="text-xs text-muted mt-1">Periode: 1 s/d <?php echo date('t', strtotime($realtime['start_date'])); ?> <?php echo date('F Y', strtotime($realtime['start_date'])); ?></div>
                         <div class="text-xs text-primary-600 fw-medium mt-1 d-flex align-items-center justify-content-end gap-1">
                             <iconify-icon icon="solar:clock-circle-bold"></iconify-icon>
-                            Terakhir Diupdate: <strong><?php echo date('d M Y, H:i'); ?> WIB</strong> (Sinkron Otomatis)
+                            Terakhir Diupdate: 
+                            <?php if (!empty($realtime['last_update_kbm'])): ?>
+                                <strong><?php echo date('d M Y, H:i', strtotime($realtime['last_update_kbm'])); ?> WIB</strong>
+                            <?php else: ?>
+                                <span class="text-muted fw-normal">Belum ada input pembelajaran</span>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </div>
@@ -124,7 +129,7 @@
                             <iconify-icon icon="solar:wallet-money-bold"></iconify-icon>
                         </div>
                         <div>
-                            <span class="text-white text-xs d-block mb-1">Estimasi Total Gaji Berjalan</span>
+                            <span class="text-white text-xs d-block mb-1">Estimasi Total Penghasilan Berjalan</span>
                             <h5 class="text-white mb-0">Rp <?php echo number_format($realtime['estimasi_total'], 0, ',', '.'); ?></h5>
                         </div>
                     </div>

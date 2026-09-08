@@ -140,7 +140,7 @@
                     <li class="dropdown menu-theme-green">
                         <a href="javascript:void(0)">
                             <span class="menu-icon-box"><iconify-icon icon="solar:wallet-money-bold"></iconify-icon></span>
-                            <span>Penggajian Saya</span>
+                            <span>Penghasilan Saya</span>
                         </a>
                         <ul class="sidebar-submenu">
                             <li>
@@ -152,7 +152,7 @@
                             <li>
                                 <a href="<?php echo url('gaji_saya/slip') ?>">
                                     <i class="ri-circle-fill circle-icon"></i>
-                                    Slip Gaji Resmi
+                                    Slip Penghasilan Resmi
                                 </a>
                             </li>
                         </ul>
@@ -261,50 +261,6 @@
                                     <a href="<?php echo url('ptk/ptkNonaktif') ?>">
                                         <i class="ri-circle-fill circle-icon"></i>
                                         Data PTK Nonaktif
-                                    </a>
-                                </li>
-                            <?php endif; ?>
-                        </ul>
-                    </li>
-                <?php endif; ?>
-
-                <!-- PENGGAJIAN GURU & PEGAWAI (HIJAU EMERALD) -->
-                <?php if (hasPermissions('menu_penggajian')): ?>
-                    <li class="dropdown menu-theme-green">
-                        <a href="javascript:void(0)">
-                            <span class="menu-icon-box"><iconify-icon icon="solar:wallet-money-bold"></iconify-icon></span>
-                            <span>Penggajian Guru & TAS</span>
-                        </a>
-                        <ul class="sidebar-submenu">
-                            <?php if (hasPermissions('penggajian_list')): ?>
-                                <li>
-                                    <a href="<?php echo url('penggajian') ?>">
-                                        <i class="ri-circle-fill circle-icon"></i>
-                                        Dashboard & Periode Gaji
-                                    </a>
-                                </li>
-                            <?php endif; ?>
-                            <?php if (hasPermissions('penggajian_ceklis')): ?>
-                                <li>
-                                    <a href="<?php echo url('penggajian/ceklis_harian') ?>">
-                                        <i class="ri-circle-fill circle-icon"></i>
-                                        Ceklis Harian KBM & Presensi
-                                    </a>
-                                </li>
-                            <?php endif; ?>
-                            <?php if (hasPermissions('penggajian_template')): ?>
-                                <li>
-                                    <a href="<?php echo url('penggajian/template_ptk') ?>">
-                                        <i class="ri-circle-fill circle-icon"></i>
-                                        Template Tunjangan PTK & TAS
-                                    </a>
-                                </li>
-                            <?php endif; ?>
-                            <?php if (hasPermissions('penggajian_pengaturan')): ?>
-                                <li>
-                                    <a href="<?php echo url('penggajian/pengaturan') ?>">
-                                        <i class="ri-circle-fill circle-icon"></i>
-                                        Pengaturan Tarif & Master
                                     </a>
                                 </li>
                             <?php endif; ?>
@@ -716,6 +672,50 @@
                             </ul>
                         </li>
                     <?php endif; ?>
+                <?php endif; ?>
+
+                <!-- PENGGAJIAN GURU & PEGAWAI (HIJAU EMERALD) -->
+                <?php if (hasPermissions('menu_penggajian')): ?>
+                    <li class="dropdown menu-theme-green">
+                        <a href="javascript:void(0)">
+                            <span class="menu-icon-box"><iconify-icon icon="solar:wallet-money-bold"></iconify-icon></span>
+                            <span>Penggajian Guru & TAS</span>
+                        </a>
+                        <ul class="sidebar-submenu">
+                            <?php if (hasPermissions('penggajian_list')): ?>
+                                <li>
+                                    <a href="<?php echo url('penggajian') ?>">
+                                        <i class="ri-circle-fill circle-icon"></i>
+                                        Dashboard & Periode Gaji
+                                    </a>
+                                </li>
+                            <?php endif; ?>
+                            <?php if (hasPermissions('penggajian_ceklis')): ?>
+                                <li>
+                                    <a href="<?php echo url('penggajian/ceklis_harian') ?>">
+                                        <i class="ri-circle-fill circle-icon"></i>
+                                        Ceklis Harian KBM & Presensi
+                                    </a>
+                                </li>
+                            <?php endif; ?>
+                            <?php if (hasPermissions('penggajian_template')): ?>
+                                <li>
+                                    <a href="<?php echo url('penggajian/template_ptk') ?>">
+                                        <i class="ri-circle-fill circle-icon"></i>
+                                        Template Tunjangan PTK & TAS
+                                    </a>
+                                </li>
+                            <?php endif; ?>
+                            <?php if (hasPermissions('penggajian_pengaturan')): ?>
+                                <li>
+                                    <a href="<?php echo url('penggajian/pengaturan') ?>">
+                                        <i class="ri-circle-fill circle-icon"></i>
+                                        Pengaturan Tarif & Master
+                                    </a>
+                                </li>
+                            <?php endif; ?>
+                        </ul>
+                    </li>
                 <?php endif; ?>
 
                 <?php if ($is_admin_aside): ?>

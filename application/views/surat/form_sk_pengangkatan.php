@@ -1019,17 +1019,27 @@ $(document).ready(function() {
     });
 
     // 4. KODE SURAT NOMOR GENERATOR
-    $('#id_kode_surat, #nomor_urut').on('change input', function() {
+    $('#id_kode_surat, #nomor_urut, #input_tanggal_surat').on('change input', function() {
         const opt = $('#id_kode_surat option:selected');
         const urut = String($('#nomor_urut').val() || '1').padStart(3, '0');
         const kodeJ = opt.data('kodejenis') || '01';
         const kodeL = opt.data('kodelembaga') || 'YMK';
+        const lokasi = opt.data('lokasi') || 'PANJALU';
         const date = new Date($('#input_tanggal_surat').val() || Date.now());
         const romanMonths = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
         const monthRoman = romanMonths[date.getMonth()];
         const year = date.getFullYear();
 
-        const formatted = `${kodeJ}.${urut}/${kodeL}/${monthRoman}/${year}`;
+        let format = opt.data('format') || '{kode_jenis}.{nomor}/{kode_lembaga}/{bulan_romawi}/{tahun}';
+        const formatted = format
+            .replace(/{kode_jenis}/g, kodeJ)
+            .replace(/{nomor}/g, urut)
+            .replace(/{kode_lembaga}/g, kodeL)
+            .replace(/{lokasi}/g, lokasi)
+            .replace(/{bulan_romawi}/g, monthRoman)
+            .replace(/{romawi}/g, monthRoman)
+            .replace(/{tahun}/g, year);
+
         $('#nomor_surat').val(formatted);
         updateLivePreview();
     });

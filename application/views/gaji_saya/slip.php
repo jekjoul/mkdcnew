@@ -4,8 +4,8 @@
     <!-- Breadcrumb & Flash Message -->
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-24">
         <div>
-            <h6 class="fw-semibold mb-0">Riwayat Slip Gaji Saya</h6>
-            <span class="text-secondary-light text-sm">Daftar Dokumen Slip Gaji Resmi yang Telah Diterbitkan</span>
+            <h6 class="fw-semibold mb-0">Riwayat Slip Penghasilan Saya</h6>
+            <span class="text-secondary-light text-sm">Daftar Dokumen Slip Penghasilan Resmi yang Telah Diterbitkan</span>
         </div>
         <ul class="d-flex align-items-center gap-2">
             <li class="fw-medium">
@@ -15,7 +15,7 @@
                 </a>
             </li>
             <li>-</li>
-            <li class="fw-medium text-secondary-light">Slip Gaji</li>
+            <li class="fw-medium text-secondary-light">Slip Penghasilan</li>
         </ul>
     </div>
 
@@ -24,7 +24,7 @@
         <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-3 bg-neutral-100">
             <h6 class="text-dark mb-0 d-flex align-items-center gap-2">
                 <iconify-icon icon="solar:bill-list-bold" class="text-primary-600 text-xl"></iconify-icon>
-                Dokumen Slip Gaji Resmi
+                Dokumen Slip Penghasilan Resmi
             </h6>
             <a href="<?php echo url('gaji_saya'); ?>" class="btn btn-sm btn-primary-600 radius-4 px-14 py-7 d-flex align-items-center gap-1">
                 <iconify-icon icon="solar:chart-square-bold"></iconify-icon> Buka Laporan Realtime Bulan Ini
@@ -51,10 +51,10 @@
                     <tbody>
                         <?php if (empty($slip_list)): ?>
                             <tr>
-                                <td colspan="10" class="text-center py-5 text-muted">
+                                <td colspan="11" class="text-center py-5 text-muted">
                                     <iconify-icon icon="solar:document-text-broken" class="text-4xl text-secondary-light d-block mb-2"></iconify-icon>
-                                    Belum ada slip gaji resmi yang diterbitkan untuk akun Anda.
-                                    <div class="text-xs mt-1">Slip gaji akan muncul di sini setelah bagian penggajian memfinalisasi periode bulanan. Anda dapat memantau aktivitas berjalan di menu <strong>Laporan Realtime</strong>.</div>
+                                    Belum ada slip penghasilan resmi yang diterbitkan untuk akun Anda.
+                                    <div class="text-xs mt-1">Slip penghasilan akan muncul di sini setelah bagian penggajian memfinalisasi periode bulanan. Anda dapat memantau aktivitas berjalan di menu <strong>Laporan Realtime</strong>.</div>
                                 </td>
                             </tr>
                         <?php else: ?>

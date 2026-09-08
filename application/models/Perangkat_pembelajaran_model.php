@@ -1314,7 +1314,7 @@ class Perangkat_pembelajaran_model extends MY_Model
     /**
      * Konversi tanggal Y-m-d ke Nama Hari Bahasa Indonesia
      */
-    private function getNamaHariIndo($tanggal)
+    public function getNamaHariIndo($tanggal)
     {
         $day = date('N', strtotime($tanggal));
         $days = [
@@ -1327,6 +1327,33 @@ class Perangkat_pembelajaran_model extends MY_Model
             7 => 'Minggu'
         ];
         return isset($days[$day]) ? $days[$day] : 'Senin';
+    }
+
+    /**
+     * Menghitung tanggal untuk nama hari target di pekan (minggu) yang sama dengan tanggal acuan
+     */
+    public function getDateForDayInSameWeek($current_date, $target_day_name)
+    {
+        $days_map = [
+            'senin'  => 1,
+            'selasa' => 2,
+            'rabu'   => 3,
+            'kamis'  => 4,
+            'jumat'  => 5,
+            'sabtu'  => 6,
+            'minggu' => 7
+        ];
+        $target_key = strtolower(trim($target_day_name));
+        if (!isset($days_map[$target_key])) {
+            return $current_date;
+        }
+
+        $target_iso = $days_map[$target_key];
+        $current_ts = strtotime($current_date);
+        $current_iso = (int) date('N', $current_ts);
+
+        $diff_days = $target_iso - $current_iso;
+        return date('Y-m-d', strtotime("{$diff_days} days", $current_ts));
     }
 
     /**
@@ -1492,11 +1519,12 @@ class Perangkat_pembelajaran_model extends MY_Model
     }
 
     /**
-     * Sinkronisasi Massal Jam Masuk & Jam Keluar Seluruh Agenda dengan Jadwal Master KBM
+     * Sinkronisasi Massal Hari, Tanggal, Jam Masuk & Jam Keluar Seluruh Agenda dengan Jadwal Master KBM
+     * Hanya berlaku untuk agenda yang belum terlaksana.
      */
     public function syncAllAgendaWithMasterJadwal($ptk_id = null, $id_mapel = null, $id_rombel = null)
     {
-        $this->db->select('a.id_agenda, a.id_pembelajaran_mapel, a.tanggal, a.hari');
+        $this->db->select('a.id_agenda, a.id_pembelajaran_mapel, a.tanggal, a.hari, a.jam_mulai, a.jam_selesai, a.status');
         $this->db->from('agenda_pembelajaran a');
         $this->db->join('pembelajaran_mapel pm', 'pm.id_pembelajaran_mapel = a.id_pembelajaran_mapel');
         $this->db->join('pembelajaran p', 'p.id_pembelajaran = pm.id_pembelajaran');
@@ -1504,7 +1532,7 @@ class Perangkat_pembelajaran_model extends MY_Model
         
         $this->db->where('tp.status', 'Aktif');
         $this->db->where('p.status', 'Aktif');
-        $this->db->where('a.status !=', 'Terlaksana'); // Jangan sesuaikan agenda yang sudah terlaksana
+        $this->db->where_not_in('LOWER(TRIM(a.status))', ['terlaksana', 'sudah']); // Jangan sesuaikan agenda yang sudah terlaksana
 
         if ($ptk_id) {
             $this->db->where('pm.id_ptk', (int) $ptk_id);
@@ -1523,14 +1551,30 @@ class Perangkat_pembelajaran_model extends MY_Model
 
         $count_updated = 0;
         foreach ($agendas as $ag) {
-            $master = $this->getJadwalMasterPembelajaran($ag->id_pembelajaran_mapel, $ag->hari);
-            if ($master && (!empty($master->jam_mulai) || !empty($master->jam_selesai))) {
-                $jam_mulai   = !empty($master->jam_mulai) ? $master->jam_mulai : null;
-                $jam_selesai = !empty($master->jam_selesai) ? $master->jam_selesai : null;
-
-                $this->updateAgendaJadwalWaktu($ag->id_agenda, $ag->tanggal, $jam_mulai, $jam_selesai);
-                $count_updated++;
+            $master_days = $this->getJadwalMasterHariList($ag->id_pembelajaran_mapel);
+            if (empty($master_days)) {
+                continue;
             }
+
+            $current_day = $this->getNamaHariIndo($ag->tanggal);
+            $master_days_lower = array_map('strtolower', array_map('trim', $master_days));
+            $current_day_lower = strtolower(trim($current_day));
+
+            if (in_array($current_day_lower, $master_days_lower, true)) {
+                $target_day  = $current_day;
+                $new_tanggal = $ag->tanggal;
+            } else {
+                // Hari bergeser di master, sesuaikan tanggal ke hari master di pekan yang sama
+                $target_day  = $master_days[0];
+                $new_tanggal = $this->getDateForDayInSameWeek($ag->tanggal, $target_day);
+            }
+
+            $master = $this->getJadwalMasterPembelajaran($ag->id_pembelajaran_mapel, $target_day);
+            $jam_mulai   = ($master && !empty($master->jam_mulai)) ? $master->jam_mulai : $ag->jam_mulai;
+            $jam_selesai = ($master && !empty($master->jam_selesai)) ? $master->jam_selesai : $ag->jam_selesai;
+
+            $this->updateAgendaJadwalWaktu($ag->id_agenda, $new_tanggal, $jam_mulai, $jam_selesai);
+            $count_updated++;
         }
 
         return $count_updated;
@@ -1556,7 +1600,10 @@ class Perangkat_pembelajaran_model extends MY_Model
         $hari_list = [];
         foreach ($rows as $r) {
             if (!empty($r->hari)) {
-                $hari_list[] = trim($r->hari);
+                $trimmed = trim($r->hari);
+                if (!in_array($trimmed, $hari_list, true)) {
+                    $hari_list[] = $trimmed;
+                }
             }
         }
         return $hari_list;
@@ -1572,7 +1619,7 @@ class Perangkat_pembelajaran_model extends MY_Model
         }
 
         // Jangan deteksi untuk agenda yang sudah terlaksana
-        if (!empty($agenda->status) && $agenda->status === 'Terlaksana') {
+        if (!empty($agenda->status) && in_array(strtolower(trim($agenda->status)), ['terlaksana', 'sudah'], true)) {
             return ['is_mismatch' => false, 'master_days' => []];
         }
 

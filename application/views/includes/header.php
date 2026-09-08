@@ -125,6 +125,46 @@ if (!isset($url) || !is_object($url)) {
     </style>
 
     <style>
+        /* Checkbox Checkmark Icon Global (Simbol Ceklis Putih Jelas di Semua Halaman) */
+        .form-check-input[type="checkbox"],
+        input[type="checkbox"].form-check-input,
+        input[type="checkbox"] {
+            cursor: pointer;
+            border-radius: 4px;
+        }
+
+        .form-check-input[type="checkbox"]:checked,
+        input[type="checkbox"].form-check-input:checked,
+        input[type="checkbox"]:checked {
+            background-color: var(--primary-600, #487fff) !important;
+            border-color: var(--primary-600, #487fff) !important;
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%23fff' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='m4.5 10 4 4 7.5-7.5'/%3e%3c/svg%3e") !important;
+            background-repeat: no-repeat !important;
+            background-position: center !important;
+            background-size: 72% 72% !important;
+        }
+
+        .form-check .form-check-input[type="checkbox"]::before,
+        .form-check-input[type="checkbox"]::before,
+        .form-check .form-check-input[type="checkbox"]:checked::before,
+        .form-check-input[type="checkbox"]:checked::before {
+            display: none !important;
+            content: none !important;
+        }
+
+        .checked-success .form-check-input[type="checkbox"]:checked {
+            background-color: var(--success-600, #45b369) !important;
+            border-color: var(--success-600, #45b369) !important;
+        }
+        .checked-warning .form-check-input[type="checkbox"]:checked {
+            background-color: var(--warning-600, #ff9f43) !important;
+            border-color: var(--warning-600, #ff9f43) !important;
+        }
+        .checked-danger .form-check-input[type="checkbox"]:checked {
+            background-color: var(--danger-600, #ea5455) !important;
+            border-color: var(--danger-600, #ea5455) !important;
+        }
+
         @media screen {
             html {
                 font-size: 14px !important;

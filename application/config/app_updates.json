@@ -1,5 +1,20 @@
 [
   {
+    "version": "2.0.3",
+    "date": "2026-09-08",
+    "type": "Modul Penggajian Terpadu & Penyelarasan Agenda KBM",
+    "details": [
+      "Sistem Penggajian Guru & Pegawai (TAS): Peluncuran modul kalkulasi gaji otomatis berbasis jam mengajar KBM, presensi fingerprint, jam pengganti/titip, serta tunjangan rutin & insidental.",
+      "Prosedur Finalisasi Periode & Kunci Data Gaji: Menambahkan modal verifikasi 2-tahap (pengecekan slip massal, persetujuan ceklis, input tanggal pembayaran resmi) serta penguncian permanen data gaji periode.",
+      "Penyaringan Slip Gaji Nol: Pegawai dengan total penerimaan penghasilan Rp 0 otomatis tidak dibuatkan dokumen slip gaji untuk menghemat penggunaan kertas & file.",
+      "Penomoran & Integrasi Surat Keluar: Penomoran slip gaji digenerate otomatis saat finalisasi dan diarsipkan langsung ke modul Surat Keluar dengan format nomor bulan Romawi (VI).",
+      "Portal Penghasilan Saya Guru: Redaksi di portal guru diselaraskan menjadi 'Penghasilan Saya' dengan banner informasi timestamp realtime bersumber langsung dari catatan input admin penggajian.",
+      "Penyelarasan Agenda KBM & Jadwal Master: Memperbaiki tombol sinkronisasi massal agenda yang menyesuaikan hari, tanggal, dan jam KBM secara otomatis ke jadwal master baru, serta memberikan proteksi penuh pada agenda yang telah berstatus Terlaksana.",
+      "Pengelompokan Permission Bertingkat: Struktur hak akses penggajian pada manajemen role/user disusun bertingkat (3-level) di bawah satu induk utama 'Penggajian Guru dan Pegawai'.",
+      "Penataan Posisi Sidebar Navigation: Menu Penggajian Guru & TAS pada sidebar admin diturunkan posisinya tepat sebelum menu Kepesantrenan."
+    ]
+  },
+  {
     "version": "2.0.2",
     "date": "2026-09-01",
     "type": "Penguncian Jadwal Pelajaran & Perbaikan Agenda",

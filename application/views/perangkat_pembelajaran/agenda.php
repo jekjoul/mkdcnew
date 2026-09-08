@@ -68,7 +68,8 @@
 
     if (!empty($agendas)) {
         foreach ($agendas as $row) {
-            if ($row->status === 'Terlaksana') {
+            $is_terlaksana = in_array(strtolower(trim($row->status)), ['terlaksana', 'sudah'], true);
+            if ($is_terlaksana) {
                 $agendas_sudah[] = $row;
             } else {
                 $is_past_date = ($row->tanggal < $today_str);
@@ -78,11 +79,11 @@
                 } else {
                     $agendas_belum[] = $row;
                 }
-            }
 
-            $chk = $this->perangkat_model->checkAgendaJadwalMismatch($row);
-            if (!empty($chk['is_mismatch'])) {
-                $mismatch_count++;
+                $chk = $this->perangkat_model->checkAgendaJadwalMismatch($row);
+                if (!empty($chk['is_mismatch'])) {
+                    $mismatch_count++;
+                }
             }
         }
     }
@@ -773,12 +774,12 @@
                         <iconify-icon icon="solar:calendar-minimalistic-bold" style="font-size: 28px;"></iconify-icon>
                     </div>
                     <h6 class="mb-4 text-primary-900 fw-bold">Sinkronkan Seluruh Agenda KBM?</h6>
-                    <p class="text-xs text-secondary-light mb-0">Tindakan ini akan menyelaraskan jam masuk dan jam keluar seluruh agenda pembelajaran KBM dengan Jadwal Master KBM secara massal.</p>
+                    <p class="text-xs text-secondary-light mb-0">Tindakan ini akan menyelaraskan hari, tanggal, serta jam masuk dan jam keluar seluruh agenda pembelajaran KBM (yang belum terlaksana) dengan Jadwal Master KBM secara massal.</p>
                 </div>
 
                 <div class="p-12 radius-8 bg-neutral-50 border text-xs text-neutral-800">
                     <iconify-icon icon="solar:shield-check-bold" class="text-success-600 me-1"></iconify-icon>
-                    <strong>Keutuhan Data Terjamin:</strong> Seluruh rincian Materi Pembelajaran, Kegiatan KBM, Catatan Evaluasi, Berkas Media, dan Presensi Kehadiran Siswa <strong>dijamin tetap aman dan tidak akan berubah</strong>.
+                    <strong>Keutuhan Data Terjamin:</strong> Agenda yang sudah berstatus <strong>Terlaksana tidak akan diubah jadwalnya</strong>. Seluruh rincian Materi Pembelajaran, Kegiatan KBM, Catatan Evaluasi, Berkas Media, dan Presensi Kehadiran Siswa <strong>dijamin tetap aman dan tidak akan hilang</strong>.
                 </div>
             </div>
 

@@ -209,6 +209,30 @@
                             </div>
                         </div>
 
+                        <!-- Pengaturan Kode Surat Registrasi Slip Gaji -->
+                        <div class="border radius-8 p-16 mb-4 bg-white">
+                            <div class="d-flex align-items-center gap-2 mb-3 border-bottom pb-2">
+                                <iconify-icon icon="solar:hashtag-bold" class="text-primary-600 text-lg"></iconify-icon>
+                                <h6 class="text-sm fw-bold text-dark mb-0">Kode Surat Keluar untuk Slip Gaji</h6>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label fw-semibold text-xs">Pilih Kode Surat Registrasi Slip Gaji</label>
+                                <select name="id_kode_surat_slip" class="form-select form-select-sm">
+                                    <?php if (!empty($kode_surat_list)): ?>
+                                        <?php foreach ($kode_surat_list as $ks): ?>
+                                            <option value="<?php echo $ks->id_kode_surat; ?>" <?php echo ((int)($tarif['id_kode_surat_slip'] ?? 0) === (int)$ks->id_kode_surat || (empty($tarif['id_kode_surat_slip']) && $ks->nama_jenis === 'Slip Gaji/Honor')) ? 'selected' : ''; ?>>
+                                                [<?php echo htmlspecialchars($ks->kode_jenis); ?>] <?php echo htmlspecialchars($ks->nama_jenis); ?> - <?php echo htmlspecialchars($ks->kode_lembaga); ?> (Format: <?php echo htmlspecialchars($ks->format_nomor); ?>)
+                                            </option>
+                                        <?php endforeach; ?>
+                                    <?php endif; ?>
+                                </select>
+                                <small class="text-muted d-block mt-2">
+                                    <iconify-icon icon="solar:info-circle-bold" class="text-primary-600 align-middle"></iconify-icon>
+                                    Saat periode penggajian <strong>difinalisasi</strong>, setiap slip gaji akan otomatis diberi nomor resmi dan <strong>didaftarkan ke Buku Surat Keluar</strong> menggunakan kode surat ini.
+                                </small>
+                            </div>
+                        </div>
+
                         <button type="submit" class="btn btn-primary-600 px-24 radius-8 d-flex align-items-center gap-2">
                             <iconify-icon icon="solar:diskette-bold" class="text-lg"></iconify-icon>
                             Simpan Pengaturan Tarif Seluruh Lembaga
@@ -298,7 +322,7 @@
                         <label class="form-label fw-semibold">Kategori <span class="text-danger">*</span></label>
                         <select name="kategori" class="form-select" required>
                             <option value="Rutin">Rutin (Tetap setiap bulan, contoh: Wakasek, Operator, Bendahara, MBG)</option>
-                            <option value="Insidental">Insidental (Opsional / per kegiatan, contoh: Panitia Asesmen, Rapat Bulanan)</option>
+                            <option value="Insidental">Tambahan / Kegiatan (Opsional / per kegiatan, contoh: Panitia Asesmen, Rapat Bulanan)</option>
                         </select>
                     </div>
                     <div class="mb-3">

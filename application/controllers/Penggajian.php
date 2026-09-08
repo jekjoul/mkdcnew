@@ -69,7 +69,7 @@ class Penggajian extends MY_Controller
         }
 
         $this->page_data['page']->title = 'Detail Penggajian: ' . $periode->nama_periode;
-        $this->page_data['page']->subtitle = 'Rekapitulasi Gaji, Tunjangan Insidental, & Rincian Penerimaan';
+        $this->page_data['page']->subtitle = 'Rekapitulasi Gaji, Tunjangan Tambahan, & Rincian Penerimaan';
         $this->page_data['page']->icon = 'solar:document-text-bold';
 
         $data['periode']   = $periode;
@@ -96,12 +96,18 @@ class Penggajian extends MY_Controller
     public function periode_status($id_periode)
     {
         postAllowed();
-        $status    = $this->input->post('status');
+        $status    = $this->input->post('status') ?: 'Final';
         $tgl_bayar = $this->input->post('tanggal_pembayaran');
 
         $this->gaji_model->update_status_periode($id_periode, $status, $tgl_bayar);
         $this->session->set_flashdata('alert_type', 'success');
-        $this->session->set_flashdata('alert', 'Status periode penggajian berhasil diubah menjadi ' . $status . '!');
+        
+        if ($status === 'Draft') {
+            $this->session->set_flashdata('alert', 'Status periode penggajian berhasil dibuka kembali menjadi Draft.');
+        } else {
+            $this->session->set_flashdata('alert', 'Periode penggajian berhasil difinalisasi! Data telah dikunci dan slip gaji digital telah dibagikan ke portal masing-masing guru & pegawai.');
+        }
+
         redirect('penggajian/periode_detail/' . $id_periode);
     }
 
@@ -140,11 +146,48 @@ class Penggajian extends MY_Controller
 
         if ($added_count > 0) {
             $this->session->set_flashdata('alert_type', 'success');
-            $this->session->set_flashdata('alert', $added_count . ' item tunjangan insidental/potongan berhasil disimpan ke slip!');
+            $this->session->set_flashdata('alert', $added_count . ' item tunjangan tambahan/potongan berhasil disimpan ke slip!');
             $this->session->set_flashdata('open_slip_id', $id_slip);
         } else {
             $this->session->set_flashdata('alert_type', 'danger');
             $this->session->set_flashdata('alert', 'Nama item dan nominal harus diisi dengan benar!');
+        }
+
+        redirect('penggajian/periode_detail/' . $id_periode);
+    }
+
+    public function slip_tambah_kolektif()
+    {
+        postAllowed();
+        $id_periode    = (int)$this->input->post('id_periode');
+        $nama_kegiatan = trim($this->input->post('nama_kegiatan') ?? '');
+        $rows          = $this->input->post('rows');
+
+        if (empty($nama_kegiatan) || empty($rows) || !is_array($rows)) {
+            $this->session->set_flashdata('alert_type', 'danger');
+            $this->session->set_flashdata('alert', 'Harap isi nama kegiatan dan minimal 1 orang penerima dengan nominal valid!');
+            redirect('penggajian/periode_detail/' . $id_periode);
+            return;
+        }
+
+        $added_count = 0;
+        foreach ($rows as $r) {
+            $id_slip    = (int)($r['id_slip'] ?? 0);
+            $nominal    = (float)preg_replace('/[^0-9.]/', '', (string)($r['nominal'] ?? 0));
+            $keterangan = trim($r['keterangan'] ?? '');
+
+            if ($id_slip > 0 && $nominal > 0) {
+                $this->gaji_model->add_slip_detail_item($id_slip, 'Tunjangan_Insidental', $nama_kegiatan, $nominal, $keterangan);
+                $added_count++;
+            }
+        }
+
+        if ($added_count > 0) {
+            $this->session->set_flashdata('alert_type', 'success');
+            $this->session->set_flashdata('alert', 'Tunjangan tambahan kegiatan "' . html_escape($nama_kegiatan) . '" berhasil dibagikan kepada ' . $added_count . ' guru & pegawai!');
+        } else {
+            $this->session->set_flashdata('alert_type', 'warning');
+            $this->session->set_flashdata('alert', 'Tidak ada data penerima yang tersimpan. Pastikan pegawai dipilih dan nominal lebih dari 0.');
         }
 
         redirect('penggajian/periode_detail/' . $id_periode);
@@ -331,6 +374,7 @@ class Penggajian extends MY_Controller
 
         $data['tarif']            = $this->gaji_model->get_pengaturan();
         $data['master_tunjangan'] = $this->gaji_model->get_master_tunjangan();
+        $data['kode_surat_list']  = $this->db->get_where('surat_kode', ['status' => 'Aktif'])->result();
 
         $this->load->view('penggajian/pengaturan', $data);
     }
@@ -372,6 +416,10 @@ class Penggajian extends MY_Controller
             'rate_transport_default'          => $this->input->post('rate_transport_default'),
             'rate_literasi_default'           => $this->input->post('rate_literasi_default'),
         ];
+
+        if ($this->input->post('id_kode_surat_slip')) {
+            $rates['id_kode_surat_slip'] = (int)$this->input->post('id_kode_surat_slip');
+        }
 
         $this->gaji_model->save_pengaturan($rates);
         $this->session->set_flashdata('alert_type', 'success');

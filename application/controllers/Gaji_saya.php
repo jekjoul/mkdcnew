@@ -43,8 +43,8 @@ class Gaji_saya extends MY_Controller
         $bulan  = (int)($this->input->get('bulan') ?: date('n'));
         $tahun  = (int)($this->input->get('tahun') ?: date('Y'));
 
-        $this->page_data['page']->title = 'Laporan Realtime Penggajian';
-        $this->page_data['page']->subtitle = 'Pantau Jam KBM, Guru Pengganti, Absensi Fingerprint, & Estimasi Honor';
+        $this->page_data['page']->title = 'Laporan Realtime Penghasilan';
+        $this->page_data['page']->subtitle = 'Pantau Jam KBM, Guru Pengganti, Absensi Fingerprint, & Estimasi Penghasilan';
         $this->page_data['page']->icon = 'solar:chart-square-bold';
 
         $data['id_ptk']    = $id_ptk;
@@ -65,14 +65,14 @@ class Gaji_saya extends MY_Controller
     }
 
     // =========================================================================
-    // 2. DAFTAR SLIP GAJI SAYA (STATUS FINAL / DIBAYARKAN)
+    // 2. DAFTAR SLIP PENGHASILAN SAYA (STATUS FINAL / DIBAYARKAN)
     // =========================================================================
     public function slip()
     {
         $id_ptk = $this->_resolve_id_ptk();
 
-        $this->page_data['page']->title = 'Slip Gaji Saya';
-        $this->page_data['page']->subtitle = 'Riwayat Slip Gaji Resmi yang Telah Diterbitkan';
+        $this->page_data['page']->title = 'Slip Penghasilan Saya';
+        $this->page_data['page']->subtitle = 'Riwayat Slip Penghasilan Resmi yang Telah Diterbitkan';
         $this->page_data['page']->icon = 'solar:bill-list-bold';
 
         $data['id_ptk']    = $id_ptk;
@@ -81,11 +81,24 @@ class Gaji_saya extends MY_Controller
 
         if ($id_ptk > 0) {
             $all_slips = $this->gaji_model->get_all_slip_ptk($id_ptk);
-            // Filter hanya yang sudah Final atau Dibayarkan (kecuali admin)
             $is_admin = (logged('role') == 1 || logged('role') == 3);
+            $today = date('Y-m-d');
+
             foreach ($all_slips as $s) {
-                if ($is_admin || $s->status_periode === 'Final' || $s->status_periode === 'Dibayarkan') {
+                // Pegawai dengan gaji 0 tidak ditampilkan
+                if ((float)$s->gaji_bersih <= 0) {
+                    continue;
+                }
+
+                if ($is_admin) {
                     $data['slip_list'][] = $s;
+                } else {
+                    // Hanya tampil jika status Final / Dibayarkan dan tanggal hari ini sudah mencapai tanggal pembayaran
+                    $status_ok = ($s->status_periode === 'Final' || $s->status_periode === 'Dibayarkan');
+                    $date_ok = (empty($s->tanggal_pembayaran) || $today >= $s->tanggal_pembayaran);
+                    if ($status_ok && $date_ok) {
+                        $data['slip_list'][] = $s;
+                    }
                 }
             }
         }
@@ -105,9 +118,20 @@ class Gaji_saya extends MY_Controller
         }
 
         // Validasi kepemilikan slip jika bukan admin
-        if (!$is_admin && $slip->id_ptk != $id_ptk) {
-            show_error('Anda tidak memiliki akses ke slip gaji ini!', 403);
-            return;
+        if (!$is_admin) {
+            if ($slip->id_ptk != $id_ptk) {
+                show_error('Anda tidak memiliki akses ke slip gaji ini!', 403);
+                return;
+            }
+            $today = date('Y-m-d');
+            $status_periode = $slip->status_periode ?? ($slip->status ?? '');
+            $tgl_bayar      = $slip->tanggal_pembayaran ?? '';
+            $status_ok      = ($status_periode === 'Final' || $status_periode === 'Dibayarkan');
+            $date_ok        = (empty($tgl_bayar) || $today >= $tgl_bayar);
+            if (!$status_ok || !$date_ok || (float)$slip->gaji_bersih <= 0) {
+                show_error('Slip gaji ini belum dibagikan atau belum dipublikasikan.', 403);
+                return;
+            }
         }
 
         // Ambil kop surat yayasan yang telah disetting & kota lembaga yayasan
