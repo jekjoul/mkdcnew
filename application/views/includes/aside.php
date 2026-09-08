@@ -15,8 +15,10 @@
             $CI = &get_instance();
             $userId = logged('id');
             $user_roles_aside = [];
+            $user_role_ids_aside = [];
             if ($userId && $CI->db->table_exists('user_roles')) {
                 foreach ($CI->db->get_where('user_roles', ['user_id' => $userId])->result() as $ur) {
+                    $user_role_ids_aside[] = (int) $ur->role_id;
                     $r_row = $CI->db->get_where('roles', ['id' => $ur->role_id])->row();
                     if ($r_row) {
                         $user_roles_aside[] = strtolower((string) $r_row->title);
@@ -24,6 +26,7 @@
                 }
             }
             if (empty($user_roles_aside)) {
+                $user_role_ids_aside[] = (int) logged('role');
                 $role_title_row = $CI->db->get_where('roles', ['id' => logged('role')])->row();
                 if ($role_title_row) {
                     $user_roles_aside[] = strtolower((string) $role_title_row->title);
@@ -31,19 +34,31 @@
             }
 
             $is_admin_aside = false;
-            foreach ($user_roles_aside as $r) {
-                $r_clean = trim(strtolower((string) $r));
-                if ($r_clean === 'admin' || $r_clean === 'administrator' || $r_clean === 'superadmin' || strpos($r_clean, 'admin') !== false) {
-                    $is_admin_aside = true;
-                    break;
+            if (in_array(1, $user_role_ids_aside, true)) {
+                $is_admin_aside = true;
+            } else {
+                foreach ($user_roles_aside as $r) {
+                    $r_clean = trim(strtolower((string) $r));
+                    if ($r_clean === 'admin' || $r_clean === 'administrator' || $r_clean === 'superadmin' || ($r_clean !== 'tenaga administrasi sekolah' && strpos($r_clean, 'administrasi') === false && strpos($r_clean, 'admin') !== false)) {
+                        $is_admin_aside = true;
+                        break;
+                    }
                 }
             }
 
-            $is_guru_portal = !$is_admin_aside || in_array('guru', $user_roles_aside, true) || in_array('guru bk', $user_roles_aside, true) || in_array('bk', $user_roles_aside, true) || in_array('wakasek', $user_roles_aside, true) || logged('role') == 4;
+            $is_tas_aside = logged('role') == 3 || in_array('tenaga administrasi sekolah', $user_roles_aside, true);
+            $is_guru_portal = !$is_admin_aside || in_array('guru', $user_roles_aside, true) || in_array('guru bk', $user_roles_aside, true) || in_array('bk', $user_roles_aside, true) || in_array('wakasek', $user_roles_aside, true) || $is_tas_aside || logged('role') == 4;
             ?>
 
             <?php if ($is_guru_portal): ?>
-                <?php if (hasPermissions('menu_dashboard_guru')): ?>
+                <?php if ($is_tas_aside): ?>
+                    <li class="menu-theme-gray">
+                        <a href="<?php echo url('') ?>">
+                            <span class="menu-icon-box"><iconify-icon icon="solar:home-angle-2-linear"></iconify-icon></span>
+                            <span>Dashboard Admin</span>
+                        </a>
+                    </li>
+                <?php elseif (hasPermissions('menu_dashboard_guru')): ?>
                     <li class="menu-theme-blue">
                         <a href="<?php echo url('guru') ?>">
                             <span class="menu-icon-box"><iconify-icon icon="solar:home-angle-2-linear"></iconify-icon></span>
@@ -52,11 +67,11 @@
                     </li>
                 <?php endif; ?>
 
-                <?php if (hasPermissions('menu_data_siswa_guru') || hasPermissions('menu_pembelajaran_guru') || hasPermissions('menu_perangkat_guru') || hasPermissions('menu_jadwal_guru') || hasPermissions('menu_input_nilai_guru') || hasPermissions('menu_profil_ptk_guru') || hasPermissions('kedisiplinan_add') || hasPermissions('menu_kedisiplinan') || hasPermissions('perangkat_pembelajaran_list')): ?>
-                    <li class="sidebar-menu-group-title">Portal Guru</li>
+                <?php if (hasPermissions('menu_data_siswa_guru') || hasPermissions('menu_pembelajaran_guru') || hasPermissions('menu_perangkat_guru') || hasPermissions('menu_jadwal_guru') || hasPermissions('menu_input_nilai_guru') || hasPermissions('menu_profil_ptk_guru') || hasPermissions('kedisiplinan_add') || hasPermissions('menu_kedisiplinan') || hasPermissions('perangkat_pembelajaran_list') || hasPermissions('menu_gaji_saya') || logged('role') == 3 || in_array('tenaga administrasi sekolah', $user_roles_aside, true)): ?>
+                    <li class="sidebar-menu-group-title">Portal Saya</li>
                 <?php endif; ?>
 
-                <?php if (hasPermissions('menu_profil_ptk_guru')): ?>
+                <?php if (hasPermissions('menu_profil_ptk_guru') || logged('role') == 3 || in_array('tenaga administrasi sekolah', $user_roles_aside, true)): ?>
                     <li class="menu-theme-green">
                         <a href="<?php echo url('profile') ?>">
                             <span class="menu-icon-box"><iconify-icon icon="icon-park-outline:user-business"></iconify-icon></span>
@@ -136,7 +151,7 @@
                     </li>
                 <?php endif; ?>
 
-                <?php if (hasPermissions('menu_gaji_saya')): ?>
+                <?php if (!$is_admin_aside && (hasPermissions('menu_gaji_saya') || logged('role') == 3 || in_array('tenaga administrasi sekolah', $user_roles_aside, true))): ?>
                     <li class="dropdown menu-theme-green">
                         <a href="javascript:void(0)">
                             <span class="menu-icon-box"><iconify-icon icon="solar:wallet-money-bold"></iconify-icon></span>
@@ -983,16 +998,6 @@
                     </li>
                 <?php endif; ?>
 
-                <!-- 13. DOWNLOAD SCANNER BRIDGE (ABU-ABU) -->
-                <?php if ($is_admin_aside): ?>
-                    <li class="menu-theme-gray">
-                        <a href="<?php echo $url->assets ?>downloads/MKDC_Scanner_Bridge_Setup.exe" download class="d-flex align-items-center gap-2">
-                            <span class="menu-icon-box"><iconify-icon icon="lucide:download"></iconify-icon></span>
-                            <span>Download Scanner Bridge</span>
-                        </a>
-                    </li>
-                <?php endif; ?>
-
                 <li class="sidebar-menu-group-title">Menu Aplikasi</li>
 
                 <?php if (!$is_admin_aside && (hasPermissions('menu_pencetakan') || hasPermissions('pencetakan_absensi'))): ?>
@@ -1016,6 +1021,14 @@
                     <a href="<?php echo url('update_log') ?>">
                         <span class="menu-icon-box"><iconify-icon icon="solar:history-linear"></iconify-icon></span>
                         <span>Update Log</span>
+                    </a>
+                </li>
+
+                <!-- 13. DOWNLOAD SCANNER BRIDGE (PALING BAWAH SEBELUM LOGOUT) -->
+                <li class="menu-theme-gray">
+                    <a href="<?php echo $url->assets ?>downloads/MKDC_Scanner_Bridge_Setup.exe" download class="d-flex align-items-center gap-2">
+                        <span class="menu-icon-box"><iconify-icon icon="lucide:download"></iconify-icon></span>
+                        <span>Download Scanner Bridge</span>
                     </a>
                 </li>
 
