@@ -621,18 +621,31 @@
                     <h6 class="fw-bold text-primary-900 mb-8">Konfirmasi Generate Agenda Pembelajaran</h6>
                 </div>
                 
-                <?php if (isset($perangkat) && !empty($perangkat->file_atp)): ?>
+                <?php 
+                $has_cp = isset($perangkat) && !empty($perangkat->file_cp);
+                $has_atp = isset($perangkat) && !empty($perangkat->file_atp);
+                ?>
+                <?php if ($has_cp || $has_atp): ?>
                     <div class="alert alert-success bg-success-50 border-success-200 radius-8 p-16 mb-16 text-sm text-success-900 d-flex align-items-start gap-2">
                         <iconify-icon icon="solar:check-circle-bold" class="text-xl text-success-600 flex-shrink-0 mt-2"></iconify-icon>
                         <div>
-                            <strong>Dokumen ATP Terdeteksi:</strong> Berkas <code><?php echo html_escape($perangkat->file_atp); ?></code> di Google Drive akan dibaca oleh Google AI (Gemini) sebagai rujukan utama alur materi &amp; kegiatan KBM harian.
+                            <strong>Dokumen Pembelajaran Terdeteksi:</strong>
+                            <ul class="mb-0 ps-3 mt-1 text-xs">
+                                <?php if ($has_cp): ?>
+                                    <li><strong>CP:</strong> <code><?php echo html_escape($perangkat->file_cp); ?></code> (Acuan Capaian Pembelajaran)</li>
+                                <?php endif; ?>
+                                <?php if ($has_atp): ?>
+                                    <li><strong>ATP:</strong> <code><?php echo html_escape($perangkat->file_atp); ?></code> (Acuan Alur Tujuan Pembelajaran)</li>
+                                <?php endif; ?>
+                            </ul>
+                            <span class="text-xs d-block mt-1">Google AI akan secara ketat membatasi materi &amp; kegiatan agar 100% selaras dengan dokumen CP/ATP ini.</span>
                         </div>
                     </div>
                 <?php else: ?>
                     <div class="alert alert-warning bg-warning-50 border-warning-200 radius-8 p-16 mb-16 text-sm text-warning-900 d-flex align-items-start gap-2">
                         <iconify-icon icon="solar:info-circle-bold" class="text-xl text-warning-600 flex-shrink-0 mt-2"></iconify-icon>
                         <div>
-                            <strong>Catatan Dokumen ATP:</strong> Berkas ATP belum diunggah di Berkas Perangkat. AI akan menyusun agenda berdasarkan standar Kurikulum Merdeka umum. <em>(Disarankan mengunggah berkas ATP terlebih dahulu di menu Perangkat Pembelajaran agar penyusunan agenda presisi sesuai ATP Anda).</em>
+                            <strong>Catatan Dokumen CP &amp; ATP:</strong> Berkas CP/ATP belum diunggah di Berkas Perangkat. AI akan menyusun agenda berdasarkan standar Kurikulum Merdeka umum. <em>(Disarankan mengunggah berkas CP &amp; ATP di Perangkat Pembelajaran agar materi presisi 100% sesuai CP &amp; Fase sekolah Anda).</em>
                         </div>
                     </div>
                 <?php endif; ?>

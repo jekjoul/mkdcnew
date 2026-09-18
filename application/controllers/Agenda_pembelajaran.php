@@ -603,9 +603,12 @@ class Agenda_pembelajaran extends MY_Controller
         }
 
         $slots_by_day = [];
-        $schedules = $this->db->get_where('jadwal_pelajaran_item', ['id_pembelajaran' => $item->id_pembelajaran])->result();
+        $schedules = $this->db->get_where('jadwal_pelajaran_item', [
+            'id_pembelajaran' => $item->id_pembelajaran,
+            'id_mapel' => $item->id_mapel
+        ])->result();
         foreach ($schedules as $sched) {
-            $slots_by_day[strtolower($sched->hari)] = true;
+            $slots_by_day[strtolower(trim($sched->hari))] = true;
         }
 
         $active_days = $this->db->where('id_tahun_pelajaran', $item->id_tahun_pelajaran)
@@ -632,34 +635,34 @@ class Agenda_pembelajaran extends MY_Controller
             'id_tingkat_sekolah' => $item->id_tingkat_sekolah,
             'id_mapel' => $item->id_mapel
         ])->result();
-        $modul_list_str = "";
-        if (!empty($modul_ajar_list)) {
-            $labels = [];
-            foreach ($modul_ajar_list as $m) {
-                $labels[] = "- " . $m->label;
-            }
-            $modul_list_str = implode("\n", $labels);
+
+        if (empty($modul_ajar_list)) {
+            $this->session->set_flashdata('alert-type', 'warning');
+            $this->session->set_flashdata('alert', 'Gagal generate. Belum ada Modul Ajar / RPP yang terdaftar untuk mata pelajaran ini. Silakan ekstrak materi dari CP ke Modul Ajar terlebih dahulu!');
+            redirect('agenda_pembelajaran/detail/' . $id_pembelajaran_mapel);
+            return;
         }
 
+        $labels = [];
+        foreach ($modul_ajar_list as $index => $m) {
+            $labels[] = ($index + 1) . ". " . $m->label;
+        }
+        $modul_list_str = implode("\n", $labels);
+
         $this->load->library('GoogleAI_Helper');
-        $this->load->model('Master_model', 'master_model');
-        $atp_text = $this->perangkat_model->getAtpTextByMapel($id_pembelajaran_mapel);
-        $panduan_text = $this->master_model->getPanduanMapelText($item->id_mapel);
-        $ai_res = $this->googleai_helper->generateAgenda($item->nama_mapel, $item->nama_tingkat, $meetings_count, $modul_list_str, $atp_text, $panduan_text);
+        $ai_res = $this->googleai_helper->generateAgenda($item->nama_mapel, $item->nama_tingkat, $meetings_count, $modul_list_str);
 
         if (isset($ai_res['error'])) {
             $this->session->set_flashdata('alert-type', 'danger');
             $this->session->set_flashdata('alert', 'Gagal memproses Google AI (Gemini): ' . $ai_res['error']);
             redirect('agenda_pembelajaran/detail/' . $id_pembelajaran_mapel);
+            return;
         }
 
         $success = $this->perangkat_model->generateAgendaAI($id_pembelajaran_mapel, $ai_res);
         if ($success) {
             $this->session->set_flashdata('alert-type', 'success');
-            $msg = !empty($atp_text) 
-                ? 'Agenda harian otomatis berbasis Kurikulum Merdeka & Alur Tujuan Pembelajaran (ATP) dari Google Drive berhasil dibuat oleh Google AI.'
-                : 'Agenda harian otomatis berbasis Kurikulum Merdeka berhasil dibuat oleh Google AI.';
-            $this->session->set_flashdata('alert', $msg);
+            $this->session->set_flashdata('alert', 'Agenda harian KBM otomatis berbasis Modul Ajar / RPP aktif (terbagi proporsional) berhasil dibuat oleh Google AI.');
         } else {
             $this->session->set_flashdata('alert-type', 'danger');
             $this->session->set_flashdata('alert', 'Gagal menyimpan hasil AI ke agenda.');

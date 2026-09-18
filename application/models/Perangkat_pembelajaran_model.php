@@ -110,35 +110,77 @@ class Perangkat_pembelajaran_model extends MY_Model
         ])->row();
     }
 
-    public function getAtpTextByMapel($id_pembelajaran_mapel)
+    public function getPerangkatDocTextByMapel($id_pembelajaran_mapel, $docType = 'atp')
     {
-        $perangkat = $this->getPerangkatByMapel($id_pembelajaran_mapel);
-        if (!$perangkat || empty($perangkat->file_atp)) {
-            return '';
-        }
+        $item = $this->getPembelajaranMapel($id_pembelajaran_mapel);
+        if (!$item) return '';
 
-        $atp_path = './uploads/perangkat_pembelajaran/' . $perangkat->file_atp;
-        $temp_atp = false;
+        $file_col = 'file_' . $docType;
+        $drive_col = $docType . '_drive_file_id';
 
-        if (!is_file($atp_path) && !empty($perangkat->atp_drive_file_id)) {
-            $atp_path = sys_get_temp_dir() . '/atp_agenda_' . time() . '_' . $perangkat->file_atp;
-            $ci =& get_instance();
-            $ci->load->library('GoogleDrive_Helper');
-            $ci->googledrive_helper->downloadGoogleFile($perangkat->atp_drive_file_id, $atp_path);
-            $temp_atp = true;
-        }
+        $this->db->where('id_tahun_pelajaran', $item->id_tahun_pelajaran);
+        $this->db->where('id_tingkat_sekolah', $item->id_tingkat_sekolah);
+        $this->db->where('id_mapel', $item->id_mapel);
+        $this->db->where("({$file_col} IS NOT NULL AND {$file_col} != '')");
+        $this->db->order_by('id_perangkat', 'DESC');
+        $perangkat = $this->db->get($this->perangkat_table)->row();
 
-        $atp_text = '';
-        if (is_file($atp_path)) {
-            $ci =& get_instance();
-            $ci->load->library('GoogleAI_Helper');
-            $atp_text = $ci->googleai_helper->extractDocxText($atp_path);
-            if ($temp_atp && is_file($atp_path)) {
-                @unlink($atp_path);
+        if (!$perangkat || empty($perangkat->$file_col)) {
+            $perangkat = $this->getPerangkatByMapel($id_pembelajaran_mapel);
+            if (!$perangkat || empty($perangkat->$file_col)) {
+                return '';
             }
         }
 
-        return $atp_text;
+        $doc_filename = $perangkat->$file_col;
+        $doc_drive_id = !empty($perangkat->$drive_col) ? $perangkat->$drive_col : null;
+
+        $doc_path = './uploads/perangkat_pembelajaran/' . $doc_filename;
+        $temp_doc = false;
+        $is_xlsx = (strpos(strtolower($doc_filename), '.xlsx') !== false || strpos(strtolower($doc_filename), '.xls') !== false);
+
+        $local_valid = (is_file($doc_path) && filesize($doc_path) > 0);
+
+        if (!$local_valid && !empty($doc_drive_id)) {
+            $doc_path = sys_get_temp_dir() . '/' . $docType . '_agenda_' . time() . '_' . $doc_filename;
+            $ci =& get_instance();
+            $ci->load->library('GoogleDrive_Helper');
+            $success = $ci->googledrive_helper->downloadGoogleFile($doc_drive_id, $doc_path, $is_xlsx);
+            if ($success && is_file($doc_path) && filesize($doc_path) > 0) {
+                $temp_doc = true;
+            } else {
+                return '';
+            }
+        } elseif (!$local_valid) {
+            return '';
+        }
+
+        $extracted_text = '';
+        if (is_file($doc_path) && filesize($doc_path) > 0) {
+            $ci =& get_instance();
+            $ci->load->library('GoogleAI_Helper');
+            $extracted_text = $ci->googleai_helper->extractDocxText($doc_path);
+            if ($temp_doc && is_file($doc_path)) {
+                @unlink($doc_path);
+            }
+        }
+
+        return $extracted_text;
+    }
+
+    public function getAtpTextByMapel($id_pembelajaran_mapel)
+    {
+        return $this->getPerangkatDocTextByMapel($id_pembelajaran_mapel, 'atp');
+    }
+
+    public function getCpTextByMapel($id_pembelajaran_mapel)
+    {
+        return $this->getPerangkatDocTextByMapel($id_pembelajaran_mapel, 'cp');
+    }
+
+    public function getTpTextByMapel($id_pembelajaran_mapel)
+    {
+        return $this->getPerangkatDocTextByMapel($id_pembelajaran_mapel, 'tp');
     }
 
     public function getAgendaByMapel($id_pembelajaran_mapel)
@@ -487,10 +529,9 @@ class Perangkat_pembelajaran_model extends MY_Model
         }
 
         $ai_by_pertemuan = [];
-        foreach ($ai_data as $ai_row) {
-            if (isset($ai_row['pertemuan'])) {
-                $ai_by_pertemuan[(int)$ai_row['pertemuan']] = $ai_row;
-            }
+        foreach ($ai_data as $idx => $ai_row) {
+            $p_key = isset($ai_row['pertemuan']) ? (int)$ai_row['pertemuan'] : ($idx + 1);
+            $ai_by_pertemuan[$p_key] = $ai_row;
         }
 
         foreach ($active_days as $ad) {
@@ -501,24 +542,25 @@ class Perangkat_pembelajaran_model extends MY_Model
                 $sched_info = $scheduled_days[$day_ind];
                 $current_pert = $pageNum++;
                 
-                if ($current_pert === 1) {
-                    $materi_ai = 'Perkenalan Guru dan Mata Pelajaran';
-                    $kegiatan_ai = 'Perkenalan guru pengampu, kontrak belajar, serta pembahasan materi yang akan dipelajari selama satu semester ini.';
-                } else {
-                    $ai_index = $current_pert - 1;
-                    $materi_ai = isset($ai_by_pertemuan[$ai_index]['materi']) ? $ai_by_pertemuan[$ai_index]['materi'] : '';
-                    $kegiatan_ai = isset($ai_by_pertemuan[$ai_index]['kegiatan']) ? $ai_by_pertemuan[$ai_index]['kegiatan'] : '';
-                    
-                    $tugas_num = array_search($current_pert, $final_tugas);
-                    $uh_num = array_search($current_pert, $final_uh);
-                    
-                    if ($tugas_num !== false) {
-                        $materi_ai = '[Tugas Mandiri/Kelompok ' . ($tugas_num + 1) . '] ' . $materi_ai;
-                        $kegiatan_ai = 'Pemberian tugas terstruktur. ' . $kegiatan_ai;
-                    } elseif ($uh_num !== false) {
-                        $materi_ai = '[Penilaian Harian ' . ($uh_num + 1) . '] ' . $materi_ai;
-                        $kegiatan_ai = 'Melaksanakan Ujian Harian / Penilaian Harian (PH) tertulis. ' . $kegiatan_ai;
-                    }
+                $materi_ai = '';
+                $kegiatan_ai = '';
+                if (isset($ai_by_pertemuan[$current_pert])) {
+                    $materi_ai = isset($ai_by_pertemuan[$current_pert]['materi']) ? $ai_by_pertemuan[$current_pert]['materi'] : '';
+                    $kegiatan_ai = isset($ai_by_pertemuan[$current_pert]['kegiatan']) ? $ai_by_pertemuan[$current_pert]['kegiatan'] : '';
+                } elseif (isset($ai_data[$current_pert - 1])) {
+                    $materi_ai = isset($ai_data[$current_pert - 1]['materi']) ? $ai_data[$current_pert - 1]['materi'] : '';
+                    $kegiatan_ai = isset($ai_data[$current_pert - 1]['kegiatan']) ? $ai_data[$current_pert - 1]['kegiatan'] : '';
+                }
+                
+                $tugas_num = array_search($current_pert, $final_tugas);
+                $uh_num = array_search($current_pert, $final_uh);
+                
+                if ($tugas_num !== false) {
+                    $materi_ai = '[Tugas Mandiri/Kelompok ' . ($tugas_num + 1) . '] ' . $materi_ai;
+                    $kegiatan_ai = 'Pemberian tugas terstruktur. ' . $kegiatan_ai;
+                } elseif ($uh_num !== false) {
+                    $materi_ai = '[Penilaian Harian ' . ($uh_num + 1) . '] ' . $materi_ai;
+                    $kegiatan_ai = 'Melaksanakan Ujian Harian / Penilaian Harian (PH) tertulis. ' . $kegiatan_ai;
                 }
 
                 $this->db->insert($this->agenda_table, [
@@ -836,6 +878,24 @@ class Perangkat_pembelajaran_model extends MY_Model
             'id_mapel' => $item->id_mapel,
             'nama_file' => $nama_file,
             'drive_file_id' => $drive_file_id,
+            'label' => $label,
+            'created_at' => $now,
+            'updated_at' => $now
+        ]);
+    }
+
+    public function saveModulAjarDraft($id_pembelajaran_mapel, $label)
+    {
+        $item = $this->getPembelajaranMapel($id_pembelajaran_mapel);
+        if (!$item) return false;
+
+        $now = date('Y-m-d H:i:s');
+        return $this->db->insert('perangkat_pembelajaran_modul_ajar', [
+            'id_tahun_pelajaran' => $item->id_tahun_pelajaran,
+            'id_tingkat_sekolah' => $item->id_tingkat_sekolah,
+            'id_mapel' => $item->id_mapel,
+            'nama_file' => 'Draft Topik (Belum Digenerate)',
+            'drive_file_id' => null,
             'label' => $label,
             'created_at' => $now,
             'updated_at' => $now

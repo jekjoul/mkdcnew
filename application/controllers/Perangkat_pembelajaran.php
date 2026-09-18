@@ -103,6 +103,8 @@ class Perangkat_pembelajaran extends MY_Controller
         $this->page_data['delete_modul_url'] = url('perangkat_pembelajaran/delete_modul_ajar/' . $id_pembelajaran_mapel);
         $this->page_data['generate_modul_ai_url'] = url('perangkat_pembelajaran/generate_modul_ai/' . $id_pembelajaran_mapel);
         $this->page_data['generate_modul_batch_url'] = url('perangkat_pembelajaran/generate_modul_batch_ai/' . $id_pembelajaran_mapel);
+        $this->page_data['ekstrak_materi_cp_url'] = url('perangkat_pembelajaran/ekstrak_materi_cp/' . $id_pembelajaran_mapel);
+        $this->page_data['generate_single_draft_url'] = url('perangkat_pembelajaran/generate_modul_single_draft/' . $id_pembelajaran_mapel);
         $this->page_data['pindai_atp_url'] = url('perangkat_pembelajaran/pindai_atp_topics/' . $id_pembelajaran_mapel);
         $this->page_data['unduh_modul_url'] = url('perangkat_pembelajaran/unduh_modul_ajar/' . $id_pembelajaran_mapel);
 
@@ -1037,9 +1039,12 @@ class Perangkat_pembelajaran extends MY_Controller
 
         // Count meetings
         $slots_by_day = [];
-        $schedules = $this->db->get_where('jadwal_pelajaran_item', ['id_pembelajaran' => $item->id_pembelajaran])->result();
+        $schedules = $this->db->get_where('jadwal_pelajaran_item', [
+            'id_pembelajaran' => $item->id_pembelajaran,
+            'id_mapel' => $item->id_mapel
+        ])->result();
         foreach ($schedules as $sched) {
-            $slots_by_day[strtolower($sched->hari)] = true;
+            $slots_by_day[strtolower(trim($sched->hari))] = true;
         }
 
         $active_days = $this->db->where('id_tahun_pelajaran', $item->id_tahun_pelajaran)
@@ -1068,35 +1073,35 @@ class Perangkat_pembelajaran extends MY_Controller
             'id_tingkat_sekolah' => $item->id_tingkat_sekolah,
             'id_mapel' => $item->id_mapel
         ])->result();
-        $modul_list_str = "";
-        if (!empty($modul_ajar_list)) {
-            $labels = [];
-            foreach ($modul_ajar_list as $m) {
-                $labels[] = "- " . $m->label;
-            }
-            $modul_list_str = implode("\n", $labels);
+
+        if (empty($modul_ajar_list)) {
+            $this->session->set_flashdata('alert-type', 'warning');
+            $this->session->set_flashdata('alert', 'Gagal generate. Belum ada Modul Ajar / RPP yang terdaftar untuk mata pelajaran ini. Silakan ekstrak materi dari CP ke Modul Ajar terlebih dahulu!');
+            redirect('perangkat_pembelajaran/detail/' . $id_pembelajaran_mapel . '?tab=modul');
+            return;
         }
 
+        $labels = [];
+        foreach ($modul_ajar_list as $index => $m) {
+            $labels[] = ($index + 1) . ". " . $m->label;
+        }
+        $modul_list_str = implode("\n", $labels);
+
         $this->load->library('GoogleAI_Helper');
-        $this->load->model('Master_model', 'master_model');
-        $atp_text = $this->perangkat_model->getAtpTextByMapel($id_pembelajaran_mapel);
-        $panduan_text = $this->master_model->getPanduanMapelText($item->id_mapel);
-        $ai_res = $this->googleai_helper->generateAgenda($item->nama_mapel, $item->nama_tingkat, $meetings_count, $modul_list_str, $atp_text, $panduan_text);
+        $ai_res = $this->googleai_helper->generateAgenda($item->nama_mapel, $item->nama_tingkat, $meetings_count, $modul_list_str);
 
         if (isset($ai_res['error'])) {
             $this->session->set_flashdata('alert-type', 'danger');
             $this->session->set_flashdata('alert', 'Gagal memproses Google AI (Gemini): ' . $ai_res['error']);
-            redirect('perangkat_pembelajaran/detail/' . $id_pembelajaran_mapel);
+            redirect('perangkat_pembelajaran/detail/' . $id_pembelajaran_mapel . '?tab=modul');
+            return;
         }
 
         $success = $this->perangkat_model->generateAgendaAI($id_pembelajaran_mapel, $ai_res);
         if ($success) {
             $this->activity_model->add(logged('name') . ' Generate Agenda Harian via Google AI untuk #' . $id_pembelajaran_mapel);
             $this->session->set_flashdata('alert-type', 'success');
-            $msg = !empty($atp_text) 
-                ? 'Agenda harian otomatis berbasis Kurikulum Merdeka & Alur Tujuan Pembelajaran (ATP) dari Google Drive berhasil dibuat oleh Google AI (Gemini Flash).'
-                : 'Agenda harian otomatis berbasis Kurikulum Merdeka berhasil dibuat oleh Google AI (Gemini Flash).';
-            $this->session->set_flashdata('alert', $msg);
+            $this->session->set_flashdata('alert', 'Agenda harian KBM otomatis berbasis Modul Ajar / RPP aktif (terbagi proporsional) berhasil dibuat oleh Google AI (Gemini Flash).');
         } else {
             $this->session->set_flashdata('alert-type', 'danger');
             $this->session->set_flashdata('alert', 'Gagal menyimpan agenda harian hasil AI.');
@@ -1448,5 +1453,106 @@ class Perangkat_pembelajaran extends MY_Controller
         $this->session->set_flashdata('alert-type', 'success');
         $this->session->set_flashdata('alert', 'Berhasil menyelaraskan ' . $updated_count . ' agenda pembelajaran dengan Jadwal Master KBM.');
         redirect($this->agent->referrer() ?: 'perangkat_pembelajaran/agenda');
+    }
+
+    public function ekstrak_materi_cp($id_pembelajaran_mapel)
+    {
+        ifPermissions('perangkat_pembelajaran_list');
+
+        $item = $this->perangkat_model->getPembelajaranMapel($id_pembelajaran_mapel);
+        if (!$item) {
+            show_404();
+        }
+
+        $this->load->library('GoogleAI_Helper');
+        $cp_text = $this->perangkat_model->getCpTextByMapel($id_pembelajaran_mapel);
+        if (empty($cp_text)) {
+            $cp_text = $this->perangkat_model->getAtpTextByMapel($id_pembelajaran_mapel);
+        }
+
+        if (empty($cp_text)) {
+            $this->session->set_flashdata('alert-type', 'danger');
+            $this->session->set_flashdata('alert', 'Gagal mengekstrak materi. Berkas Capaian Pembelajaran (CP) atau ATP belum diunggah.');
+            redirect('perangkat_pembelajaran/detail/' . $id_pembelajaran_mapel . '?tab=berkas');
+            return;
+        }
+
+        $topics = $this->googleai_helper->extractTopicsFromCp($cp_text, $item->nama_mapel, $item->nama_tingkat);
+        if (isset($topics['error'])) {
+            $this->session->set_flashdata('alert-type', 'danger');
+            $this->session->set_flashdata('alert', 'Gagal mengekstrak materi CP via Google AI: ' . $topics['error']);
+            redirect('perangkat_pembelajaran/detail/' . $id_pembelajaran_mapel . '?tab=modul');
+            return;
+        }
+
+        $added_count = 0;
+        foreach ($topics as $tp) {
+            $label = !empty($tp['judul']) ? $tp['judul'] : 'Modul Ajar';
+            $this->perangkat_model->saveModulAjarDraft($id_pembelajaran_mapel, $label);
+            $added_count++;
+        }
+
+        $this->activity_model->add(logged('name') . ' Ekstrak ' . $added_count . ' Materi Pokok dari CP ke Modul Ajar untuk #' . $id_pembelajaran_mapel);
+        $this->session->set_flashdata('alert-type', 'success');
+        $this->session->set_flashdata('alert', 'Berhasil mengekstrak ' . $added_count . ' Materi Pokok dari tabel CP ke dalam daftar Modul Ajar! Silakan periksa daftar materinya di bawah.');
+        redirect('perangkat_pembelajaran/detail/' . $id_pembelajaran_mapel . '?tab=modul');
+    }
+
+    public function generate_modul_single_draft($id_pembelajaran_mapel, $id_modul)
+    {
+        ifPermissions('perangkat_pembelajaran_edit');
+        @set_time_limit(180);
+        @ini_set('max_execution_time', 180);
+
+        $item = $this->perangkat_model->getPembelajaranMapel($id_pembelajaran_mapel);
+        $modul = $this->db->get_where('perangkat_pembelajaran_modul_ajar', ['id_modul' => (int)$id_modul])->row();
+        if (!$item || !$modul) {
+            show_404();
+        }
+
+        $this->load->library('GoogleAI_Helper');
+        $this->load->library('GoogleDrive_Helper');
+
+        if (!$this->googledrive_helper->isClientValid()) {
+            $this->session->set_flashdata('alert-type', 'danger');
+            $this->session->set_flashdata('alert', 'Koneksi Google Drive belum siap / expired. Silakan hubungkan akun Google Drive terlebih dahulu.');
+            redirect('perangkat_pembelajaran/detail/' . $id_pembelajaran_mapel . '?tab=modul');
+            return;
+        }
+
+        $atp_text = $this->perangkat_model->getAtpTextByMapel($id_pembelajaran_mapel);
+        $ai_res = $this->googleai_helper->generateModulHtmlSingle($item->nama_mapel, $item->nama_tingkat, $modul->label, $atp_text);
+
+        if (isset($ai_res['error'])) {
+            $this->session->set_flashdata('alert-type', 'danger');
+            $this->session->set_flashdata('alert', 'Gagal memproses Google AI: ' . $ai_res['error']);
+            redirect('perangkat_pembelajaran/detail/' . $id_pembelajaran_mapel . '?tab=modul');
+            return;
+        }
+
+        $clean_title = preg_replace('/[^\w\s\-]/', '', $modul->label);
+        $clean_title = trim(preg_replace('/\s+/', '_', $clean_title));
+        $file_name = 'Modul_Ajar_' . $clean_title . '_' . time() . '.docx';
+
+        $drive_res = $this->googledrive_helper->createGoogleDocFromHtml($file_name, $ai_res['html']);
+        $drive_file_id = isset($drive_res['id']) ? $drive_res['id'] : null;
+
+        if (!$drive_file_id) {
+            $this->session->set_flashdata('alert-type', 'danger');
+            $this->session->set_flashdata('alert', 'Gagal membuat Google Doc di Google Drive.');
+            redirect('perangkat_pembelajaran/detail/' . $id_pembelajaran_mapel . '?tab=modul');
+            return;
+        }
+
+        $this->db->where('id_modul', (int)$id_modul)->update('perangkat_pembelajaran_modul_ajar', [
+            'nama_file' => $file_name,
+            'drive_file_id' => $drive_file_id,
+            'updated_at' => date('Y-m-d H:i:s')
+        ]);
+
+        $this->activity_model->add(logged('name') . ' Generate Modul Ajar AI untuk Topik: ' . $modul->label);
+        $this->session->set_flashdata('alert-type', 'success');
+        $this->session->set_flashdata('alert', 'Berhasil membuat dokumen Modul Ajar DOCX untuk "' . html_escape($modul->label) . '" ke Google Drive!');
+        redirect('perangkat_pembelajaran/detail/' . $id_pembelajaran_mapel . '?tab=modul');
     }
 }

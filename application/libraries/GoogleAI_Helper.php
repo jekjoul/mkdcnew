@@ -5,19 +5,55 @@ class GoogleAI_Helper
 {
     protected $CI;
     protected $api_key;
-    protected $model = 'gemini-2.0-flash';
+    protected $model = 'gemini-3.1-flash-lite';
 
     public function __construct()
     {
         $this->CI =& get_instance();
         $this->api_key = setting('google_ai_api_key') ?: '';
-        $this->model = setting('google_ai_model') ?: 'gemini-2.0-flash';
+        $this->model = setting('google_ai_model') ?: 'gemini-3.1-flash-lite';
+    }
+
+    /**
+     * Map class level string/number to Kurikulum Merdeka Phase
+     */
+    public function getKurikulumFase($classLevel)
+    {
+        $val = trim(strtoupper($classLevel));
+        
+        $romanMap = [
+            'XII' => 12, 'XI' => 11, 'X' => 10, 'IX' => 9, 'VIII' => 8, 'VII' => 7,
+            'VI' => 6, 'V' => 5, 'IV' => 4, 'III' => 3, 'II' => 2, 'I' => 1
+        ];
+
+        $num = 0;
+        foreach ($romanMap as $roman => $n) {
+            if (preg_match('/\b' . $roman . '\b/', $val)) {
+                $num = $n;
+                break;
+            }
+        }
+
+        if ($num === 0) {
+            if (preg_match('/(\d+)/', $val, $matches)) {
+                $num = (int)$matches[1];
+            }
+        }
+
+        if ($num >= 1 && $num <= 2) return 'Fase A (SD Kelas 1-2)';
+        if ($num >= 3 && $num <= 4) return 'Fase B (SD Kelas 3-4)';
+        if ($num >= 5 && $num <= 6) return 'Fase C (SD Kelas 5-6)';
+        if ($num >= 7 && $num <= 9) return 'Fase D (SMP Kelas 7-9)';
+        if ($num == 10) return 'Fase E (SMA/SMK Kelas 10)';
+        if ($num >= 11 && $num <= 12) return 'Fase F (SMA/SMK Kelas 11-12)';
+
+        return 'Fase Kurikulum Merdeka (Tingkat ' . $classLevel . ')';
     }
 
     /**
      * Generate structured learning agenda based on class, subject and Indonesian curriculum
      */
-    public function generateAgenda($subjectName, $classLevel, $meetingsCount, $modulListStr = "", $atpContentStr = "", $panduanMapelStr = "")
+    public function generateAgenda($subjectName, $classLevel, $meetingsCount, $modulListStr = "", $atpContentStr = "", $panduanMapelStr = "", $cpContentStr = "", $tpContentStr = "")
     {
         @set_time_limit(180);
         @ini_set('max_execution_time', 180);
@@ -26,37 +62,68 @@ class GoogleAI_Helper
             return ['error' => 'API Key Google AI belum dikonfigurasikan di halaman Pengaturan API.'];
         }
 
-        $panduan_context = "";
-        if (!empty($panduanMapelStr)) {
-            $trimmed_panduan = substr($panduanMapelStr, 0, 8000);
-            $panduan_context = "\nSebagai pedoman standar dan analisis acuan utama, berikut adalah DOKUMEN PANDUAN MATA PELAJARAN '{$subjectName}':\n--- DOKUMEN PANDUAN MATA PELAJARAN ---\n{$trimmed_panduan}\n--- AKHIR DOKUMEN PANDUAN ---\nJadikan dokumen panduan mata pelajaran di atas sebagai pedoman standar penyusunan.\n";
+        $faseName = $this->getKurikulumFase($classLevel);
+
+        if (empty(trim($modulListStr))) {
+            return ['error' => 'Belum ada Modul Ajar / RPP yang terdaftar untuk mata pelajaran ini. Silakan ekstrak materi dari CP ke Modul Ajar terlebih dahulu di tab Modul Ajar.'];
         }
 
-        $atp_context = "";
-        if (!empty($atpContentStr)) {
-            $trimmed_atp = substr($atpContentStr, 0, 8000);
-            $atp_context = "\nSebagai rujukan UTAMA Kurikulum Merdeka dan Alur Tujuan Pembelajaran (ATP) yang tersimpan di Google Drive / diunggah sebelumnya, Anda HARUS menyelaraskan secara ketat seluruh materi dan kegiatan pada setiap pertemuan harian dengan alur, bab, dan Tujuan Pembelajaran (TP) pada dokumen Alur Tujuan Pembelajaran (ATP) berikut:\n--- DOKUMEN ATP (GOOGLE DRIVE) ---\n{$trimmed_atp}\n--- AKHIR DOKUMEN ATP ---\nPastikan topik materi, urutan bab/TP, serta kedalaman pembahasan di setiap pertemuan (pertemuan 1 s.d. {$meetingsCount}) mengikuti urutan alur pembelajaran pada dokumen ATP tersebut secara runtut, logis, dan konsisten.\n";
+        // Parse modul items from modulListStr
+        $lines = explode("\n", trim($modulListStr));
+        $modul_items = [];
+        foreach ($lines as $line) {
+            $t = trim($line);
+            if (!empty($t)) {
+                $modul_items[] = preg_replace('/^\d+[\.\-\)]\s*/', '', $t); // clean numbering prefix if any
+            }
         }
 
-        $rpp_context = "";
-        if (!empty($modulListStr)) {
-            $rpp_context = "\nSebagai acuan pendukung, berikut adalah daftar Modul Ajar (RPP) yang sudah disusun sebelumnya:\n--- DAFTAR MODUL AJAR (RPP) ---\n{$modulListStr}\n--- AKHIR DAFTAR ---\nPastikan agenda pertemuan harian memetakan pembahasan di atas secara sinkron.\n";
+        $num_modul = count($modul_items);
+        $allocation_instructions = "";
+
+        if ($num_modul > 0 && $meetingsCount > 0) {
+            $base_alloc = floor($meetingsCount / $num_modul);
+            $rem = $meetingsCount % $num_modul;
+
+            $alloc_lines = [];
+            $current_start = 1;
+            for ($i = 0; $i < $num_modul; $i++) {
+                $count_for_this = $base_alloc + ($i < $rem ? 1 : 0);
+                $current_end = $current_start + $count_for_this - 1;
+
+                if ($count_for_this > 0) {
+                    $alloc_lines[] = "- Modul Ajar " . ($i + 1) . ": \"" . $modul_items[$i] . "\" -> WAJIB 100% dikembangkan untuk Pertemuan " . $current_start . " s.d. " . $current_end . " (Alokasi: " . $count_for_this . " Pertemuan)";
+                }
+                $current_start = $current_end + 1;
+            }
+            $allocation_instructions = implode("\n", $alloc_lines);
         }
 
         $prompt = "Anda adalah pakar kurikulum nasional Indonesia (Kurikulum Merdeka). "
-                . "Buatlah silabus rencana pertemuan pembelajaran yang teratur dan berurutan untuk mata pelajaran '{$subjectName}' "
-                . "pada tingkat kelas '{$classLevel}' (sesuaikan dengan Fase kurikulum merdeka saat ini di Indonesia). "
-                . "Sediakan tepat sebanyak {$meetingsCount} pertemuan pembelajaran. "
-                . $panduan_context
-                . $atp_context
-                . $rpp_context
+                . "Buatlah silabus agenda pertemuan KBM (Kegiatan Belajar Mengajar) yang terstruktur, teratur, dan berurutan untuk mata pelajaran '{$subjectName}' "
+                . "pada tingkat kelas '{$classLevel}' - {$faseName}. "
+                . "Sediakan tepat sebanyak {$meetingsCount} pertemuan KBM. "
+                . "\n\n=== ACUAN UTAMA MATERI AGENDA: MODUL AJAR / RPP AKTIF ===\n"
+                . "Materi agenda pertemuan KBM HARUS MURNI DIKEMBANGKAN dari daftar Modul Ajar / RPP Aktif berikut (bukan mengambil acuan dari dokumen lain):\n"
+                . "--- DAFTAR MODUL AJAR / RPP AKTIF ---\n"
+                . "{$modulListStr}\n"
+                . "--- AKHIR DAFTAR MODUL AJAR ---\n"
+                . "\n=== ATURAN ALOKASI PERTEMUAN KBM PROPORSIONAL & WAJIB BAGI RATA ===\n"
+                . "TOTAL PERTEMUAN YANG HARUS DIBUAT = {$meetingsCount} Pertemuan.\n"
+                . "Terdapat {$num_modul} Modul Ajar / RPP yang terdaftar.\n"
+                . "Anda WAJIB membagikan {$meetingsCount} pertemuan ini secara PROPORSIONAL DAN BAGI RATA ke seluruh Modul Ajar di atas sesuai dengan jadwal alokasi pertemuan ketat berikut:\n"
+                . "{$allocation_instructions}\n\n"
+                . "ATURAN PENULISAN AGENDA PERTEMUAN:\n"
+                . "1. Setiap pertemuan dari 1 s.d. {$meetingsCount} HARUS mengikuti topik Modul Ajar yang dialokasikan padanya secara runtut, logis, dan teratur.\n"
+                . "2. Kembangkan setiap topik Modul Ajar menjadi rincian sub-materi harian yang kreatif, praktis, dan kontekstual sesuai dengan perkembangan murid tingkat '{$classLevel}' ({$faseName}).\n"
+                . "3. DILARANG KERAS memberikan jumlah pertemuan yang timpang (misalnya 15 pertemuan untuk 1 modul dan hanya 2 pertemuan untuk modul lainnya). Pembagian HARUS persis mengikuti jadwal alokasi di atas.\n"
                 . "\nKeluaran HARUS berupa JSON array of objects yang valid tanpa markdown code block formatting (hanya raw JSON string). "
                 . "Setiap object harus memiliki atribut: "
                 . "1. 'pertemuan' (integer, urutan pertemuan dari 1 sampai {$meetingsCount}) "
-                . "2. 'materi' (string, ringkasan materi pelajaran yang diajarkan berpatokan pada dokumen ATP. Rumuskan materi secara interaktif, kreatif, sebutkan aplikasi penerapannya di dunia nyata, serta wajib sertakan 1 contoh judul/topik video pembelajaran YouTube yang relevan untuk ditonton, maksimal 250 karakter) "
-                . "3. 'kegiatan' (string, ringkasan metode/kegiatan belajar mengajar aktif dan interaktif, praktikum, diskusi kelompok, atau simulasi nyata yang dipraktikkan murid di kelas berpatokan pada dokumen ATP, maksimal 400 karakter). "
+                . "2. 'materi' (string, ringkasan materi pelajaran harian yang dikembangkan dari Modul Ajar terkait. Sebutkan aplikasi penerapannya di dunia nyata, serta wajib sertakan 1 contoh judul/topik video pembelajaran YouTube yang relevan untuk ditonton, maksimal 250 karakter) "
+                . "3. 'kegiatan' (string, ringkasan metode/kegiatan belajar mengajar aktif dan interaktif, praktikum, diskusi kelompok, atau simulasi nyata yang dipraktikkan murid di kelas berlandaskan Modul Ajar terkait, maksimal 400 karakter). "
                 . "PENTING: Di dalam seluruh isi data materi dan kegiatan, hindari penggunaan istilah/kata 'peserta didik', ganti/gunakan kata 'murid' sebagai gantinya. "
-                . "Pastikan urutan materi logis dan bermakna berlandaskan ATP.";
+                . "Pastikan urutan materi logis, terbagi rata dan proporsional berlandaskan Modul Ajar / RPP Aktif.";
 
         $url = "https://generativelanguage.googleapis.com/v1beta/models/{$this->model}:generateContent?key=" . $this->api_key;
 
@@ -300,7 +367,7 @@ class GoogleAI_Helper
     }
 
     /**
-     * Helper to extract plain text from DOCX file
+     * Helper to extract plain text from DOCX and XLSX files
      */
     public function extractDocxText($filepath)
     {
@@ -311,20 +378,162 @@ class GoogleAI_Helper
         if (class_exists('ZipArchive')) {
             $zip = new ZipArchive();
             if ($zip->open($filepath) === TRUE) {
+                // 1. DOCX File (Word Document)
                 if (($index = $zip->locateName('word/document.xml')) !== false) {
-                    $data = $zip->getFromIndex($index);
+                    $xml = $zip->getFromIndex($index);
                     $zip->close();
-                    $data = str_replace('</w:p>', "\n", $data);
-                    $text = strip_tags($data);
-                    return trim(preg_replace('/[ \t]+/', ' ', $text));
+
+                    // Extract all tables <w:tbl>...</w:tbl>
+                    $table_texts = [];
+                    if (preg_match_all('/<w:tbl\b[^>]*>(.*?)<\/w:tbl>/is', $xml, $tblMatches)) {
+                        foreach ($tblMatches[1] as $idx => $tblXml) {
+                            $rows = [];
+                            if (preg_match_all('/<w:tr\b[^>]*>(.*?)<\/w:tr>/is', $tblXml, $trMatches)) {
+                                foreach ($trMatches[1] as $trXml) {
+                                    $cells = [];
+                                    if (preg_match_all('/<w:tc\b[^>]*>(.*?)<\/w:tc>/is', $trXml, $tcMatches)) {
+                                        foreach ($tcMatches[1] as $tcXml) {
+                                            $cell_text = trim(preg_replace('/[ \t]+/', ' ', strip_tags(str_replace('</w:p>', "\n", $tcXml))));
+                                            if ($cell_text !== '') {
+                                                $cells[] = $cell_text;
+                                            }
+                                        }
+                                    }
+                                    if (!empty($cells)) {
+                                        $rows[] = implode(' | ', $cells);
+                                    }
+                                }
+                            }
+                            if (!empty($rows)) {
+                                $table_texts[] = "--- [TABEL CAPAIAN PEMBELAJARAN & ELEMEN MATERI POKOK #" . ($idx + 1) . "] ---\n" . implode("\n", $rows);
+                            }
+                        }
+                    }
+
+                    // Full document text
+                    $formatted_xml = str_replace(['</w:p>', '</w:tr>', '</w:tc>'], ["\n", "\n", " | "], $xml);
+                    $full_text = trim(preg_replace('/[ \t]+/', ' ', strip_tags($formatted_xml)));
+
+                    if (!empty($table_texts)) {
+                        $tables_combined = "=== TABEL UTAMA CAPAIAN PEMBELAJARAN & MATERI POKOK (ACUAN UTAMA KURIKULUM) ===\n" 
+                                         . implode("\n\n", $table_texts) 
+                                         . "\n=== AKHIR TABEL UTAMA CAPAIAN PEMBELAJARAN ===\n\n";
+                        return $tables_combined . "=== NARASI / TEKS LENGKAP DOKUMEN CP & ATP ===\n" . $full_text;
+                    }
+
+                    return $full_text;
                 }
+
+                // 2. XLSX File (Excel Spreadsheet)
+                $xlsx_texts = [];
+                if (($sIndex = $zip->locateName('xl/sharedStrings.xml')) !== false) {
+                    $sXml = $zip->getFromIndex($sIndex);
+                    if (preg_match_all('/<t\b[^>]*>(.*?)<\/t>/is', $sXml, $tMatches)) {
+                        $xlsx_texts[] = implode("\n", array_map('strip_tags', $tMatches[1]));
+                    }
+                }
+
+                for ($i = 1; $i <= 5; $i++) {
+                    if (($shIndex = $zip->locateName("xl/worksheets/sheet{$i}.xml")) !== false) {
+                        $shXml = $zip->getFromIndex($shIndex);
+                        $formatted_sh = str_replace(['</row>', '</c>', '</v>'], ["\n", " | ", ""], $shXml);
+                        $shText = trim(preg_replace('/[ \t]+/', ' ', strip_tags($formatted_sh)));
+                        if (!empty($shText)) {
+                            $xlsx_texts[] = $shText;
+                        }
+                    }
+                }
+
                 $zip->close();
+
+                if (!empty($xlsx_texts)) {
+                    return "=== TABEL UTAMA CAPAIAN PEMBELAJARAN & MATERI POKOK (EXCEL SPREADSHEET) ===\n" . implode("\n\n", $xlsx_texts);
+                }
             }
         }
 
         // Fallback
         $raw = @file_get_contents($filepath);
         return trim(preg_replace('/[ \t]+/', ' ', strip_tags($raw)));
+    }
+
+    /**
+     * Extract main learning topics / chapters from Capaian Pembelajaran (CP) / ATP text using Gemini AI
+     */
+    public function extractTopicsFromCp($docText, $subjectName, $classLevel)
+    {
+        @set_time_limit(180);
+        @ini_set('max_execution_time', 180);
+
+        if (empty($this->api_key) || $this->api_key === '0') {
+            return ['error' => 'API Key Google AI belum dikonfigurasikan di Pengaturan API.'];
+        }
+
+        $faseName = $this->getKurikulumFase($classLevel);
+        $trimmed_doc = substr($docText, 0, 60000);
+
+        $prompt = "Anda adalah pakar kurikulum nasional Indonesia (Kurikulum Merdeka). "
+            . "Berikut adalah dokumen Capaian Pembelajaran (CP) / ATP resmi untuk mata pelajaran '{$subjectName}' kelas '{$classLevel}' ({$faseName}):\n"
+            . "--- DOKUMEN CP / ATP ---\n{$trimmed_doc}\n--- AKHIR DOKUMEN ---\n\n"
+            . "TUGAS UTAMA: Analisislah dokumen di atas, khususnya bagian TABEL CAPAIAN PEMBELAJARAN & ELEMEN MATERI POKOK.\n"
+            . "Ekstrak SELURUH Materi Utama / Bab / Lingkup Materi Pokok (misalnya: Bab 1: ..., Bab 2: ..., Bab 3: ...) yang tertera di dalam tabel CP tersebut.\n"
+            . "Pastikan TIDAK ADA Materi Pokok dari tabel CP yang terlewatkan!\n\n"
+            . "Keluaran HARUS berupa RAW JSON array of objects tanpa markdown formatting dengan struktur persis berikut: "
+            . "\n["
+            . "\n  {"
+            . "\n    \"judul\": \"Bab 1: Judul Materi Utama dari Tabel CP...\","
+            . "\n    \"deskripsi\": \"Ringkasan lingkup materi atau elemen CP yang dibahas pada bab ini...\""
+            . "\n  }"
+            . "\n]";
+
+        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$this->model}:generateContent?key=" . $this->api_key;
+
+        $payload = [
+            'contents' => [
+                [
+                    'parts' => [
+                        ['text' => $prompt]
+                    ]
+                ]
+            ],
+            'generationConfig' => [
+                'responseMimeType' => 'application/json'
+            ]
+        ];
+
+        $ch = curl_init($url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
+        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 60);
+
+        $output = curl_exec($ch);
+        $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if (!$output || $http_code !== 200) {
+            $res = json_decode($output, true);
+            $msg = isset($res['error']['message']) ? $res['error']['message'] : 'Gagal menghubungi Google AI API.';
+            return ['error' => $msg];
+        }
+
+        $res = json_decode($output, true);
+        $raw_text = isset($res['candidates'][0]['content']['parts'][0]['text']) ? $res['candidates'][0]['content']['parts'][0]['text'] : '';
+        $clean_json = trim($raw_text);
+
+        if (preg_match('/^```(?:json)?\s*(.*?)\s*```$/is', $clean_json, $matches)) {
+            $clean_json = trim($matches[1]);
+        }
+
+        $topics = json_decode($clean_json, true);
+        if (!is_array($topics)) {
+            return ['error' => 'Format JSON ekstraksi materi tidak valid: ' . substr($clean_json, 0, 150)];
+        }
+
+        return $topics;
     }
 
     /**
@@ -339,7 +548,7 @@ class GoogleAI_Helper
             return ['error' => 'API Key Google AI belum dikonfigurasikan di Pengaturan API.'];
         }
 
-        $trimmed_atp = substr($atpText, 0, 8000);
+        $trimmed_atp = substr($atpText, 0, 60000);
 
         $prompt = "Anda adalah pakar kurikulum nasional Indonesia (Kurikulum Merdeka). "
             . "Berikut adalah isi dokumen Alur Tujuan Pembelajaran (ATP) untuk mata pelajaran '{$subjectName}' kelas '{$classLevel}':\n"

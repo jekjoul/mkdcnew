@@ -231,46 +231,87 @@ class GoogleDrive_Helper
      */
     public function downloadGoogleFile($fileId, $localPath, $isXlsx = false)
     {
+        if (empty($fileId)) return false;
+
         $accessToken = $this->getAccessToken();
-        if (!$accessToken || !$fileId) return false;
+        if ($accessToken) {
+            // If converted to Google Doc/Sheet, we must export it with target mime type
+            $exportMime = $isXlsx 
+                ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' 
+                : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
-        // If converted to Google Doc/Sheet, we must export it with target mime type
-        $exportMime = $isXlsx 
-            ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' 
-            : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+            $url = "https://www.googleapis.com/drive/v3/files/{$fileId}/export?mimeType=" . urlencode($exportMime);
 
-        $url = "https://www.googleapis.com/drive/v3/files/{$fileId}/export?mimeType=" . urlencode($exportMime);
+            $ch = curl_init($url);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_HTTPHEADER, ['Authorization: Bearer ' . $accessToken]);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 30);
+            $data = curl_exec($ch);
+            
+            $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
 
-        $ch = curl_init($url);
+            if ($http_code === 200 && $data) {
+                file_put_contents($localPath, $data);
+                return true;
+            }
+
+            // Fallback for raw binary files (not converted to Google Docs)
+            $alt_url = "https://www.googleapis.com/drive/v3/files/{$fileId}?alt=media";
+            $ch = curl_init($alt_url);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_HTTPHEADER, ['Authorization: Bearer ' . $accessToken]);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 30);
+            $alt_data = curl_exec($ch);
+            $alt_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+
+            if ($alt_code === 200 && $alt_data) {
+                file_put_contents($localPath, $alt_data);
+                return true;
+            }
+        }
+
+        // Public Fallback: Files created by GoogleDrive_Helper have public permissions set
+        $publicExportUrl = $isXlsx 
+            ? "https://docs.google.com/spreadsheets/d/{$fileId}/export?format=xlsx" 
+            : "https://docs.google.com/document/d/{$fileId}/export?format=docx";
+
+        $ch = curl_init($publicExportUrl);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Authorization: Bearer ' . $accessToken]);
+        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
         curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
         curl_setopt($ch, CURLOPT_TIMEOUT, 30);
-        $data = curl_exec($ch);
-        
-        $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)');
+        $publicData = curl_exec($ch);
+        $publicCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
 
-        if ($http_code === 200 && $data) {
-            file_put_contents($localPath, $data);
+        if ($publicCode === 200 && !empty($publicData) && strlen($publicData) > 500) {
+            file_put_contents($localPath, $publicData);
             return true;
         }
 
-        // Fallback for raw binary files (not converted to Google Docs)
-        $alt_url = "https://www.googleapis.com/drive/v3/files/{$fileId}?alt=media";
-        $ch = curl_init($alt_url);
+        // Secondary public download fallback
+        $publicDlUrl = "https://drive.google.com/uc?export=download&id=" . urlencode($fileId);
+        $ch = curl_init($publicDlUrl);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Authorization: Bearer ' . $accessToken]);
+        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
         curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
         curl_setopt($ch, CURLOPT_TIMEOUT, 30);
-        $alt_data = curl_exec($ch);
-        $alt_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)');
+        $ucData = curl_exec($ch);
+        $ucCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
 
-        if ($alt_code === 200 && $alt_data) {
-            file_put_contents($localPath, $alt_data);
+        if ($ucCode === 200 && !empty($ucData) && strlen($ucData) > 500) {
+            file_put_contents($localPath, $ucData);
             return true;
         }
 

@@ -252,6 +252,16 @@ $token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
                                                             <iconify-icon icon="logos:google-drive" class="align-middle"></iconify-icon> Edit Online
                                                         </a>
                                                     <?php endif; ?>
+
+                                                    <?php if ($field === 'file_cp' || $field === 'file_atp'): ?>
+                                                        <a href="<?php echo isset($ekstrak_materi_cp_url) ? $ekstrak_materi_cp_url : '#'; ?>"
+                                                            onclick="return confirm('Sistem akan mengekstrak daftar materi pokok dari tabel CP/ATP dan memasukkannya ke tabel Modul Ajar sebagai list materi draft (tanpa meng-generate dokumennya). Lanjutkan?')"
+                                                            class="btn btn-sm btn-primary-600 text-white radius-8 px-12 py-8 d-inline-flex align-items-center gap-1"
+                                                            title="Ekstrak materi pokok dari tabel CP ke daftar Modul Ajar">
+                                                            <iconify-icon icon="solar:magic-stick-3-bold"></iconify-icon> Ekstrak Materi ke Modul Ajar
+                                                        </a>
+                                                    <?php endif; ?>
+
                                                     <a href="<?php echo $hapus_berkas_url . '/' . $cfg['key'] ?>"
                                                         onclick="return confirm('Hapus berkas ini? Rombel lain yang sama tingkat & mapelnya juga tidak bisa mengaksesnya.')"
                                                         class="btn btn-sm btn-danger-100 text-danger-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1">
@@ -497,8 +507,12 @@ $token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
     <!-- TAB 2: Modul Ajar / RPP (Multifile & AI Generator)           -->
     <!-- ============================================================ -->
     <div class="tab-pane fade" id="tab-modul" role="tabpanel">
+        <?php 
+        $has_cp = isset($perangkat) && !empty($perangkat->file_cp);
+        $has_atp = isset($perangkat) && !empty($perangkat->file_atp);
+        ?>
         
-        <?php if (!$has_atp): ?>
+        <?php if (!$has_atp && !$has_cp): ?>
             <!-- State ketika ATP belum diupload: Menu Modul Ajar Terkunci / Dinonaktifkan -->
             <div class="card border-0 shadow-sm radius-12 border border-warning-300 bg-warning-50 p-32 text-center my-12">
                 <div class="w-64-px h-64-px bg-warning-100 text-warning-700 rounded-circle d-inline-flex align-items-center justify-content-center mb-16 mx-auto">
@@ -530,11 +544,20 @@ $token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
                 <!-- Kolom Kiri: Daftar File Modul Ajar -->
                 <div class="col-lg-7">
                     <div class="card border-0 shadow-sm radius-12 h-100">
-                        <div class="card-header bg-transparent border-bottom p-24 d-flex justify-content-between align-items-center">
+                        <div class="card-header bg-transparent border-bottom p-24 d-flex justify-content-between align-items-center flex-wrap gap-2">
                             <h6 class="mb-0 text-primary-light">Daftar Modul Ajar / RPP Aktif</h6>
-                            <span class="badge bg-primary-50 text-primary-700 border border-primary-200 px-8 py-4 radius-6 text-xs font-semibold">
-                                <?php echo count($modul_ajar_list); ?> Berkas
-                            </span>
+                            <div class="d-flex align-items-center gap-2">
+                                <?php if ($has_cp || $has_atp): ?>
+                                    <a href="<?php echo isset($ekstrak_materi_cp_url) ? $ekstrak_materi_cp_url : '#'; ?>"
+                                        onclick="return confirm('Sistem akan mengekstrak daftar materi pokok dari tabel CP/ATP dan memasukkannya ke tabel Modul Ajar sebagai list materi draft. Lanjutkan?')"
+                                        class="btn btn-sm btn-outline-primary radius-8 px-12 py-6 d-inline-flex align-items-center gap-1 text-xs fw-bold">
+                                        <iconify-icon icon="solar:magic-stick-3-bold"></iconify-icon> Ekstrak List Materi dari CP
+                                    </a>
+                                <?php endif; ?>
+                                <span class="badge bg-primary-50 text-primary-700 border border-primary-200 px-8 py-4 radius-6 text-xs font-semibold">
+                                    <?php echo count($modul_ajar_list); ?> Berkas
+                                </span>
+                            </div>
                         </div>
                         <div class="card-body p-24">
                             <!-- Desktop Table View -->
@@ -544,54 +567,70 @@ $token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
                                         <tr>
                                             <th width="40" class="text-center">No</th>
                                             <th>Nama Modul / Rencana Kegiatan</th>
-                                            <th width="150" class="text-center">Aksi</th>
+                                            <th width="180" class="text-center">Aksi</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         <?php 
                                         $no_modul = 1;
                                         foreach ($modul_ajar_list as $modul): 
+                                            $is_draft = ($modul->nama_file === 'Draft Topik (Belum Digenerate)' || (empty($modul->drive_file_id) && strpos($modul->nama_file, 'Draft') !== false));
                                         ?>
                                             <tr>
                                                 <td class="text-center fw-semibold"><?php echo $no_modul++ ?></td>
                                                 <td>
                                                     <span class="fw-semibold text-primary-light d-block"><?php echo html_escape($modul->label) ?></span>
-                                                    <span class="text-muted text-xs d-block mt-4" style="word-break: break-all;">
-                                                        <iconify-icon icon="lucide:file-text" class="align-middle"></iconify-icon> 
-                                                        <?php echo html_escape($modul->nama_file) ?>
-                                                    </span>
+                                                    <?php if ($is_draft): ?>
+                                                        <span class="badge bg-warning-50 text-warning-800 border border-warning-200 text-xs px-8 py-2 radius-4 d-inline-flex align-items-center gap-1 mt-4">
+                                                            <iconify-icon icon="solar:clock-circle-bold"></iconify-icon> Draft Topik (Belum Digenerate)
+                                                        </span>
+                                                    <?php else: ?>
+                                                        <span class="text-muted text-xs d-block mt-4" style="word-break: break-all;">
+                                                            <iconify-icon icon="lucide:file-text" class="align-middle"></iconify-icon> 
+                                                            <?php echo html_escape($modul->nama_file) ?>
+                                                        </span>
+                                                    <?php endif; ?>
                                                 </td>
                                                 <td>
                                                     <div class="d-flex align-items-center gap-8 justify-content-center">
-                                                        <?php if ($modul->drive_file_id): ?>
-                                                            <button type="button"
-                                                                class="btn btn-xs btn-info-100 text-info-600 radius-8 p-8 d-inline-flex align-items-center btn-preview-doc"
-                                                                title="Lihat (Preview)"
-                                                                data-drive-id="<?php echo html_escape($modul->drive_file_id) ?>"
-                                                                data-title="<?php echo html_escape($modul->label) ?>">
-                                                                <iconify-icon icon="lucide:eye"></iconify-icon>
-                                                            </button>
+                                                        <?php if ($is_draft): ?>
+                                                            <a href="<?php echo isset($generate_single_draft_url) ? $generate_single_draft_url . '/' . $modul->id_modul : '#'; ?>"
+                                                                onclick="return confirm('Generate dokumen Modul Ajar lengkap (.docx) untuk topik \'<?php echo html_escape(addslashes($modul->label)); ?>\' via Google AI ke Google Drive?')"
+                                                                class="btn btn-xs btn-success-600 text-white radius-8 px-10 py-6 d-inline-flex align-items-center gap-1 text-xs fw-bold"
+                                                                title="Generate Dokumen Modul Ajar via AI">
+                                                                <iconify-icon icon="solar:magic-stick-bold"></iconify-icon> Generate Modul AI
+                                                            </a>
+                                                        <?php else: ?>
+                                                            <?php if ($modul->drive_file_id): ?>
+                                                                <button type="button"
+                                                                    class="btn btn-xs btn-info-100 text-info-600 radius-8 p-8 d-inline-flex align-items-center btn-preview-doc"
+                                                                    title="Lihat (Preview)"
+                                                                    data-drive-id="<?php echo html_escape($modul->drive_file_id) ?>"
+                                                                    data-title="<?php echo html_escape($modul->label) ?>">
+                                                                    <iconify-icon icon="lucide:eye"></iconify-icon>
+                                                                </button>
 
-                                                            <?php 
-                                                            $drive_url = 'https://docs.google.com/document/d/' . html_escape($modul->drive_file_id) . '/edit';
-                                                            ?>
-                                                            <a href="<?php echo $drive_url ?>"
-                                                                target="_blank"
-                                                                title="Edit Online"
-                                                                class="btn btn-xs btn-success-100 text-success-600 radius-8 p-8 d-inline-flex align-items-center">
-                                                                <iconify-icon icon="logos:google-drive"></iconify-icon>
+                                                                <?php 
+                                                                $drive_url = 'https://docs.google.com/document/d/' . html_escape($modul->drive_file_id) . '/edit';
+                                                                ?>
+                                                                <a href="<?php echo $drive_url ?>"
+                                                                    target="_blank"
+                                                                    title="Edit Online"
+                                                                    class="btn btn-xs btn-success-100 text-success-600 radius-8 p-8 d-inline-flex align-items-center">
+                                                                    <iconify-icon icon="logos:google-drive"></iconify-icon>
+                                                                </a>
+                                                            <?php endif; ?>
+
+                                                            <a href="<?php echo $unduh_modul_url . '/' . $modul->id_modul ?>"
+                                                                title="Unduh (.docx)"
+                                                                class="btn btn-xs btn-secondary-100 text-secondary-600 radius-8 p-8 d-inline-flex align-items-center">
+                                                                <iconify-icon icon="lucide:download"></iconify-icon>
                                                             </a>
                                                         <?php endif; ?>
 
-                                                        <a href="<?php echo $unduh_modul_url . '/' . $modul->id_modul ?>"
-                                                            title="Unduh (.docx)"
-                                                            class="btn btn-xs btn-secondary-100 text-secondary-600 radius-8 p-8 d-inline-flex align-items-center">
-                                                            <iconify-icon icon="lucide:download"></iconify-icon>
-                                                        </a>
-
                                                         <a href="<?php echo $delete_modul_url . '/' . $modul->id_modul ?>"
                                                             title="Hapus"
-                                                            onclick="return confirm('Apakah Anda yakin ingin menghapus berkas modul ajar ini? Berkas lokal dan Google Drive akan dihapus secara permanen.')"
+                                                            onclick="return confirm('Apakah Anda yakin ingin menghapus topik modul ajar ini?')"
                                                             class="btn btn-xs btn-danger-100 text-danger-600 radius-8 p-8 d-inline-flex align-items-center">
                                                             <iconify-icon icon="lucide:trash-2"></iconify-icon>
                                                         </a>

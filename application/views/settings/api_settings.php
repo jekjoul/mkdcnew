@@ -78,15 +78,20 @@ defined('BASEPATH') OR exit('No direct script access allowed'); ?>
                             <label class="form-label fw-semibold text-secondary-light" for="google_ai_model">Pilih Model Gemini AI</label>
                             <?php $curr_model = setting('google_ai_model') ?: 'gemini-3.1-flash-lite'; ?>
                             <select class="form-select form-control" name="google_ai_model" id="google_ai_model">
-                                <option value="gemini-3.1-flash-lite" <?php echo $curr_model === 'gemini-3.1-flash-lite' ? 'selected' : ''; ?>>Gemini 3.1 Flash Lite (Terbaru - Paling Direkomendasikan Free Tier)</option>
+                                <option value="gemini-3.1-flash-lite" <?php echo $curr_model === 'gemini-3.1-flash-lite' ? 'selected' : ''; ?>>Gemini 3.1 Flash Lite (Paling Hemat & Cepat - Recommended Free Tier)</option>
+                                <option value="gemini-3.7-flash" <?php echo $curr_model === 'gemini-3.7-flash' ? 'selected' : ''; ?>>Gemini 3.7 Flash (Kinerja Unggulan - Sangat Cerdas)</option>
+                                <option value="gemini-3.6-flash" <?php echo $curr_model === 'gemini-3.6-flash' ? 'selected' : ''; ?>>Gemini 3.6 Flash</option>
                                 <option value="gemini-3.5-flash" <?php echo $curr_model === 'gemini-3.5-flash' ? 'selected' : ''; ?>>Gemini 3.5 Flash</option>
-                                <option value="gemini-3-flash" <?php echo $curr_model === 'gemini-3-flash' ? 'selected' : ''; ?>>Gemini 3 Flash</option>
+                                <option value="gemini-3.5-flash-lite" <?php echo $curr_model === 'gemini-3.5-flash-lite' ? 'selected' : ''; ?>>Gemini 3.5 Flash Lite</option>
+                                <option value="gemini-3-flash-preview" <?php echo $curr_model === 'gemini-3-flash-preview' ? 'selected' : ''; ?>>Gemini 3 Flash (Preview)</option>
+                                <option value="gemini-3.1-pro-preview" <?php echo $curr_model === 'gemini-3.1-pro-preview' ? 'selected' : ''; ?>>Gemini 3.1 Pro (Preview)</option>
                                 <option value="gemini-2.5-flash" <?php echo $curr_model === 'gemini-2.5-flash' ? 'selected' : ''; ?>>Gemini 2.5 Flash</option>
                                 <option value="gemini-2.5-flash-lite" <?php echo $curr_model === 'gemini-2.5-flash-lite' ? 'selected' : ''; ?>>Gemini 2.5 Flash Lite</option>
-                                <option value="gemini-2.0-flash" <?php echo $curr_model === 'gemini-2.0-flash' ? 'selected' : ''; ?>>Gemini 2.0 Flash</option>
-                                <option value="gemini-1.5-flash" <?php echo $curr_model === 'gemini-1.5-flash' ? 'selected' : ''; ?>>Gemini 1.5 Flash</option>
+                                <option value="gemini-2.5-pro" <?php echo $curr_model === 'gemini-2.5-pro' ? 'selected' : ''; ?>>Gemini 2.5 Pro</option>
+                                <option value="gemini-flash-latest" <?php echo $curr_model === 'gemini-flash-latest' ? 'selected' : ''; ?>>Gemini Flash Latest (Otomatis Versi Terbaru)</option>
+                                <option value="gemini-pro-latest" <?php echo $curr_model === 'gemini-pro-latest' ? 'selected' : ''; ?>>Gemini Pro Latest (Otomatis Versi Terbaru)</option>
                             </select>
-                            <div class="text-xs text-secondary-light mt-1">Sesuaikan model Gemini berdasarkan kompatibilitas API Key Free Tier Anda.</div>
+                            <div class="text-xs text-secondary-light mt-1">Pilih model Gemini AI yang sesuai dengan kuota dan ketersediaan API Key Google AI Studio Anda.</div>
                         </div>
                     </div>
 
