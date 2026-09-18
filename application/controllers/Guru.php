@@ -950,6 +950,14 @@ class Guru extends MY_Controller
             return [];
         }
 
+        $active_header_id = 0;
+        if ($this->db->table_exists('jadwal_pelajaran_header')) {
+            $h_row = $this->db->get_where('jadwal_pelajaran_header', ['status' => 'Aktif'])->row();
+            if ($h_row) {
+                $active_header_id = (int)$h_row->id_jadwal_header;
+            }
+        }
+
         $this->db->select('j.id_pembelajaran, j.hari, j.slot_ke, l.nama_lembaga, t.nama_tingkat, r.nama_rombel, m.nama_mapel, m.mapel_singkat');
         $this->db->from('jadwal_pelajaran_item j');
         $this->db->join('pembelajaran_mapel pm', 'pm.id_pembelajaran = j.id_pembelajaran AND pm.id_mapel = j.id_mapel');
@@ -961,6 +969,12 @@ class Guru extends MY_Controller
         $this->db->join('mapel m', 'm.id_mapel = j.id_mapel');
         $this->db->where('pm.id_ptk', (int) $id_ptk);
         $this->db->where('tp.status', 'Aktif');
+
+        if ($active_header_id > 0) {
+            $this->db->where('j.id_jadwal_header', $active_header_id);
+        }
+
+        $this->db->group_by(['j.id_pembelajaran', 'j.hari', 'j.slot_ke', 'j.id_mapel']);
         $this->db->order_by('FIELD(j.hari, "Senin","Selasa","Rabu","Kamis","Jumat","Sabtu","Minggu")', '', false);
         $this->db->order_by('j.slot_ke', 'ASC');
         $rows = $this->db->get()->result();
