@@ -919,7 +919,7 @@ class Master extends MY_Controller
 
             $config['upload_path']   = $upload_path;
             $config['allowed_types'] = 'docx|pdf|xlsx|txt';
-            $config['max_size']      = 10240; // 10MB
+            $config['max_size']      = 102400; // 100MB
             $config['file_name']     = 'panduan_mapel_' . time() . '_' . preg_replace('/[^a-zA-Z0-9_\.-]/', '_', $_FILES['file_panduan']['name']);
 
             $this->load->library('upload', $config);

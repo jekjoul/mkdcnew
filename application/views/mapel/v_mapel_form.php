@@ -33,7 +33,7 @@
                                 <label class="form-label fw-semibold">Panduan Mata Pelajaran (Lokal)</label>
                                 <input type="file" name="file_panduan" class="form-control" accept=".docx,.pdf,.xlsx,.txt">
                                 <span class="text-xs text-secondary-light mt-4 d-block">
-                                    <i class="ri-information-line me-1"></i> Format berkas yang didukung: <strong>DOCX, PDF, XLSX, TXT</strong> (Maksimal 10MB). Berkas ini tersimpan secara lokal dan digunakan sebagai acuan pedoman/analisis utama oleh <strong>AI</strong> saat penyusunan berkas KBM (CP, TP, ATP, Modul Ajar, dan Agenda Pertemuan).
+                                    <i class="ri-information-line me-1"></i> Format berkas yang didukung: <strong>DOCX, PDF, XLSX, TXT</strong> (Maksimal 100MB). Berkas ini tersimpan secara lokal dan digunakan sebagai acuan pedoman/analisis utama oleh <strong>AI</strong> saat penyusunan berkas KBM (CP, TP, ATP, Modul Ajar, dan Agenda Pertemuan).
                                 </span>
 
                                 <?php if ($row && !empty($row->file_panduan)): ?>
