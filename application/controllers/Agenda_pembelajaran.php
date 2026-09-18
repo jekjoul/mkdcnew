@@ -367,6 +367,7 @@ class Agenda_pembelajaran extends MY_Controller
         $this->page_data['schedule_status'] = $schedule_status;
         $this->page_data['templates'] = $templates;
         $this->page_data['teachers'] = $teachers;
+        $this->page_data['perangkat'] = $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
 
         $userId = logged('id');
         $user = $this->db->get_where('users', ['id' => $userId])->row();
@@ -641,7 +642,10 @@ class Agenda_pembelajaran extends MY_Controller
         }
 
         $this->load->library('GoogleAI_Helper');
-        $ai_res = $this->googleai_helper->generateAgenda($item->nama_mapel, $item->nama_tingkat, $meetings_count, $modul_list_str);
+        $this->load->model('Master_model', 'master_model');
+        $atp_text = $this->perangkat_model->getAtpTextByMapel($id_pembelajaran_mapel);
+        $panduan_text = $this->master_model->getPanduanMapelText($item->id_mapel);
+        $ai_res = $this->googleai_helper->generateAgenda($item->nama_mapel, $item->nama_tingkat, $meetings_count, $modul_list_str, $atp_text, $panduan_text);
 
         if (isset($ai_res['error'])) {
             $this->session->set_flashdata('alert-type', 'danger');
@@ -652,7 +656,10 @@ class Agenda_pembelajaran extends MY_Controller
         $success = $this->perangkat_model->generateAgendaAI($id_pembelajaran_mapel, $ai_res);
         if ($success) {
             $this->session->set_flashdata('alert-type', 'success');
-            $this->session->set_flashdata('alert', 'Agenda harian otomatis berbasis Kurikulum Merdeka berhasil dibuat oleh Google AI.');
+            $msg = !empty($atp_text) 
+                ? 'Agenda harian otomatis berbasis Kurikulum Merdeka & Alur Tujuan Pembelajaran (ATP) dari Google Drive berhasil dibuat oleh Google AI.'
+                : 'Agenda harian otomatis berbasis Kurikulum Merdeka berhasil dibuat oleh Google AI.';
+            $this->session->set_flashdata('alert', $msg);
         } else {
             $this->session->set_flashdata('alert-type', 'danger');
             $this->session->set_flashdata('alert', 'Gagal menyimpan hasil AI ke agenda.');

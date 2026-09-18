@@ -700,6 +700,7 @@ class Master extends MY_Controller
     public function mapel()
     {
         ifPermissions('master_list');
+        $this->master_model->ensureMapelPanduanColumns();
         $this->page_data['page']->title = 'Master Data';
         $this->page_data['page']->titleUrl = 'master/mapel';
         $this->page_data['page']->subtitle = 'Mata Pelajaran';
@@ -886,6 +887,8 @@ class Master extends MY_Controller
     {
         ifPermissions('master_add');
         postAllowed();
+        $this->master_model->ensureMapelPanduanColumns();
+
         $nama = post('nama_mapel');
         $id = post('id_mapel');
 
@@ -907,6 +910,40 @@ class Master extends MY_Controller
             'status'        => post('status'),
         ];
 
+        // Handle Upload Berkas Panduan Mapel
+        if (!empty($_FILES['file_panduan']['name'])) {
+            $upload_path = './uploads/mapel_panduan/';
+            if (!is_dir($upload_path)) {
+                mkdir($upload_path, 0777, true);
+            }
+
+            $config['upload_path']   = $upload_path;
+            $config['allowed_types'] = 'docx|pdf|xlsx|txt';
+            $config['max_size']      = 10240; // 10MB
+            $config['file_name']     = 'panduan_mapel_' . time() . '_' . preg_replace('/[^a-zA-Z0-9_\.-]/', '_', $_FILES['file_panduan']['name']);
+
+            $this->load->library('upload', $config);
+            $this->upload->initialize($config);
+
+            if ($this->upload->do_upload('file_panduan')) {
+                $uploadData = $this->upload->data();
+                $data['file_panduan'] = $uploadData['file_name'];
+
+                // Hapus file lama jika ada saat edit
+                if ($id) {
+                    $old_row = $this->master_model->getDetailMapel($id);
+                    if ($old_row && !empty($old_row->file_panduan) && is_file($upload_path . $old_row->file_panduan)) {
+                        @unlink($upload_path . $old_row->file_panduan);
+                    }
+                }
+            } else {
+                $this->session->set_flashdata('alert-type', 'danger');
+                $this->session->set_flashdata('alert', 'Gagal mengunggah berkas panduan: ' . $this->upload->display_errors('', ''));
+                redirect($id ? 'master/mapelEdit/' . $id : 'master/mapelTambah');
+                return;
+            }
+        }
+
         if ($id) {
             $this->db->where('id_mapel', $id);
             $this->db->update($this->mapel, $data);
@@ -927,11 +964,134 @@ class Master extends MY_Controller
         ifPermissions('master_delete');
         $row = $this->master_model->getDetailMapel($id);
         if ($row) {
+            if (!empty($row->file_panduan) && is_file('./uploads/mapel_panduan/' . $row->file_panduan)) {
+                @unlink('./uploads/mapel_panduan/' . $row->file_panduan);
+            }
             $this->db->delete($this->mapel, ['id_mapel' => $id]);
             $this->activity_model->add(logged('name') . ' Menghapus Mapel: ' . $row->nama_mapel, logged('id'));
             $this->session->set_flashdata('alert-type', 'success');
             $this->session->set_flashdata('alert', 'Data Mapel berhasil dihapus');
         }
         redirect('master/mapel');
+    }
+
+    public function mapelUnduhPanduan($id)
+    {
+        ifPermissions('master_list');
+        $row = $this->master_model->getDetailMapel($id);
+        if (!$row || empty($row->file_panduan)) {
+            show_404();
+        }
+
+        $file_path = './uploads/mapel_panduan/' . $row->file_panduan;
+        if (!is_file($file_path)) {
+            $this->session->set_flashdata('alert-type', 'danger');
+            $this->session->set_flashdata('alert', 'Berkas panduan tidak ditemukan di server.');
+            redirect('master/mapel');
+            return;
+        }
+
+        $this->load->helper('download');
+        force_download($file_path, NULL);
+    }
+
+    public function mapelHapusPanduan($id)
+    {
+        ifPermissions('master_edit');
+        $row = $this->master_model->getDetailMapel($id);
+        if ($row && !empty($row->file_panduan)) {
+            $file_path = './uploads/mapel_panduan/' . $row->file_panduan;
+            if (is_file($file_path)) {
+                @unlink($file_path);
+            }
+            $this->db->where('id_mapel', $id);
+            $this->db->update($this->mapel, ['file_panduan' => NULL]);
+
+            $this->activity_model->add(logged('name') . ' Menghapus Berkas Panduan Mapel: ' . $row->nama_mapel, logged('id'));
+            $this->session->set_flashdata('alert-type', 'success');
+            $this->session->set_flashdata('alert', 'Berkas panduan mata pelajaran berhasil dihapus.');
+        }
+
+        redirect('master/mapelEdit/' . $id);
+    }
+
+    public function mapelPreviewPanduan($id)
+    {
+        ifPermissions('master_list');
+        header('Content-Type: application/json');
+
+        $row = $this->master_model->getDetailMapel($id);
+        if (!$row || empty($row->file_panduan)) {
+            echo json_encode(['status' => false, 'message' => 'Berkas panduan mata pelajaran belum diunggah.']);
+            return;
+        }
+
+        $file_path = './uploads/mapel_panduan/' . $row->file_panduan;
+        if (!is_file($file_path)) {
+            echo json_encode(['status' => false, 'message' => 'Berkas panduan tidak ditemukan di server.']);
+            return;
+        }
+
+        $file_size = filesize($file_path);
+        $units = ['B', 'KB', 'MB', 'GB'];
+        $pow = floor(($file_size ? log($file_size) : 0) / log(1024));
+        $pow = min($pow, count($units) - 1);
+        $size_str = round($file_size / pow(1024, $pow), 2) . ' ' . $units[$pow];
+
+        $ext = strtolower(pathinfo($row->file_panduan, PATHINFO_EXTENSION));
+        $extracted_text = $this->master_model->getPanduanMapelText($id);
+
+        $res = [
+            'status'        => true,
+            'id_mapel'      => (int)$row->id_mapel,
+            'nama_mapel'    => $row->nama_mapel,
+            'file_panduan'  => $row->file_panduan,
+            'ext'           => $ext,
+            'size'          => $size_str,
+            'text_content'  => $extracted_text,
+            'download_url'  => url('master/mapelUnduhPanduan/' . $row->id_mapel),
+            'view_file_url' => url('master/mapelLihatPanduanFile/' . $row->id_mapel)
+        ];
+
+        $json = defined('JSON_INVALID_UTF8_SUBSTITUTE') 
+            ? json_encode($res, JSON_INVALID_UTF8_SUBSTITUTE) 
+            : json_encode($res);
+
+        if ($json === false) {
+            $res['text_content'] = '(Format karakter teks tidak kompatibel dengan JSON).';
+            $json = json_encode($res);
+        }
+
+        echo $json;
+        return;
+    }
+
+    public function mapelLihatPanduanFile($id)
+    {
+        ifPermissions('master_list');
+        $row = $this->master_model->getDetailMapel($id);
+        if (!$row || empty($row->file_panduan)) {
+            show_404();
+        }
+
+        $file_path = './uploads/mapel_panduan/' . $row->file_panduan;
+        if (!is_file($file_path)) {
+            show_404();
+        }
+
+        $ext = strtolower(pathinfo($row->file_panduan, PATHINFO_EXTENSION));
+        $mime_types = [
+            'pdf'  => 'application/pdf',
+            'txt'  => 'text/plain; charset=utf-8',
+            'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        ];
+        $mime = isset($mime_types[$ext]) ? $mime_types[$ext] : 'application/octet-stream';
+
+        header('Content-Type: ' . $mime);
+        header('Content-Disposition: inline; filename="' . basename($row->file_panduan) . '"');
+        header('Content-Length: ' . filesize($file_path));
+        readfile($file_path);
+        exit;
     }
 }

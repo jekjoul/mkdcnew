@@ -17,7 +17,7 @@ class GoogleAI_Helper
     /**
      * Generate structured learning agenda based on class, subject and Indonesian curriculum
      */
-    public function generateAgenda($subjectName, $classLevel, $meetingsCount, $modulListStr = "")
+    public function generateAgenda($subjectName, $classLevel, $meetingsCount, $modulListStr = "", $atpContentStr = "", $panduanMapelStr = "")
     {
         @set_time_limit(180);
         @ini_set('max_execution_time', 180);
@@ -26,23 +26,37 @@ class GoogleAI_Helper
             return ['error' => 'API Key Google AI belum dikonfigurasikan di halaman Pengaturan API.'];
         }
 
+        $panduan_context = "";
+        if (!empty($panduanMapelStr)) {
+            $trimmed_panduan = substr($panduanMapelStr, 0, 8000);
+            $panduan_context = "\nSebagai pedoman standar dan analisis acuan utama, berikut adalah DOKUMEN PANDUAN MATA PELAJARAN '{$subjectName}':\n--- DOKUMEN PANDUAN MATA PELAJARAN ---\n{$trimmed_panduan}\n--- AKHIR DOKUMEN PANDUAN ---\nJadikan dokumen panduan mata pelajaran di atas sebagai pedoman standar penyusunan.\n";
+        }
+
+        $atp_context = "";
+        if (!empty($atpContentStr)) {
+            $trimmed_atp = substr($atpContentStr, 0, 8000);
+            $atp_context = "\nSebagai rujukan UTAMA Kurikulum Merdeka dan Alur Tujuan Pembelajaran (ATP) yang tersimpan di Google Drive / diunggah sebelumnya, Anda HARUS menyelaraskan secara ketat seluruh materi dan kegiatan pada setiap pertemuan harian dengan alur, bab, dan Tujuan Pembelajaran (TP) pada dokumen Alur Tujuan Pembelajaran (ATP) berikut:\n--- DOKUMEN ATP (GOOGLE DRIVE) ---\n{$trimmed_atp}\n--- AKHIR DOKUMEN ATP ---\nPastikan topik materi, urutan bab/TP, serta kedalaman pembahasan di setiap pertemuan (pertemuan 1 s.d. {$meetingsCount}) mengikuti urutan alur pembelajaran pada dokumen ATP tersebut secara runtut, logis, dan konsisten.\n";
+        }
+
         $rpp_context = "";
         if (!empty($modulListStr)) {
-            $rpp_context = "\nSebagai acuan wajib, Anda HARUS menyelaraskan topik materi pertemuan harian dengan daftar Rencana Pelaksanaan Pembelajaran (RPP) / Modul Ajar berikut yang sudah disusun sebelumnya:\n--- DAFTAR MODUL AJAR (RPP) ---\n{$modulListStr}\n--- AKHIR DAFTAR ---\nPastikan agenda pertemuan harian memetakan pembahasan di atas secara sinkron.\n";
+            $rpp_context = "\nSebagai acuan pendukung, berikut adalah daftar Modul Ajar (RPP) yang sudah disusun sebelumnya:\n--- DAFTAR MODUL AJAR (RPP) ---\n{$modulListStr}\n--- AKHIR DAFTAR ---\nPastikan agenda pertemuan harian memetakan pembahasan di atas secara sinkron.\n";
         }
 
         $prompt = "Anda adalah pakar kurikulum nasional Indonesia (Kurikulum Merdeka). "
                 . "Buatlah silabus rencana pertemuan pembelajaran yang teratur dan berurutan untuk mata pelajaran '{$subjectName}' "
                 . "pada tingkat kelas '{$classLevel}' (sesuaikan dengan Fase kurikulum merdeka saat ini di Indonesia). "
                 . "Sediakan tepat sebanyak {$meetingsCount} pertemuan pembelajaran. "
+                . $panduan_context
+                . $atp_context
                 . $rpp_context
                 . "\nKeluaran HARUS berupa JSON array of objects yang valid tanpa markdown code block formatting (hanya raw JSON string). "
                 . "Setiap object harus memiliki atribut: "
                 . "1. 'pertemuan' (integer, urutan pertemuan dari 1 sampai {$meetingsCount}) "
-                . "2. 'materi' (string, ringkasan materi pelajaran yang diajarkan. Rumuskan materi secara interaktif, kreatif, sebutkan aplikasi penerapannya di dunia nyata, serta wajib sertakan 1 contoh judul/topik video pembelajaran YouTube yang relevan untuk ditonton, maksimal 250 karakter) "
-                . "3. 'kegiatan' (string, ringkasan metode/kegiatan belajar mengajar aktif dan interaktif, praktikum, diskusi kelompok, atau simulasi nyata yang dipraktikkan murid di kelas, maksimal 400 karakter). "
+                . "2. 'materi' (string, ringkasan materi pelajaran yang diajarkan berpatokan pada dokumen ATP. Rumuskan materi secara interaktif, kreatif, sebutkan aplikasi penerapannya di dunia nyata, serta wajib sertakan 1 contoh judul/topik video pembelajaran YouTube yang relevan untuk ditonton, maksimal 250 karakter) "
+                . "3. 'kegiatan' (string, ringkasan metode/kegiatan belajar mengajar aktif dan interaktif, praktikum, diskusi kelompok, atau simulasi nyata yang dipraktikkan murid di kelas berpatokan pada dokumen ATP, maksimal 400 karakter). "
                 . "PENTING: Di dalam seluruh isi data materi dan kegiatan, hindari penggunaan istilah/kata 'peserta didik', ganti/gunakan kata 'murid' sebagai gantinya. "
-                . "Pastikan urutan materi logis dan bermakna.";
+                . "Pastikan urutan materi logis dan bermakna berlandaskan ATP.";
 
         $url = "https://generativelanguage.googleapis.com/v1beta/models/{$this->model}:generateContent?key=" . $this->api_key;
 

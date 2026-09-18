@@ -110,6 +110,37 @@ class Perangkat_pembelajaran_model extends MY_Model
         ])->row();
     }
 
+    public function getAtpTextByMapel($id_pembelajaran_mapel)
+    {
+        $perangkat = $this->getPerangkatByMapel($id_pembelajaran_mapel);
+        if (!$perangkat || empty($perangkat->file_atp)) {
+            return '';
+        }
+
+        $atp_path = './uploads/perangkat_pembelajaran/' . $perangkat->file_atp;
+        $temp_atp = false;
+
+        if (!is_file($atp_path) && !empty($perangkat->atp_drive_file_id)) {
+            $atp_path = sys_get_temp_dir() . '/atp_agenda_' . time() . '_' . $perangkat->file_atp;
+            $ci =& get_instance();
+            $ci->load->library('GoogleDrive_Helper');
+            $ci->googledrive_helper->downloadGoogleFile($perangkat->atp_drive_file_id, $atp_path);
+            $temp_atp = true;
+        }
+
+        $atp_text = '';
+        if (is_file($atp_path)) {
+            $ci =& get_instance();
+            $ci->load->library('GoogleAI_Helper');
+            $atp_text = $ci->googleai_helper->extractDocxText($atp_path);
+            if ($temp_atp && is_file($atp_path)) {
+                @unlink($atp_path);
+            }
+        }
+
+        return $atp_text;
+    }
+
     public function getAgendaByMapel($id_pembelajaran_mapel)
     {
         $this->db->order_by('tanggal', 'ASC');

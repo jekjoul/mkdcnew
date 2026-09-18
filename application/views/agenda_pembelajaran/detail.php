@@ -621,12 +621,21 @@
                     <h6 class="fw-bold text-primary-900 mb-8">Konfirmasi Generate Agenda Pembelajaran</h6>
                 </div>
                 
-                <div class="alert alert-success bg-success-50 border-success-200 radius-8 p-16 mb-16 text-sm text-success-900 d-flex align-items-start gap-2">
-                    <iconify-icon icon="solar:info-circle-bold" class="text-xl text-success-600 flex-shrink-0 mt-2"></iconify-icon>
-                    <div>
-                        Agenda harian pembelajaran akan dibuat oleh AI berdasarkan CP, ATP dan Modul Pembelajaran yang telah dibuat sebelumnya.
+                <?php if (isset($perangkat) && !empty($perangkat->file_atp)): ?>
+                    <div class="alert alert-success bg-success-50 border-success-200 radius-8 p-16 mb-16 text-sm text-success-900 d-flex align-items-start gap-2">
+                        <iconify-icon icon="solar:check-circle-bold" class="text-xl text-success-600 flex-shrink-0 mt-2"></iconify-icon>
+                        <div>
+                            <strong>Dokumen ATP Terdeteksi:</strong> Berkas <code><?php echo html_escape($perangkat->file_atp); ?></code> di Google Drive akan dibaca oleh Google AI (Gemini) sebagai rujukan utama alur materi &amp; kegiatan KBM harian.
+                        </div>
                     </div>
-                </div>
+                <?php else: ?>
+                    <div class="alert alert-warning bg-warning-50 border-warning-200 radius-8 p-16 mb-16 text-sm text-warning-900 d-flex align-items-start gap-2">
+                        <iconify-icon icon="solar:info-circle-bold" class="text-xl text-warning-600 flex-shrink-0 mt-2"></iconify-icon>
+                        <div>
+                            <strong>Catatan Dokumen ATP:</strong> Berkas ATP belum diunggah di Berkas Perangkat. AI akan menyusun agenda berdasarkan standar Kurikulum Merdeka umum. <em>(Disarankan mengunggah berkas ATP terlebih dahulu di menu Perangkat Pembelajaran agar penyusunan agenda presisi sesuai ATP Anda).</em>
+                        </div>
+                    </div>
+                <?php endif; ?>
 
                 <div id="aiGeneratingStatus" class="d-none text-center p-20 bg-neutral-100 radius-8 mt-16 border">
                     <div class="spinner-border text-success mb-12" role="status" style="width: 2.5rem; height: 2.5rem;">

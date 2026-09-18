@@ -128,4 +128,43 @@ class Master_model extends MY_Model
         $count = $this->db->count_all_results($this->jenis_sarana);
         return $count;
     }
+
+    public function ensureMapelPanduanColumns()
+    {
+        if (!$this->db->field_exists('file_panduan', 'mapel')) {
+            $this->db->query("ALTER TABLE `mapel` ADD COLUMN `file_panduan` VARCHAR(255) NULL DEFAULT NULL AFTER `status`");
+        }
+    }
+
+    public function getPanduanMapelText($id_mapel)
+    {
+        $mapel = $this->getDetailMapel($id_mapel);
+        if (!$mapel || empty($mapel->file_panduan)) {
+            return '';
+        }
+
+        $file_path = './uploads/mapel_panduan/' . $mapel->file_panduan;
+        if (!is_file($file_path)) {
+            return '';
+        }
+
+        $ext = strtolower(pathinfo($mapel->file_panduan, PATHINFO_EXTENSION));
+        if ($ext === 'docx') {
+            $ci =& get_instance();
+            $ci->load->library('GoogleAI_Helper');
+            $text = $ci->googleai_helper->extractDocxText($file_path);
+            if (function_exists('mb_convert_encoding')) {
+                return mb_convert_encoding($text, 'UTF-8', 'UTF-8, ISO-8859-1, ASCII');
+            }
+            return $text;
+        } elseif ($ext === 'txt') {
+            $text = @file_get_contents($file_path) ?: '';
+            if (function_exists('mb_convert_encoding')) {
+                return mb_convert_encoding($text, 'UTF-8', 'UTF-8, ISO-8859-1, ASCII');
+            }
+            return $text;
+        }
+
+        return '(Berkas berformat .' . strtoupper($ext) . '. Pratinjau teks langsung tidak tersedia untuk tipe berkas ini. Silakan unduh berkas untuk membaca selengkapnya).';
+    }
 }
