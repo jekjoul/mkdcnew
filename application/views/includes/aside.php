@@ -144,7 +144,7 @@
 
                 <?php if (hasPermissions('perangkat_pembelajaran_list') || hasPermissions('menu_perangkat_guru')): ?>
                     <li class="menu-theme-purple">
-                        <a href="<?php echo url('perangkat_pembelajaran') ?>">
+                        <a href="<?php echo url('guru/perangkat') ?>">
                             <span class="menu-icon-box"><iconify-icon icon="solar:document-add-linear"></iconify-icon></span>
                             <span>Perangkat Pembelajaran</span>
                         </a>

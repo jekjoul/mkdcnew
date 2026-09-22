@@ -3,8 +3,14 @@
 
 <div class="dashboard-main-body">
     <div class="card">
-        <div class="card-header bg-warning-900">
-            <h6 class="text-light mb-0">Perangkat Pembelajaran Saya</h6>
+        <div class="card-header d-flex justify-content-between align-items-center bg-warning-900">
+            <h6 class="text-light mb-0"><?php echo !empty($is_nonaktif) ? 'Perangkat Pembelajaran Tidak Aktif Saya' : 'Perangkat Pembelajaran Saya'; ?></h6>
+            <div>
+                <a href="<?php echo url(!empty($is_nonaktif) ? 'guru/perangkat' : 'guru/perangkat?status=nonaktif') ?>" class="btn btn-sm btn-warning-600 text-light radius-8 px-12 py-8 d-flex align-items-center gap-2">
+                    <iconify-icon icon="<?php echo !empty($is_nonaktif) ? 'solar:arrow-left-linear' : 'solar:archive-linear'; ?>" class="text-lg"></iconify-icon>
+                    <?php echo !empty($is_nonaktif) ? 'Kembali ke Aktif' : 'Data Tidak Aktif'; ?>
+                </a>
+            </div>
         </div>
         <div class="card-body">
             <!-- TAMPILAN DESKTOP (Tabel) -->

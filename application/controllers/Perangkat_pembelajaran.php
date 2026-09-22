@@ -23,6 +23,38 @@ class Perangkat_pembelajaran extends MY_Controller
         $this->loadPerangkatList('Nonaktif');
     }
 
+    private function resolveCurrentPtk($user)
+    {
+        if (!$user) {
+            return null;
+        }
+
+        if (!empty($user->id_ptk)) {
+            $ptk = $this->db->get_where('ptk', ['id_ptk' => (int) $user->id_ptk])->row();
+            if ($ptk) {
+                return $ptk;
+            }
+        }
+
+        $ptk = null;
+        if (!empty($user->email)) {
+            $this->db->where('LOWER(email)', strtolower($user->email));
+            $ptk = $this->db->get('ptk')->row();
+        }
+
+        if (!$ptk && !empty($user->name)) {
+            $this->db->where('LOWER(nama_ptk)', strtolower($user->name));
+            $ptk = $this->db->get('ptk')->row();
+        }
+
+        if ($ptk) {
+            $this->db->where('id', (int) $user->id);
+            $this->db->update('users', ['id_ptk' => $ptk->id_ptk]);
+        }
+
+        return $ptk;
+    }
+
     private function loadPerangkatList($status_tahun)
     {
         $is_nonaktif = $status_tahun !== 'Aktif';
@@ -32,10 +64,11 @@ class Perangkat_pembelajaran extends MY_Controller
         $this->page_data['page']->subtitleUrl = $is_nonaktif ? 'perangkat_pembelajaran/nonaktif' : 'perangkat_pembelajaran';
         $this->page_data['page']->icon = 'solar:document-add-linear';
 
-        // Deteksi apakah yang login adalah Guru biasa (tidak memiliki akses penuh pembelajaran_list)
+        // Deteksi apakah yang login adalah Guru atau Admin
         $userId = logged('id');
         $user = $this->db->get_where('users', ['id' => $userId])->row();
-        $ptk_id = $user ? (int) $user->id_ptk : 0;
+        $ptk = $this->resolveCurrentPtk($user);
+        $ptk_id = $ptk ? (int) $ptk->id_ptk : 0;
 
         $user_roles = [];
         foreach ($this->db->get_where('user_roles', ['user_id' => $userId])->result() as $ur) {
@@ -44,7 +77,13 @@ class Perangkat_pembelajaran extends MY_Controller
                 $user_roles[] = strtolower((string) $r_row->title);
             }
         }
-        $is_admin = in_array('admin', $user_roles, true) || logged('role') == 1 || hasPermissions('pembelajaran_list');
+        $is_admin = in_array('admin', $user_roles, true) || in_array('administrator', $user_roles, true) || in_array('superadmin', $user_roles, true) || logged('role') == 1;
+
+        // Jika user adalah Guru dan bukan Admin utama, alihkan langsung ke portal guru agar hanya melihat perangkat miliknya
+        if (!$is_admin && $ptk_id > 0) {
+            redirect($is_nonaktif ? 'guru/perangkat?status=nonaktif' : 'guru/perangkat');
+            return;
+        }
 
         if (!$is_admin && $ptk_id > 0) {
             $this->page_data['items'] = $this->perangkat_model->getGuruItems($ptk_id, $status_tahun);

@@ -97,9 +97,13 @@ class Guru extends MY_Controller
             return $this->notLinked();
         }
 
-        $this->setPage('Portal Guru', 'Perangkat Pembelajaran', 'guru/perangkat', 'solar:document-add-linear');
+        $status_tahun = $this->input->get('status') === 'nonaktif' ? 'Nonaktif' : 'Aktif';
+        $is_nonaktif = $status_tahun !== 'Aktif';
+
+        $this->setPage('Portal Guru', $is_nonaktif ? 'Perangkat Pembelajaran Tidak Aktif' : 'Perangkat Pembelajaran', 'guru/perangkat', 'solar:document-add-linear');
         $this->page_data['ptk'] = $ptk;
-        $this->page_data['items'] = $this->perangkat_model->getGuruItems($ptk->id_ptk);
+        $this->page_data['items'] = $this->perangkat_model->getGuruItems($ptk->id_ptk, $status_tahun);
+        $this->page_data['is_nonaktif'] = $is_nonaktif;
         $this->load->view('guru/perangkat', $this->page_data);
     }
 
