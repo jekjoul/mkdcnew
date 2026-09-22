@@ -132,6 +132,10 @@
                                             <span class="badge bg-success-100 text-success-600 px-12 py-6 radius-6 text-xs fw-bold">
                                                 <iconify-icon icon="solar:check-circle-bold" class="align-middle me-1"></iconify-icon> AKTIF
                                             </span>
+                                        <?php elseif (!empty($h->is_expired)): ?>
+                                            <span class="badge bg-neutral-200 text-secondary-600 px-12 py-6 radius-6 text-xs fw-bold" title="Rentang masa efektif jadwal telah lewat">
+                                                <iconify-icon icon="solar:archive-bold" class="align-middle me-1"></iconify-icon> ARSIP (KADALUARSA)
+                                            </span>
                                         <?php elseif ($h->status === 'Draft'): ?>
                                             <span class="badge bg-warning-100 text-warning-700 px-12 py-6 radius-6 text-xs fw-bold">
                                                 <iconify-icon icon="solar:document-add-bold" class="align-middle me-1"></iconify-icon> DRAFT
@@ -165,6 +169,13 @@
                                                     <iconify-icon icon="solar:eye-bold" class="me-1"></iconify-icon> Lihat
                                                 </a>
                                                 <button type="button" class="btn btn-warning-600 text-white btn-sm px-10 py-6 radius-6 text-xs fw-semibold" data-bs-toggle="modal" data-bs-target="#modalSalinVersi<?php echo $h->id_jadwal_header ?>" title="Duplikat ke Draft Baru untuk Mengedit">
+                                                    <iconify-icon icon="solar:copy-bold" class="me-1"></iconify-icon> Salin ke Draft
+                                                </button>
+                                            <?php elseif (!empty($h->is_expired)): ?>
+                                                <a href="<?php echo url('jadwal_pelajaran/semua/' . $h->id_jadwal_header) ?>" class="btn btn-outline-secondary btn-sm px-10 py-6 radius-6 text-xs fw-semibold" title="Lihat Arsip Jadwal (Read-Only)">
+                                                    <iconify-icon icon="solar:eye-bold" class="me-1"></iconify-icon> Lihat Arsip
+                                                </a>
+                                                <button type="button" class="btn btn-warning-600 text-white btn-sm px-10 py-6 radius-6 text-xs fw-semibold" data-bs-toggle="modal" data-bs-target="#modalSalinVersi<?php echo $h->id_jadwal_header ?>" title="Duplikat ke Draft Baru">
                                                     <iconify-icon icon="solar:copy-bold" class="me-1"></iconify-icon> Salin ke Draft
                                                 </button>
                                             <?php else: ?>

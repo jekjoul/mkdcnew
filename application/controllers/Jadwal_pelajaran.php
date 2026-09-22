@@ -58,8 +58,10 @@ class Jadwal_pelajaran extends MY_Controller
             }
             $this->db->order_by('FIELD(h.status, "Aktif", "Draft", "Nonaktif")', '', false);
             $this->db->order_by('h.tanggal_mulai_efektif', 'DESC');
-            $headers_query = $this->db->get();
             $headers = ($headers_query && is_object($headers_query)) ? $headers_query->result() : [];
+            foreach ($headers as $h) {
+                $h->is_expired = $this->isHeaderExpired($h);
+            }
         }
 
         $this->page_data['pembelajaran'] = $pembelajaran;
@@ -194,6 +196,29 @@ class Jadwal_pelajaran extends MY_Controller
         redirect('jadwal_pelajaran/semua/' . $new_id);
     }
 
+    public function isHeaderExpired($header)
+    {
+        if (!$header || !is_object($header)) {
+            return false;
+        }
+
+        if ($header->status === 'Aktif') {
+            return false;
+        }
+
+        $today = date('Y-m-d');
+
+        if (!empty($header->tanggal_akhir_efektif) && $header->tanggal_akhir_efektif < $today) {
+            return true;
+        }
+
+        if ($header->status === 'Nonaktif' && !empty($header->tanggal_mulai_efektif) && $header->tanggal_mulai_efektif < $today) {
+            return true;
+        }
+
+        return false;
+    }
+
     public function aktifkan_versi($id_jadwal_header)
     {
         postAllowed();
@@ -203,6 +228,13 @@ class Jadwal_pelajaran extends MY_Controller
 
         if (!$target) {
             show_404();
+        }
+
+        if ($this->isHeaderExpired($target)) {
+            $this->session->set_flashdata('alert-type', 'danger');
+            $this->session->set_flashdata('alert', 'Gagal! Versi jadwal "' . html_escape($target->nama_jadwal) . '" tidak dapat diaktifkan kembali karena rentang waktu efektifnya sudah lewat (arsip).');
+            redirect('jadwal_pelajaran');
+            return;
         }
 
         $tgl_mulai_target = !empty($target->tanggal_mulai_efektif) ? $target->tanggal_mulai_efektif : date('Y-m-d');
@@ -318,8 +350,11 @@ class Jadwal_pelajaran extends MY_Controller
         $teachers_query = $this->db->where('status_keaktifan', 'Aktif')->order_by('nama_ptk', 'ASC')->get('ptk');
         $teachers = ($teachers_query && is_object($teachers_query)) ? $teachers_query->result() : [];
 
+        $is_expired = $this->isHeaderExpired($header);
+
         $this->page_data['header'] = $header;
-        $this->page_data['is_locked'] = ($header->status === 'Aktif');
+        $this->page_data['is_locked'] = ($header->status === 'Aktif' || $is_expired);
+        $this->page_data['is_expired'] = $is_expired;
         $this->page_data['id_jadwal_header'] = $id_jadwal_header;
         $this->page_data['hari'] = $this->hari;
         $this->page_data['settings'] = $settings;
@@ -395,10 +430,10 @@ class Jadwal_pelajaran extends MY_Controller
         $header = ($header_query && is_object($header_query)) ? $header_query->row() : null;
         if (!$header) show_404();
 
-        // Validasi Proteksi: Jadwal Aktif tidak boleh diedit langsung
-        if ($header->status === 'Aktif') {
+        // Validasi Proteksi: Jadwal Aktif atau Expired tidak boleh diedit langsung
+        if ($header->status === 'Aktif' || $this->isHeaderExpired($header)) {
             $this->session->set_flashdata('alert-type', 'danger');
-            $this->session->set_flashdata('alert', 'Versi Jadwal yang sedang Aktif/Efektif terkunci (Read-Only). Untuk membuat perubahan, silakan gunakan tombol "Duplikat ke Draft Baru".');
+            $this->session->set_flashdata('alert', 'Versi Jadwal yang sedang Aktif/Arsip terkunci (Read-Only). Untuk membuat perubahan, silakan gunakan tombol "Duplikat ke Draft Baru".');
             redirect('jadwal_pelajaran/semua/' . $id_jadwal_header);
             return;
         }

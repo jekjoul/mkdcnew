@@ -457,16 +457,22 @@ foreach ($hari as $h) {
         </div>
     <?php endif; ?>
 
-    <!-- Banner Peringatan Jika Jadwal Terkunci (Aktif) -->
+    <!-- Banner Peringatan Jika Jadwal Terkunci (Aktif / Arsip Kadaluarsa) -->
     <?php if (!empty($is_locked)): ?>
         <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between p-16 radius-12 mb-24 border-0 shadow-xs gap-3">
             <div class="d-flex align-items-center gap-3">
                 <div class="w-40-px h-40-px rounded-circle bg-warning-100 text-warning-700 d-flex align-items-center justify-content-center flex-shrink-0">
-                    <iconify-icon icon="solar:lock-bold" class="text-2xl"></iconify-icon>
+                    <iconify-icon icon="<?php echo !empty($is_expired) ? 'solar:archive-bold' : 'solar:lock-bold'; ?>" class="text-2xl"></iconify-icon>
                 </div>
                 <div>
-                    <h6 class="text-md fw-bold mb-1 text-warning-900">Versi Jadwal Sedang Aktif / Efektif (Terkunci)</h6>
-                    <p class="text-xs text-warning-800 mb-0">Susunan slot pada jadwal aktif terkunci (tidak bisa di-drag & drop) demi menjaga konsistensi agenda & presensi pembelajaran. Untuk mengubah susunan jadwal, silakan duplikat menjadi <strong>Draft Baru</strong>.</p>
+                    <h6 class="text-md fw-bold mb-1 text-warning-900">
+                        <?php echo !empty($is_expired) ? 'Versi Jadwal Kadaluarsa (Arsip Read-Only)' : 'Versi Jadwal Sedang Aktif / Efektif (Terkunci)'; ?>
+                    </h6>
+                    <p class="text-xs text-warning-800 mb-0">
+                        <?php echo !empty($is_expired) 
+                            ? 'Rentang masa efektif jadwal ini sudah lewat sehingga bersifat arsip dan tidak dapat diaktifkan kembali. Untuk menggunakan susunan slot ini pada periode baru, silakan duplikat menjadi <strong>Draft Baru</strong>.' 
+                            : 'Susunan slot pada jadwal aktif terkunci (tidak bisa di-drag & drop) demi menjaga konsistensi agenda & presensi pembelajaran. Untuk mengubah susunan jadwal, silakan duplikat menjadi <strong>Draft Baru</strong>.'; ?>
+                    </p>
                 </div>
             </div>
             <div>
