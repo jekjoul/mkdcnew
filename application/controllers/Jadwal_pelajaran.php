@@ -58,6 +58,7 @@ class Jadwal_pelajaran extends MY_Controller
             }
             $this->db->order_by('FIELD(h.status, "Aktif", "Draft", "Nonaktif")', '', false);
             $this->db->order_by('h.tanggal_mulai_efektif', 'DESC');
+            $headers_query = $this->db->get();
             $headers = ($headers_query && is_object($headers_query)) ? $headers_query->result() : [];
             foreach ($headers as $h) {
                 $h->is_expired = $this->isHeaderExpired($h);
