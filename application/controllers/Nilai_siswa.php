@@ -434,5 +434,697 @@ class Nilai_siswa extends MY_Controller
                 'extra_uh' => ['type' => 'TEXT', 'null' => true],
             ]);
         }
+
+        // Tabel Setting Rapor PTS per Pembelajaran (Tanggal Cetak, Tempat Terbit)
+        if (!$this->db->table_exists('rapor_pts_setting')) {
+            $this->dbforge->add_field([
+                'id_rapor_setting' => ['type' => 'INT', 'constraint' => 11, 'auto_increment' => true],
+                'id_pembelajaran' => ['type' => 'INT', 'constraint' => 11],
+                'tempat_terbit' => ['type' => 'VARCHAR', 'constraint' => 100, 'default' => 'Ciamis'],
+                'tanggal_rapor' => ['type' => 'DATE', 'null' => true],
+                'created_at' => ['type' => 'DATETIME', 'null' => true],
+                'updated_at' => ['type' => 'DATETIME', 'null' => true],
+            ]);
+            $this->dbforge->add_key('id_rapor_setting', true);
+            $this->dbforge->add_key('id_pembelajaran');
+            $this->dbforge->create_table('rapor_pts_setting', true);
+        }
+
+        // Tabel Catatan & Ketidakhadiran Manual Siswa
+        if (!$this->db->table_exists('rapor_pts_siswa')) {
+            $this->dbforge->add_field([
+                'id_rapor_pts_siswa' => ['type' => 'INT', 'constraint' => 11, 'auto_increment' => true],
+                'id_pembelajaran' => ['type' => 'INT', 'constraint' => 11],
+                'id_siswa' => ['type' => 'INT', 'constraint' => 11],
+                'sakit' => ['type' => 'INT', 'constraint' => 11, 'default' => 0],
+                'izin' => ['type' => 'INT', 'constraint' => 11, 'default' => 0],
+                'alpa' => ['type' => 'INT', 'constraint' => 11, 'default' => 0],
+                'catatan_wali_kelas' => ['type' => 'TEXT', 'null' => true],
+                'created_at' => ['type' => 'DATETIME', 'null' => true],
+                'updated_at' => ['type' => 'DATETIME', 'null' => true],
+            ]);
+            $this->dbforge->add_key('id_rapor_pts_siswa', true);
+            $this->dbforge->add_key(['id_pembelajaran', 'id_siswa']);
+            $this->dbforge->create_table('rapor_pts_siswa', true);
+        }
+
+        // Tabel Catatan Manual Capaian Kompetensi Mapel Siswa
+        if (!$this->db->table_exists('rapor_pts_capaian')) {
+            $this->dbforge->add_field([
+                'id_rapor_capaian' => ['type' => 'INT', 'constraint' => 11, 'auto_increment' => true],
+                'id_pembelajaran' => ['type' => 'INT', 'constraint' => 11],
+                'id_pembelajaran_mapel' => ['type' => 'INT', 'constraint' => 11],
+                'id_siswa' => ['type' => 'INT', 'constraint' => 11],
+                'capaian_kompetensi' => ['type' => 'TEXT', 'null' => true],
+                'created_at' => ['type' => 'DATETIME', 'null' => true],
+                'updated_at' => ['type' => 'DATETIME', 'null' => true],
+            ]);
+            $this->dbforge->add_key('id_rapor_capaian', true);
+            $this->dbforge->add_key(['id_pembelajaran', 'id_pembelajaran_mapel', 'id_siswa']);
+            $this->dbforge->create_table('rapor_pts_capaian', true);
+        }
+    }
+
+    // ==========================================
+    // FITUR PENCETAKAN RAPOR TENGAH SEMESTER (PTS/STS)
+    // ==========================================
+
+    public function rapor_tengah_semester($id_pembelajaran = null)
+    {
+        ifPermissions('nilai_siswa_list');
+
+        $daftar_pembelajaran = $this->getPembelajaranListAktif();
+        if (empty($id_pembelajaran) && !empty($daftar_pembelajaran)) {
+            $id_pembelajaran = $daftar_pembelajaran[0]->id_pembelajaran;
+        }
+
+        $pembelajaran_selected = null;
+        $siswa_list = [];
+        $setting_rapor = null;
+        $mapel_list = [];
+        $rekap_input = [];
+
+        if (!empty($id_pembelajaran)) {
+            $pembelajaran_selected = $this->getPembelajaranFullDetail($id_pembelajaran);
+            if ($pembelajaran_selected) {
+                $siswa_list = $this->getSiswaPembelajaran($id_pembelajaran);
+                $mapel_list = $this->getMapelPembelajaran($id_pembelajaran);
+                $setting_rapor = $this->getSettingRaporPTS($id_pembelajaran, $pembelajaran_selected->kabupaten);
+
+                // Rekap status pengisian per siswa
+                foreach ($siswa_list as $s) {
+                    $row_catatan = $this->db->get_where('rapor_pts_siswa', [
+                        'id_pembelajaran' => (int) $id_pembelajaran,
+                        'id_siswa' => (int) $s->id_siswa
+                    ])->row();
+
+                    $cnt_capaian = $this->db->where([
+                        'id_pembelajaran' => (int) $id_pembelajaran,
+                        'id_siswa' => (int) $s->id_siswa,
+                    ])->where("capaian_kompetensi IS NOT NULL AND capaian_kompetensi != ''")->count_all_results('rapor_pts_capaian');
+
+                    $rekap_input[$s->id_siswa] = [
+                        'sakit' => $row_catatan ? $row_catatan->sakit : 0,
+                        'izin'  => $row_catatan ? $row_catatan->izin : 0,
+                        'alpa'  => $row_catatan ? $row_catatan->alpa : 0,
+                        'catatan_wali' => $row_catatan ? $row_catatan->catatan_wali_kelas : '',
+                        'jml_capaian_terisi' => $cnt_capaian,
+                    ];
+                }
+            }
+        }
+
+        $this->page_data['page']->title = 'Nilai Siswa';
+        $this->page_data['page']->titleUrl = 'nilai_siswa';
+        $this->page_data['page']->subtitle = 'Rapor Tengah Semester (PTS/STS)';
+        $this->page_data['page']->subtitleUrl = 'nilai_siswa/rapor_tengah_semester/' . $id_pembelajaran;
+        $this->page_data['page']->icon = 'solar:printer-bold';
+
+        $this->page_data['daftar_pembelajaran'] = $daftar_pembelajaran;
+        $this->page_data['id_pembelajaran']     = $id_pembelajaran;
+        $this->page_data['pembelajaran']        = $pembelajaran_selected;
+        $this->page_data['siswa_list']           = $siswa_list;
+        $this->page_data['mapel_list']           = $mapel_list;
+        $this->page_data['setting_rapor']        = $setting_rapor;
+        $this->page_data['rekap_input']          = $rekap_input;
+
+        $this->load->view('nilai_siswa/rapor_tengah_semester', $this->page_data);
+    }
+
+    public function simpan_setting_rapor($id_pembelajaran)
+    {
+        postAllowed();
+        $id_pembelajaran = (int) $id_pembelajaran;
+        $tempat_terbit = trim($this->input->post('tempat_terbit'));
+        $tanggal_rapor = $this->input->post('tanggal_rapor');
+
+        if (empty($tempat_terbit)) {
+            $tempat_terbit = 'Ciamis';
+        }
+        if (empty($tanggal_rapor)) {
+            $tanggal_rapor = date('Y-m-d');
+        }
+
+        $data = [
+            'id_pembelajaran' => $id_pembelajaran,
+            'tempat_terbit' => $tempat_terbit,
+            'tanggal_rapor' => $tanggal_rapor,
+            'updated_at' => date('Y-m-d H:i:s'),
+        ];
+
+        $existing = $this->db->get_where('rapor_pts_setting', ['id_pembelajaran' => $id_pembelajaran])->row();
+        if ($existing) {
+            $this->db->where('id_rapor_setting', $existing->id_rapor_setting);
+            $this->db->update('rapor_pts_setting', $data);
+        } else {
+            $data['created_at'] = date('Y-m-d H:i:s');
+            $this->db->insert('rapor_pts_setting', $data);
+        }
+
+        $this->session->set_flashdata('alert-type', 'success');
+        $this->session->set_flashdata('alert', 'Pengaturan tanggal cetak dan titimangsa berhasil disimpan');
+        redirect('nilai_siswa/rapor_tengah_semester/' . $id_pembelajaran);
+    }
+
+    public function input_rapor_siswa($id_pembelajaran, $id_siswa)
+    {
+        ifPermissions('nilai_siswa_list');
+        $id_pembelajaran = (int) $id_pembelajaran;
+        $id_siswa = (int) $id_siswa;
+
+        $pembelajaran = $this->getPembelajaranFullDetail($id_pembelajaran);
+        $siswa = $this->db->get_where('siswa', ['id_siswa' => $id_siswa])->row();
+        if (!$pembelajaran || !$siswa) {
+            show_404();
+        }
+
+        $mapel_list = $this->getMapelPembelajaran($id_pembelajaran);
+
+        // Ambil data nilai per mapel untuk siswa ini
+        $nilai_mapel = [];
+        foreach ($mapel_list as $m) {
+            $ns = $this->db->get_where('nilai_siswa', [
+                'id_pembelajaran_mapel' => (int) $m->id_pembelajaran_mapel,
+                'id_siswa' => $id_siswa,
+            ])->row();
+
+            // Capaian manual jika sudah tersimpan
+            $capaian = $this->db->get_where('rapor_pts_capaian', [
+                'id_pembelajaran' => $id_pembelajaran,
+                'id_pembelajaran_mapel' => (int) $m->id_pembelajaran_mapel,
+                'id_siswa' => $id_siswa,
+            ])->row();
+
+            $setting_mapel = $this->getSetting((int) $m->id_pembelajaran_mapel);
+            $nilai_formatif = $ns ? $ns->nilai_harian : null;
+            $nilai_psts = $ns ? $ns->nilai_psts : null;
+            $nilai_akhir = $this->hitungNilaiAkhirPTS($nilai_formatif, $nilai_psts, $setting_mapel);
+
+            $default_capaian = $this->generateDeskripsiCapaianDefault($m->nama_mapel, $nilai_akhir);
+
+            $nilai_mapel[] = [
+                'id_pembelajaran_mapel' => $m->id_pembelajaran_mapel,
+                'nama_mapel' => $m->nama_mapel,
+                'mapel_singkat' => $m->mapel_singkat,
+                'nama_guru' => $m->nama_ptk ?: '-',
+                'formatif' => $nilai_formatif,
+                'psts' => $nilai_psts,
+                'nilai_akhir' => $nilai_akhir,
+                'capaian_kompetensi' => ($capaian && $capaian->capaian_kompetensi !== null) ? $capaian->capaian_kompetensi : '',
+                'rekomendasi_capaian' => $default_capaian,
+            ];
+        }
+
+        // Ambil catatan & ketidakhadiran siswa
+        $catatan_siswa = $this->db->get_where('rapor_pts_siswa', [
+            'id_pembelajaran' => $id_pembelajaran,
+            'id_siswa' => $id_siswa,
+        ])->row();
+
+        // Default deskripsi karakter jika masih kosong
+        $default_catatan_wali = 'Ananda menunjukkan kedisiplinan dan rasa tanggung jawab yang tinggi di kelas. Prestasi belajar menunjukkan perkembangan positif, pertahankan motivasi belajar serta keaktifan untuk persiapan menghadapi penilaian akhir semester.';
+
+        $this->page_data['page']->title = 'Nilai Siswa';
+        $this->page_data['page']->titleUrl = 'nilai_siswa';
+        $this->page_data['page']->subtitle = 'Input Capaian & Absensi Rapor PTS';
+        $this->page_data['page']->subtitleUrl = 'nilai_siswa/input_rapor_siswa/' . $id_pembelajaran . '/' . $id_siswa;
+        $this->page_data['page']->icon = 'solar:pen-bold';
+
+        $this->page_data['pembelajaran']   = $pembelajaran;
+        $this->page_data['siswa']          = $siswa;
+        $this->page_data['nilai_mapel']    = $nilai_mapel;
+        $this->page_data['catatan_siswa']  = $catatan_siswa;
+        $this->page_data['default_catatan_wali'] = $default_catatan_wali;
+
+        $this->load->view('nilai_siswa/input_rapor_siswa', $this->page_data);
+    }
+
+    public function simpan_rapor_siswa($id_pembelajaran, $id_siswa)
+    {
+        postAllowed();
+        $id_pembelajaran = (int) $id_pembelajaran;
+        $id_siswa = (int) $id_siswa;
+
+        // 1. Simpan Catatan Wali Kelas dan Ketidakhadiran
+        $sakit = (int) $this->input->post('sakit');
+        $izin  = (int) $this->input->post('izin');
+        $alpa  = (int) $this->input->post('alpa');
+        $catatan_wali = trim((string) $this->input->post('catatan_wali_kelas'));
+
+        $data_siswa = [
+            'id_pembelajaran' => $id_pembelajaran,
+            'id_siswa' => $id_siswa,
+            'sakit' => max(0, $sakit),
+            'izin' => max(0, $izin),
+            'alpa' => max(0, $alpa),
+            'catatan_wali_kelas' => $catatan_wali,
+            'updated_at' => date('Y-m-d H:i:s'),
+        ];
+
+        $existing_cat = $this->db->get_where('rapor_pts_siswa', [
+            'id_pembelajaran' => $id_pembelajaran,
+            'id_siswa' => $id_siswa,
+        ])->row();
+
+        if ($existing_cat) {
+            $this->db->where('id_rapor_pts_siswa', $existing_cat->id_rapor_pts_siswa);
+            $this->db->update('rapor_pts_siswa', $data_siswa);
+        } else {
+            $data_siswa['created_at'] = date('Y-m-d H:i:s');
+            $this->db->insert('rapor_pts_siswa', $data_siswa);
+        }
+
+        // 2. Simpan Deskripsi Capaian Kompetensi Mapel
+        $capaian_inputs = $this->input->post('capaian');
+        if (is_array($capaian_inputs)) {
+            foreach ($capaian_inputs as $id_pembelajaran_mapel => $deskripsi) {
+                $id_pm = (int) $id_pembelajaran_mapel;
+                $deskripsi = trim((string) $deskripsi);
+
+                $data_cap = [
+                    'id_pembelajaran' => $id_pembelajaran,
+                    'id_pembelajaran_mapel' => $id_pm,
+                    'id_siswa' => $id_siswa,
+                    'capaian_kompetensi' => $deskripsi,
+                    'updated_at' => date('Y-m-d H:i:s'),
+                ];
+
+                $existing_cap = $this->db->get_where('rapor_pts_capaian', [
+                    'id_pembelajaran' => $id_pembelajaran,
+                    'id_pembelajaran_mapel' => $id_pm,
+                    'id_siswa' => $id_siswa,
+                ])->row();
+
+                if ($existing_cap) {
+                    $this->db->where('id_rapor_capaian', $existing_cap->id_rapor_capaian);
+                    $this->db->update('rapor_pts_capaian', $data_cap);
+                } else {
+                    $data_cap['created_at'] = date('Y-m-d H:i:s');
+                    $this->db->insert('rapor_pts_capaian', $data_cap);
+                }
+            }
+        }
+
+        $this->session->set_flashdata('alert-type', 'success');
+        $this->session->set_flashdata('alert', 'Capaian kompetensi dan ketidakhadiran siswa berhasil disimpan');
+        redirect('nilai_siswa/rapor_tengah_semester/' . $id_pembelajaran);
+    }
+
+    public function cetak_rapor_pts($id_pembelajaran, $id_siswa = null)
+    {
+        ifPermissions('nilai_siswa_list');
+        $id_pembelajaran = (int) $id_pembelajaran;
+        $pembelajaran = $this->getPembelajaranFullDetail($id_pembelajaran);
+        if (!$pembelajaran) {
+            show_404();
+        }
+
+        // Jika cetak untuk 1 siswa, pastikan id_pembelajaran tepat sesuai rombel tempat siswa terdaftar
+        if (!empty($id_siswa) && $id_siswa !== 'all') {
+            $siswa_id = (int) $id_siswa;
+            $in_pem = $this->db->get_where('pembelajaran_siswa', [
+                'id_pembelajaran' => $id_pembelajaran,
+                'peserta_didik_id' => $siswa_id
+            ])->row();
+
+            if (!$in_pem) {
+                $actual_pem = $this->db->select('p.id_pembelajaran')
+                    ->from('pembelajaran_siswa ps')
+                    ->join('pembelajaran p', 'p.id_pembelajaran = ps.id_pembelajaran')
+                    ->join('pembelajaran_tahun_pelajaran tp', 'tp.id_tahun_pelajaran = p.id_tahun_pelajaran')
+                    ->where('ps.peserta_didik_id', $siswa_id)
+                    ->where('tp.status', 'Aktif')
+                    ->order_by('p.id_pembelajaran', 'DESC')
+                    ->get()->row();
+                if ($actual_pem) {
+                    $id_pembelajaran = (int) $actual_pem->id_pembelajaran;
+                    $pembelajaran = $this->getPembelajaranFullDetail($id_pembelajaran);
+                }
+            }
+        }
+
+        // Kop Surat resmi sesuai lembaga
+        $kop_surat = $this->getKopSuratLembaga($pembelajaran->id_lembaga);
+
+        // Setting Rapor (Titimangsa & Tanggal)
+        $setting_rapor = $this->getSettingRaporPTS($id_pembelajaran, $pembelajaran->kabupaten);
+
+        // Wali Kelas (Nama bergelar dan NIY)
+        $wali_ptk = null;
+        if (!empty($pembelajaran->id_ptk_wali)) {
+            $wali_ptk = $this->db->get_where('ptk', ['id_ptk' => (int) $pembelajaran->id_ptk_wali])->row();
+        }
+
+        // Kepala Sekolah (Nama bergelar dan NIY)
+        $kepsek_ptk = null;
+        if (!empty($pembelajaran->id_ptk_kepsek)) {
+            $kepsek_ptk = $this->db->get_where('ptk', ['id_ptk' => (int) $pembelajaran->id_ptk_kepsek])->row();
+        }
+
+        // Fase Kurikulum Merdeka
+        $fase = $this->getFaseKurikulum($pembelajaran->nama_tingkat, $pembelajaran->tingkat_angka);
+
+        // Ambil Siswa yang akan dicetak (Satu siswa atau seluruh siswa kelas)
+        if (!empty($id_siswa) && $id_siswa !== 'all') {
+            $sq = $this->db->select('s.*')
+                ->from('siswa s')
+                ->join('pembelajaran_siswa ps', 'ps.peserta_didik_id = s.id_siswa')
+                ->where('ps.id_pembelajaran', $id_pembelajaran)
+                ->where('s.id_siswa', (int) $id_siswa)
+                ->get();
+            $siswa_query = ($sq && is_object($sq)) ? $sq->result() : [];
+        } else {
+            $sq = $this->db->select('s.*')
+                ->from('siswa s')
+                ->join('pembelajaran_siswa ps', 'ps.peserta_didik_id = s.id_siswa')
+                ->where('ps.id_pembelajaran', $id_pembelajaran)
+                ->order_by('s.nama_siswa', 'ASC')
+                ->get();
+            $siswa_query = ($sq && is_object($sq)) ? $sq->result() : [];
+        }
+
+        if (empty($siswa_query)) {
+            show_404();
+        }
+
+        $mapel_list = $this->getMapelPembelajaran($id_pembelajaran);
+
+        // Siapkan data cetak lengkap per siswa
+        $rapor_data = [];
+        foreach ($siswa_query as $s) {
+            $siswa_id = (int) $s->id_siswa;
+
+            // 1. Capaian Mata Pelajaran (Tabel A)
+            $mapel_scores = [];
+            foreach ($mapel_list as $m) {
+                $ns = $this->db->get_where('nilai_siswa', [
+                    'id_pembelajaran_mapel' => (int) $m->id_pembelajaran_mapel,
+                    'id_siswa' => $siswa_id,
+                ])->row();
+
+                $cap = $this->db->get_where('rapor_pts_capaian', [
+                    'id_pembelajaran' => $id_pembelajaran,
+                    'id_pembelajaran_mapel' => (int) $m->id_pembelajaran_mapel,
+                    'id_siswa' => $siswa_id,
+                ])->row();
+
+                $setting_mapel = $this->getSetting((int) $m->id_pembelajaran_mapel);
+                $formatif = $ns ? $ns->nilai_harian : null;
+                $psts = $ns ? $ns->nilai_psts : null;
+                $nilai_akhir = $this->hitungNilaiAkhirPTS($formatif, $psts, $setting_mapel);
+
+                $deskripsi = ($cap && !empty($cap->capaian_kompetensi)) 
+                    ? $cap->capaian_kompetensi 
+                    : $this->generateDeskripsiCapaianDefault($m->nama_mapel, $nilai_akhir);
+
+                $mapel_scores[] = [
+                    'nama_mapel' => $m->nama_mapel,
+                    'mapel_singkat' => $m->mapel_singkat,
+                    'formatif' => ($formatif !== null) ? round((float)$formatif) : '-',
+                    'psts' => ($psts !== null) ? round((float)$psts) : '-',
+                    'nilai_akhir' => ($nilai_akhir !== null) ? round((float)$nilai_akhir) : '-',
+                    'capaian_kompetensi' => $deskripsi,
+                ];
+            }
+
+            // 2. Ekstrakurikuler Siswa (Tabel B)
+            $ekskul_rows = $this->db->select('e.nama_ekskul, es.nilai, es.catatan')
+                ->from('ekstrakurikuler_siswa es')
+                ->join('ekstrakurikuler e', 'e.id_ekskul = es.id_ekskul')
+                ->where('es.id_siswa', $siswa_id)
+                ->where('e.id_tahun_pelajaran', (int) $pembelajaran->id_tahun_pelajaran)
+                ->get()->result();
+
+            // 3. Catatan & Ketidakhadiran (Tabel C & D)
+            $cat_row = $this->db->get_where('rapor_pts_siswa', [
+                'id_pembelajaran' => $id_pembelajaran,
+                'id_siswa' => $siswa_id,
+            ])->row();
+
+            $sakit = $cat_row ? (int) $cat_row->sakit : 0;
+            $izin  = $cat_row ? (int) $cat_row->izin : 0;
+            $alpa  = $cat_row ? (int) $cat_row->alpa : 0;
+            $catatan_wali = ($cat_row && !empty($cat_row->catatan_wali_kelas))
+                ? $cat_row->catatan_wali_kelas
+                : 'Ananda menunjukkan kedisiplinan dan rasa tanggung jawab yang tinggi di kelas. Prestasi belajar menunjukkan perkembangan positif, pertahankan fokus belajar serta keaktifan berorganisasi untuk persiapan menghadapi penilaian akhir semester.';
+
+            $rapor_data[] = [
+                'siswa' => $s,
+                'mapel_scores' => $mapel_scores,
+                'ekskul' => $ekskul_rows,
+                'absensi' => [
+                    'sakit' => $sakit,
+                    'izin' => $izin,
+                    'alpa' => $alpa,
+                ],
+                'catatan_wali' => $catatan_wali,
+            ];
+        }
+
+        // Format nama & NIY Kepala Sekolah & Wali Kelas
+        $nama_kepsek = $this->formatNamaGelar($kepsek_ptk);
+        $niy_kepsek  = $this->formatNiy($kepsek_ptk);
+        $nama_wali   = $this->formatNamaGelar($wali_ptk);
+        $niy_wali    = $this->formatNiy($wali_ptk);
+
+        // Format tanggal titimangsa Indonesia
+        $tgl_indo = $this->formatTanggalIndo($setting_rapor->tanggal_rapor);
+
+        $this->page_data['pembelajaran']  = $pembelajaran;
+        $this->page_data['kop_surat']     = $kop_surat;
+        $this->page_data['setting_rapor'] = $setting_rapor;
+        $this->page_data['fase']          = $fase;
+        $this->page_data['nama_kepsek']   = $nama_kepsek;
+        $this->page_data['niy_kepsek']    = $niy_kepsek;
+        $this->page_data['nama_wali']     = $nama_wali;
+        $this->page_data['niy_wali']      = $niy_wali;
+        $this->page_data['tanggal_rapor_indo'] = $tgl_indo;
+        $this->page_data['rapor_data']    = $rapor_data;
+        $this->page_data['is_batch']      = empty($id_siswa) || $id_siswa === 'all';
+
+        $this->load->view('nilai_siswa/cetak_rapor_pts', $this->page_data);
+    }
+
+    // ==========================================
+    // HELPER METHODS
+    // ==========================================
+
+    private function getPembelajaranListAktif()
+    {
+        $this->db->select('p.id_pembelajaran, l.nama_lembaga, l.nama_lembaga_singkat, t.nama_tingkat, t.tingkat_angka, r.nama_rombel, tp.tahun_pelajaran, tp.semester, w.nama_ptk AS nama_wali_kelas, COUNT(DISTINCT ps.peserta_didik_id) AS jumlah_siswa');
+        $this->db->from('pembelajaran p');
+        $this->db->join('lembaga l', 'l.id_lembaga = p.id_lembaga');
+        $this->db->join('master_tingkat_sekolah t', 't.id_tingkat_sekolah = p.id_tingkat_sekolah');
+        $this->db->join('rombel r', 'r.id_rombel = p.id_rombel');
+        $this->db->join('pembelajaran_tahun_pelajaran tp', 'tp.id_tahun_pelajaran = p.id_tahun_pelajaran');
+        $this->db->join('ptk w', 'w.id_ptk = p.id_ptk_wali', 'left');
+        $this->db->join('pembelajaran_siswa ps', 'ps.id_pembelajaran = p.id_pembelajaran', 'left');
+        $this->db->where('tp.status', 'Aktif');
+        $this->db->group_by('p.id_pembelajaran');
+        $this->db->order_by('l.nama_lembaga', 'ASC');
+        $this->db->order_by('t.tingkat_angka', 'ASC');
+        $this->db->order_by('r.nama_rombel', 'ASC');
+        $query = $this->db->get();
+        return ($query && is_object($query)) ? $query->result() : [];
+    }
+
+    private function getPembelajaranFullDetail($id_pembelajaran)
+    {
+        $this->db->select('p.*, l.nama_lembaga, l.nama_lembaga_singkat, l.id_ptk_kepsek, l.kabupaten, l.alamat AS alamat_lembaga, l.telepon AS telepon_lembaga, l.email AS email_lembaga, l.logo AS logo_lembaga, t.nama_tingkat, t.tingkat_angka, r.nama_rombel, tp.tahun_pelajaran, tp.semester, w.nama_ptk AS nama_wali_kelas, w.niy AS niy_wali_kelas');
+        $this->db->from('pembelajaran p');
+        $this->db->join('lembaga l', 'l.id_lembaga = p.id_lembaga');
+        $this->db->join('master_tingkat_sekolah t', 't.id_tingkat_sekolah = p.id_tingkat_sekolah');
+        $this->db->join('rombel r', 'r.id_rombel = p.id_rombel');
+        $this->db->join('pembelajaran_tahun_pelajaran tp', 'tp.id_tahun_pelajaran = p.id_tahun_pelajaran');
+        $this->db->join('ptk w', 'w.id_ptk = p.id_ptk_wali', 'left');
+        $this->db->where('p.id_pembelajaran', (int) $id_pembelajaran);
+        $query = $this->db->get();
+        return ($query && is_object($query)) ? $query->row() : null;
+    }
+
+    private function getMapelPembelajaran($id_pembelajaran)
+    {
+        $this->db->select('pm.id_pembelajaran_mapel, pm.id_pembelajaran, pm.id_mapel, pm.jumlah_jam, m.nama_mapel, m.mapel_singkat, m.urutan, ptk.nama_ptk');
+        $this->db->from('pembelajaran_mapel pm');
+        $this->db->join('mapel m', 'm.id_mapel = pm.id_mapel');
+        $this->db->join('ptk', 'ptk.id_ptk = pm.id_ptk', 'left');
+        $this->db->where('pm.id_pembelajaran', (int) $id_pembelajaran);
+        $this->db->order_by('m.urutan', 'ASC');
+        $this->db->order_by('m.nama_mapel', 'ASC');
+        $query = $this->db->get();
+        return ($query && is_object($query)) ? $query->result() : [];
+    }
+
+    private function getSettingRaporPTS($id_pembelajaran, $default_kota = 'Ciamis')
+    {
+        $row = $this->db->get_where('rapor_pts_setting', ['id_pembelajaran' => (int) $id_pembelajaran])->row();
+        if ($row) {
+            return $row;
+        }
+
+        $clean_kota = trim((string) preg_replace('/^(KAB\.|KABUPATEN|KOTA)\s+/i', '', (string)$default_kota));
+        if (empty($clean_kota)) {
+            $clean_kota = 'Ciamis';
+        }
+
+        $def = (object) [
+            'id_rapor_setting' => 0,
+            'id_pembelajaran' => (int) $id_pembelajaran,
+            'tempat_terbit' => ucwords(strtolower($clean_kota)),
+            'tanggal_rapor' => date('Y-m-d'),
+        ];
+        return $def;
+    }
+
+    private function getKopSuratLembaga($id_lembaga)
+    {
+        $lembaga = $this->db->get_where('lembaga', ['id_lembaga' => (int) $id_lembaga])->row();
+        $kop = null;
+        if ($lembaga) {
+            $singkat = strtoupper(trim((string)($lembaga->nama_lembaga_singkat ?? '')));
+            $nama    = strtoupper(trim((string)($lembaga->nama_lembaga ?? '')));
+
+            if (strpos($singkat, 'SMP') !== false || strpos($nama, 'SMP') !== false) {
+                $kop = $this->db->where("nama_kop LIKE '%SMP%' OR nama_lembaga LIKE '%SMP%'")->get('surat_kop')->row();
+            } elseif (strpos($singkat, 'SMA') !== false || strpos($nama, 'SMA') !== false) {
+                $kop = $this->db->where("nama_kop LIKE '%SMA%' OR nama_lembaga LIKE '%SMA%'")->get('surat_kop')->row();
+            } elseif (strpos($singkat, 'PPMK') !== false || strpos($nama, 'PESANTREN') !== false || strpos($nama, 'PONDOK') !== false) {
+                $kop = $this->db->where("nama_kop LIKE '%PESANTREN%' OR nama_lembaga LIKE '%PESANTREN%' OR nama_kop LIKE '%PONDOK%'")->get('surat_kop')->row();
+            } else {
+                $kop = $this->db->where("nama_kop LIKE '%YAYASAN%' OR nama_lembaga LIKE '%YAYASAN%'")->get('surat_kop')->row();
+            }
+        }
+        if (!$kop) {
+            $kop = $this->db->order_by('id_kop_surat', 'ASC')->get('surat_kop')->row();
+        }
+        return $kop;
+    }
+
+    private function formatNamaGelar($ptk)
+    {
+        if (!$ptk) return '________________________';
+        $raw_nama = trim((string)($ptk->nama_ptk ?? ''));
+        $gd = trim((string)($ptk->gelar_depan ?? ''));
+        $gb = trim((string)($ptk->gelar_belakang ?? ''));
+
+        if ($gd === '0' || $gd === '-') $gd = '';
+        if ($gb === '0' || $gb === '-') $gb = '';
+
+        // Jika dalam nama_ptk terdapat gelar setelah koma, pisahkan
+        $nama_only = $raw_nama;
+        $extra_gb = '';
+        if (strpos($raw_nama, ',') !== false) {
+            $parts = explode(',', $raw_nama, 2);
+            $nama_only = trim($parts[0]);
+            $extra_gb = trim($parts[1]);
+        }
+
+        // Nama PTK dijadikan KAPITAL (hanya namanya saja, tidak dengan gelarnya)
+        $nama_kapital = mb_strtoupper($nama_only, 'UTF-8');
+
+        // Gabungkan gelar depan + nama
+        $res = !empty($gd) ? ($gd . ' ' . $nama_kapital) : $nama_kapital;
+
+        // Gabungkan gelar belakang
+        $all_gb = [];
+        if (!empty($extra_gb)) {
+            $all_gb[] = $extra_gb;
+        }
+        if (!empty($gb)) {
+            $all_gb[] = $gb;
+        }
+
+        if (!empty($all_gb)) {
+            $res .= ', ' . implode(', ', $all_gb);
+        }
+
+        return $res;
+    }
+
+    private function formatNiy($ptk)
+    {
+        if (!$ptk) return '-';
+        $niy = trim((string)($ptk->niy ?? ''));
+        if (!empty($niy) && $niy !== '-' && $niy !== '0') {
+            return $niy;
+        }
+        $nuptk = trim((string)($ptk->nuptk ?? ''));
+        if (!empty($nuptk) && $nuptk !== '-' && $nuptk !== '0') {
+            return $nuptk;
+        }
+        return '-';
+    }
+
+    private function getFaseKurikulum($tingkat_nama, $tingkat_angka = null)
+    {
+        $str = strtoupper(trim((string)$tingkat_nama . ' ' . (string)$tingkat_angka));
+        if (strpos($str, 'VII') !== false || strpos($str, 'VIII') !== false || strpos($str, 'IX') !== false || in_array($tingkat_angka, [7, 8, 9])) {
+            return 'Fase D';
+        }
+        if (strpos($str, 'X') !== false || $tingkat_angka == 10) {
+            return 'Fase E';
+        }
+        if (strpos($str, 'XI') !== false || strpos($str, 'XII') !== false || in_array($tingkat_angka, [11, 12])) {
+            return 'Fase F';
+        }
+        if (in_array($tingkat_angka, [1, 2])) return 'Fase A';
+        if (in_array($tingkat_angka, [3, 4])) return 'Fase B';
+        if (in_array($tingkat_angka, [5, 6])) return 'Fase C';
+        return 'Fase D';
+    }
+
+    private function hitungNilaiAkhirPTS($nilai_harian, $nilai_psts, $setting)
+    {
+        if ($nilai_harian === null && $nilai_psts === null) {
+            return null;
+        }
+        if ($nilai_harian !== null && $nilai_psts === null) {
+            return round((float)$nilai_harian);
+        }
+        if ($nilai_harian === null && $nilai_psts !== null) {
+            return round((float)$nilai_psts);
+        }
+
+        $persen_h = $setting ? (float)$setting->persen_harian : 40;
+        $persen_p = $setting ? (float)$setting->persen_psts : 30;
+        $total_persen = $persen_h + $persen_p;
+
+        if ($total_persen > 0) {
+            $bobot = (((float)$nilai_harian * $persen_h) + ((float)$nilai_psts * $persen_p)) / $total_persen;
+            return round($bobot);
+        }
+
+        return round(((float)$nilai_harian + (float)$nilai_psts) / 2);
+    }
+
+    private function generateDeskripsiCapaianDefault($nama_mapel, $nilai_akhir)
+    {
+        if ($nilai_akhir === null || $nilai_akhir === '' || $nilai_akhir === '-') {
+            return 'Mengikuti kegiatan pembelajaran ' . $nama_mapel . ' dengan cukup baik.';
+        }
+        $na = (float)$nilai_akhir;
+        if ($na >= 85) {
+            return 'Sangat baik dalam penguasaan seluruh materi pembelajaran ' . $nama_mapel . ' dan menunjukkan pemahaman konsep yang mendalam.';
+        } elseif ($na >= 75) {
+            return 'Mampu memahami materi pembelajaran ' . $nama_mapel . ' dengan baik, perlu sedikit penguatan pada latihan terapan.';
+        } elseif ($na >= 65) {
+            return 'Cukup menguasai materi pokok pembelajaran ' . $nama_mapel . ', disarankan meningkatkan frekuensi latihan mandiri.';
+        } else {
+            return 'Perlu bimbingan dan pendampingan berkelanjutan dalam menguasai konsep dasar materi ' . $nama_mapel . '.';
+        }
+    }
+
+    private function formatTanggalIndo($tanggal)
+    {
+        if (empty($tanggal) || $tanggal === '0000-00-00') {
+            $tanggal = date('Y-m-d');
+        }
+        $bulan_indo = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni',
+            7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
+        ];
+        $time = strtotime($tanggal);
+        return date('j', $time) . ' ' . $bulan_indo[(int)date('n', $time)] . ' ' . date('Y', $time);
     }
 }
+

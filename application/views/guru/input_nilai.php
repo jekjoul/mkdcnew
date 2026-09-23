@@ -154,7 +154,10 @@ if ($setting) {
         <div class="card mb-4">
             <div class="card-header bg-warning-900 d-flex justify-content-between align-items-center">
                 <h6 class="text-light mb-0">Input Nilai Siswa</h6>
-                <div class="d-flex gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    <a href="<?php echo url('guru/rapor_tengah_semester/' . $item->id_pembelajaran_mapel); ?>" class="btn btn-xs btn-light text-warning-900 fw-semibold d-inline-flex align-items-center gap-1 shadow-sm">
+                        <iconify-icon icon="solar:diploma-verified-bold"></iconify-icon> Kelengkapan Rapor PTS
+                    </a>
                     <button type="button" class="btn btn-xs btn-outline-light d-flex align-items-center gap-1" id="addTugasBtn">
                         <iconify-icon icon="lucide:plus"></iconify-icon> Tambah Tugas
                     </button>

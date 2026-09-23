@@ -1518,7 +1518,7 @@ class Perangkat_pembelajaran extends MY_Controller
             return;
         }
 
-        $sanitized_ids = array_map('intval', $agenda_ids);
+        $sanitized_ids = array_values(array_unique(array_map('intval', $agenda_ids)));
 
         $this->db->where_in('id_agenda', $sanitized_ids)
             ->update('agenda_pembelajaran', [

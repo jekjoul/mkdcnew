@@ -1,5 +1,19 @@
 [
   {
+    "version": "2.0.4",
+    "date": "2026-09-23",
+    "type": "Rapor Penilaian Tengah Semester (PTS/STS) & Menu Wali Kelas",
+    "details": [
+      "Pencetakan Rapor Tengah Semester (PTS/STS): Peluncuran modul cetak rapor PTS/STS resmi format A4 Kurikulum Merdeka di menu Nilai Siswa, lengkap dengan pengaturan titimangsa dan opsi cetak massal 1 kelas maupun perorangan.",
+      "Kop Surat Lembaga Otomatis: Kop surat rapor otomatis menyesuaikan lembaga asal siswa (SMP, SMA, Pesantren, atau Yayasan) bersumber langsung dari master data surat_kop.",
+      "Format Tanda Tangan Resmi: Otomatisasi nama Kepala Sekolah dan Wali Kelas dengan format nama inti berhuruf kapital, gelar tetap mempertahankan format asli, serta digarisbawahi (underline) beserta gelarnya.",
+      "Integrasi Mata Pelajaran Rombel Dinamis: Daftar mata pelajaran yang tampil pada rapor tengah semester terhubung 100% dinamis sesuai konfigurasi fitur Mapel pada menu Pembelajaran masing-masing rombel.",
+      "Portal Guru - Kelengkapan Rapor PTS: Penambahan submenu dan halaman pengisian serta auto-generate narasi deskripsi Capaian Kompetensi pembelajaran dari perolehan nilai formatif & sumatif (STS) per mata pelajaran.",
+      "Portal Guru - Menu Wali Kelas: Penambahan grup 'Menu Wali Kelas' dan halaman Rapor Tengah Semester yang otomatis hanya muncul bagi PTK yang menjabat wali kelas aktif untuk menginput ketidakhadiran (S, I, A), catatan perkembangan karakter, serta mencetak rapor kelas.",
+      "Restrukturisasi Navigasi Nilai Siswa: Penataan menu Nilai Siswa di Portal Guru menjadi dropdown (Input Nilai & Kelengkapan Rapor PTS) serta pemisahan menu wali kelas mandiri agar antarmuka lebih rapi dan intuitif."
+    ]
+  },
+  {
     "version": "2.0.3",
     "date": "2026-09-08",
     "type": "Modul Penggajian Terpadu & Penyelarasan Agenda KBM",

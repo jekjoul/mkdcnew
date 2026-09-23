@@ -47,10 +47,15 @@
         <div class="card-header bg-warning-900">
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
                 <h6 class="mb-0 text-light"><?php echo !empty($is_nonaktif) ? 'Daftar Nilai Tahun Tidak Aktif' : 'Daftar Mata Pelajaran Pembelajaran Aktif'; ?></h6>
-                <a href="<?php echo url(!empty($is_nonaktif) ? 'nilai_siswa' : 'nilai_siswa/nonaktif') ?>" class="btn btn-sm btn-warning-600 d-inline-flex align-items-center gap-2">
-                    <iconify-icon icon="<?php echo !empty($is_nonaktif) ? 'solar:arrow-left-linear' : 'solar:archive-linear'; ?>"></iconify-icon>
-                    <?php echo !empty($is_nonaktif) ? 'Kembali ke Aktif' : 'Data Tidak Aktif'; ?>
-                </a>
+                <div class="d-flex align-items-center gap-2">
+                    <a href="<?php echo url('nilai_siswa/rapor_tengah_semester') ?>" class="btn btn-sm btn-success-600 d-inline-flex align-items-center gap-2">
+                        <iconify-icon icon="solar:printer-bold"></iconify-icon> Rapor Tengah Semester
+                    </a>
+                    <a href="<?php echo url(!empty($is_nonaktif) ? 'nilai_siswa' : 'nilai_siswa/nonaktif') ?>" class="btn btn-sm btn-warning-600 d-inline-flex align-items-center gap-2">
+                        <iconify-icon icon="<?php echo !empty($is_nonaktif) ? 'solar:arrow-left-linear' : 'solar:archive-linear'; ?>"></iconify-icon>
+                        <?php echo !empty($is_nonaktif) ? 'Kembali ke Aktif' : 'Data Tidak Aktif'; ?>
+                    </a>
+                </div>
             </div>
         </div>
         <div class="card-body">

@@ -1,8 +1,11 @@
 <?php include viewPath('includes/header'); ?>
 <div class="dashboard-main-body">
     <div class="card">
-        <div class="card-header bg-warning-900">
+        <div class="card-header bg-warning-900 d-flex flex-wrap justify-content-between align-items-center gap-2">
             <h6 class="text-light mb-0">Input Nilai Siswa</h6>
+            <a href="<?php echo url('guru/rapor_tengah_semester'); ?>" class="btn btn-xs btn-light text-warning-900 fw-semibold d-inline-flex align-items-center gap-1">
+                <iconify-icon icon="solar:diploma-verified-bold"></iconify-icon> Kelengkapan Rapor PTS
+            </a>
         </div>
         <div class="card-body">
             <!-- TAMPILAN DESKTOP (Tabel) -->
@@ -27,9 +30,14 @@
                                 <td><?php echo (int) $row->jumlah_siswa ?></td>
                                 <td><?php echo (int) $row->jumlah_dinilai ?></td>
                                 <td>
-                                    <a href="<?php echo url('guru/input_nilai/' . $row->id_pembelajaran_mapel) ?>" class="btn btn-sm btn-primary-600 d-inline-flex align-items-center gap-1">
-                                        <iconify-icon icon="solar:pen-linear"></iconify-icon> Input
-                                    </a>
+                                    <div class="d-flex gap-1">
+                                        <a href="<?php echo url('guru/input_nilai/' . $row->id_pembelajaran_mapel) ?>" class="btn btn-sm btn-primary-600 d-inline-flex align-items-center gap-1">
+                                            <iconify-icon icon="solar:pen-linear"></iconify-icon> Input
+                                        </a>
+                                        <a href="<?php echo url('guru/rapor_tengah_semester/' . $row->id_pembelajaran_mapel) ?>" class="btn btn-sm btn-outline-success d-inline-flex align-items-center gap-1" title="Deskripsi Rapor PTS">
+                                            <iconify-icon icon="solar:diploma-verified-bold"></iconify-icon> Rapor PTS
+                                        </a>
+                                    </div>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
@@ -97,9 +105,12 @@
                                             </div>
                                         </div>
 
-                                        <div class="mt-16 pt-12 border-top">
-                                            <a href="<?php echo url('guru/input_nilai/' . $row->id_pembelajaran_mapel) ?>" class="btn btn-primary-600 btn-sm text-white radius-8 w-100 d-flex align-items-center justify-content-center gap-2 py-8 fw-semibold">
-                                                <iconify-icon icon="solar:pen-linear" class="text-lg"></iconify-icon> Input Nilai Siswa
+                                        <div class="mt-16 pt-12 border-top d-flex gap-2">
+                                            <a href="<?php echo url('guru/input_nilai/' . $row->id_pembelajaran_mapel) ?>" class="btn btn-primary-600 btn-sm text-white radius-8 w-50 d-flex align-items-center justify-content-center gap-1 py-8 fw-semibold">
+                                                <iconify-icon icon="solar:pen-linear" class="text-base"></iconify-icon> Input Nilai
+                                            </a>
+                                            <a href="<?php echo url('guru/rapor_tengah_semester/' . $row->id_pembelajaran_mapel) ?>" class="btn btn-outline-success btn-sm radius-8 w-50 d-flex align-items-center justify-content-center gap-1 py-8 fw-semibold">
+                                                <iconify-icon icon="solar:diploma-verified-bold" class="text-base"></iconify-icon> Rapor PTS
                                             </a>
                                         </div>
                                     </div>

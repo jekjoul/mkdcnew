@@ -48,6 +48,29 @@
 
             $is_tas_aside = logged('role') == 3 || in_array('tenaga administrasi sekolah', $user_roles_aside, true);
             $is_guru_portal = !$is_admin_aside || in_array('guru', $user_roles_aside, true) || in_array('guru bk', $user_roles_aside, true) || in_array('bk', $user_roles_aside, true) || in_array('wakasek', $user_roles_aside, true) || $is_tas_aside || logged('role') == 4;
+
+            // Deteksi apakah PTK yang login menjabat sebagai Wali Kelas di tahun ajaran aktif
+            $is_wali_kelas_aside = false;
+            if ($userId && $CI->db->table_exists('pembelajaran') && $CI->db->table_exists('ptk')) {
+                $user_aside_row = $CI->db->get_where('users', ['id' => $userId])->row();
+                $id_ptk_aside = $user_aside_row ? (int)$user_aside_row->id_ptk : 0;
+                if (!$id_ptk_aside && $user_aside_row && !empty($user_aside_row->email)) {
+                    $ptk_tmp = $CI->db->where('LOWER(email)', strtolower($user_aside_row->email))->get('ptk')->row();
+                    if ($ptk_tmp) $id_ptk_aside = (int)$ptk_tmp->id_ptk;
+                }
+                if ($id_ptk_aside > 0) {
+                    $wk_check = $CI->db->select('p.id_pembelajaran')
+                        ->from('pembelajaran p')
+                        ->join('pembelajaran_tahun_pelajaran tp', 'tp.id_tahun_pelajaran = p.id_tahun_pelajaran')
+                        ->where('p.id_ptk_wali', $id_ptk_aside)
+                        ->where('tp.status', 'Aktif')
+                        ->limit(1)
+                        ->get()->row();
+                    if ($wk_check) {
+                        $is_wali_kelas_aside = true;
+                    }
+                }
+            }
             ?>
 
             <?php if ($is_guru_portal): ?>
@@ -116,11 +139,25 @@
                 <?php endif; ?>
 
                 <?php if (hasPermissions('menu_input_nilai_guru')): ?>
-                    <li class="menu-theme-blue">
-                        <a href="<?php echo url('guru/nilai') ?>">
+                    <li class="dropdown menu-theme-blue">
+                        <a href="javascript:void(0)">
                             <span class="menu-icon-box"><iconify-icon icon="solar:clipboard-list-linear"></iconify-icon></span>
-                            <span>Input Nilai</span>
+                            <span>Nilai Siswa</span>
                         </a>
+                        <ul class="sidebar-submenu">
+                            <li>
+                                <a href="<?php echo url('guru/nilai') ?>">
+                                    <i class="ri-circle-fill circle-icon"></i>
+                                    Input Nilai
+                                </a>
+                            </li>
+                            <li>
+                                <a href="<?php echo url('guru/rapor_tengah_semester') ?>">
+                                    <i class="ri-circle-fill circle-icon"></i>
+                                    Kelengkapan Rapor PTS
+                                </a>
+                            </li>
+                        </ul>
                     </li>
                 <?php endif; ?>
 
@@ -180,6 +217,16 @@
                         <span class="text-danger fw-semibold">Laporkan Kenakalan</span>
                     </a>
                 </li>
+
+                <?php if ($is_wali_kelas_aside): ?>
+                    <li class="sidebar-menu-group-title">Menu Wali Kelas</li>
+                    <li class="menu-theme-teal">
+                        <a href="<?php echo url('guru/rapor_wali_kelas') ?>">
+                            <span class="menu-icon-box"><iconify-icon icon="solar:diploma-verified-bold"></iconify-icon></span>
+                            <span>Rapor Tengah Semester</span>
+                        </a>
+                    </li>
+                <?php endif; ?>
 
             <?php endif; ?>
 
@@ -536,6 +583,11 @@
                                         <li>
                                             <a href="<?php echo url('nilai_siswa') ?>">
                                                 <i class="ri-checkbox-blank-circle-line circle-icon"></i> Daftar Nilai Siswa
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a href="<?php echo url('nilai_siswa/rapor_tengah_semester') ?>">
+                                                <i class="ri-checkbox-blank-circle-line circle-icon"></i> Rapor Tengah Semester
                                             </a>
                                         </li>
                                         <li>
