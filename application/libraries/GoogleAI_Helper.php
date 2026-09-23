@@ -405,7 +405,7 @@ class GoogleAI_Helper
                                 }
                             }
                             if (!empty($rows)) {
-                                $table_texts[] = "--- [TABEL CAPAIAN PEMBELAJARAN & ELEMEN MATERI POKOK #" . ($idx + 1) . "] ---\n" . implode("\n", $rows);
+                                $table_texts[] = "--- [TABEL DOKUMEN / KISI-KISI / MATERI POKOK #" . ($idx + 1) . "] ---\n" . implode("\n", $rows);
                             }
                         }
                     }
@@ -415,10 +415,10 @@ class GoogleAI_Helper
                     $full_text = trim(preg_replace('/[ \t]+/', ' ', strip_tags($formatted_xml)));
 
                     if (!empty($table_texts)) {
-                        $tables_combined = "=== TABEL UTAMA CAPAIAN PEMBELAJARAN & MATERI POKOK (ACUAN UTAMA KURIKULUM) ===\n" 
+                        $tables_combined = "=== TABEL UTAMA DOKUMEN (KISI-KISI / MATERI POKOK / CAPAIAN PEMBELAJARAN) ===\n" 
                                          . implode("\n\n", $table_texts) 
-                                         . "\n=== AKHIR TABEL UTAMA CAPAIAN PEMBELAJARAN ===\n\n";
-                        return $tables_combined . "=== NARASI / TEKS LENGKAP DOKUMEN CP & ATP ===\n" . $full_text;
+                                         . "\n=== AKHIR TABEL UTAMA DOKUMEN ===\n\n";
+                        return $tables_combined . "=== NARASI / TEKS LENGKAP DOKUMEN ===\n" . $full_text;
                     }
 
                     return $full_text;
@@ -447,13 +447,21 @@ class GoogleAI_Helper
                 $zip->close();
 
                 if (!empty($xlsx_texts)) {
-                    return "=== TABEL UTAMA CAPAIAN PEMBELAJARAN & MATERI POKOK (EXCEL SPREADSHEET) ===\n" . implode("\n\n", $xlsx_texts);
+                    return "=== TABEL UTAMA DOKUMEN (EXCEL SPREADSHEET) ===\n" . implode("\n\n", $xlsx_texts);
                 }
             }
         }
 
         // Fallback
         $raw = @file_get_contents($filepath);
+        if ($raw !== false && (strpos($raw, '<table') !== false || strpos($raw, '<html') !== false)) {
+            $raw_formatted = str_replace(
+                ['</tr>', '</td>', '</th>', '</p>', '<br>', '<br/>', '<br />'],
+                ["\n", " | ", " | ", "\n", "\n", "\n", "\n"],
+                $raw
+            );
+            return trim(preg_replace('/[ \t]+/', ' ', strip_tags($raw_formatted)));
+        }
         return trim(preg_replace('/[ \t]+/', ' ', strip_tags($raw)));
     }
 

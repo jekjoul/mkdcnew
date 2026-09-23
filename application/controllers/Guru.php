@@ -1470,39 +1470,62 @@ class Guru extends MY_Controller
             $is_soal = ($field === 'file_soal_sts' || $field === 'file_soal_sas');
             if ($is_soal) {
                 $kisi_type = (strpos($field, 'sts') !== false) ? 'kisi_sts' : 'kisi_sas';
+                $kisi_label = (strpos($field, 'sts') !== false) ? 'Asesmen Tengah Semester (ATS)' : 'Asesmen Akhir Semester (AAS)';
                 $raw_kisi_text = $this->perangkat_model->getPerangkatDocTextByMapel($id_pembelajaran_mapel, $kisi_type);
-                $kisi_context = "";
+                $clean_kisi = '';
 
                 if (!empty($raw_kisi_text)) {
-                    $clean_kisi = strip_tags($raw_kisi_text);
-                    $clean_kisi = preg_replace('/\s+/', ' ', $clean_kisi);
-                    $clean_kisi = substr($clean_kisi, 0, 3500);
-                    $kisi_context = "\nBerikut adalah data 'KISI-KISI SOAL' yang telah dibuat sebelumnya. Silakan baca tabel kisi-kisi ini untuk menentukan materi, indikator, bentuk, dan nomor soal:\n--- BACAAN KISI-KISI ---\n{$clean_kisi}\n--- AKHIR BACAAN KISI-KISI ---\n";
+                    $clean_kisi = preg_replace('/[ \t]+/', ' ', $raw_kisi_text);
+                    $clean_kisi = preg_replace('/\n\s*\n+/', "\n", $clean_kisi);
+                    $clean_kisi = trim($clean_kisi);
+                    if (strlen($clean_kisi) > 25000) {
+                        $clean_kisi = substr($clean_kisi, 0, 25000);
+                    }
                 } else {
-                    $kisi_field = (strpos($field, 'sts') !== false) ? 'file_kisi_sts' : 'file_kisi_sas';
+                    $kisi_field = ($kisi_type === 'kisi_sts') ? 'file_kisi_sts' : 'file_kisi_sas';
                     $kisi_file_name = $perangkat ? $perangkat->$kisi_field : null;
                     if ($kisi_file_name) {
                         $kisi_path = './uploads/perangkat_pembelajaran/' . $kisi_file_name;
                         if (is_file($kisi_path)) {
-                            $raw_kisi = file_get_contents($kisi_path);
-                            $clean_kisi = strip_tags($raw_kisi);
-                            $clean_kisi = preg_replace('/\s+/', ' ', $clean_kisi);
-                            $clean_kisi = substr($clean_kisi, 0, 3000);
-                            $kisi_context = "\nBerikut adalah data 'KISI-KISI SOAL' yang telah dibuat sebelumnya. Silakan baca tabel kisi-kisi ini untuk menentukan materi, indikator, bentuk, dan nomor soal:\n--- BACAAN KISI-KISI ---\n{$clean_kisi}\n--- AKHIR BACAAN KISI-KISI ---\n";
+                            $this->load->library('GoogleAI_Helper');
+                            $local_kisi_text = $this->googleai_helper->extractDocxText($kisi_path);
+                            if (!empty($local_kisi_text)) {
+                                $clean_kisi = preg_replace('/[ \t]+/', ' ', $local_kisi_text);
+                                $clean_kisi = preg_replace('/\n\s*\n+/', "\n", $clean_kisi);
+                                $clean_kisi = trim($clean_kisi);
+                                if (strlen($clean_kisi) > 25000) {
+                                    $clean_kisi = substr($clean_kisi, 0, 25000);
+                                }
+                            }
                         }
                     }
                 }
 
+                if (empty($clean_kisi)) {
+                    $this->session->set_flashdata('alert-type', 'warning');
+                    $this->session->set_flashdata('alert', "Dokumen Kisi-kisi {$kisi_label} belum tersedia atau belum dibuat. Silakan buat (generate) dokumen Kisi-kisi terlebih dahulu sebelum membuat naskah Soal.");
+                    redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel);
+                    return;
+                }
+
+                $kisi_context = "\n=== DOKUMEN ACUAN: KISI-KISI {$kisi_label} ===\n"
+                              . "Tabel kisi-kisi di bawah ini adalah acuan MUTLAK dan UTAMA untuk pembuatan seluruh butir soal. Anda WAJIB membuat soal yang selaras 100% dengan materi pokok, indikator, level kognitif, bentuk soal, dan nomor soal pada kisi-kisi ini:\n\n"
+                              . $clean_kisi . "\n"
+                              . "=== AKHIR DOKUMEN ACUAN KISI-KISI ===\n";
+
                 $prompt = "Anda adalah pakar pembuat evaluasi pendidikan (soal ujian) di Indonesia. "
-                        . "Buatlah lembar naskah SOAL UJIAN lengkap untuk mata pelajaran '{$subject}', tingkat kelas '{$class_level}', semester '{$semester}', kurikulum '{$kurikulum}'."
+                        . "Tugas Anda adalah menyusun lembar naskah SOAL UJIAN resmi dan lengkap untuk mata pelajaran '{$subject}', tingkat kelas '{$class_level}', semester '{$semester}', kurikulum '{$kurikulum}' "
+                        . "DENGAN MENGIKUTI DAN MENGACU SECARA KETAT PADA KISI-KISI SOAL BERIKUT:\n"
                         . $kisi_context
-                        . "\nATURAN PENULISAN SOAL:\n"
-                        . "1. Buatlah seluruh butir soal SECARA LENGKAP SATU PER SATU. Jangan pernah melompati nomor soal, mempersingkat tulisan, atau menggunakan singkatan seperti '(dst./dan seterusnya)'. Jika di kisi-kisi terdapat 20 soal, Anda WAJIB memaparkan 20 soal tersebut secara penuh dari nomor 1 sampai 20.\n"
-                        . "2. Jika tipe soal berupa Pilihan Ganda (PG), wajib menyertakan opsi pilihan jawaban lengkap (A, B, C, D, dan E untuk tingkat SMA/SMK, atau A, B, C, D untuk tingkat SMP/SD).\n"
-                        . "3. Tuliskan KUNCI JAWABAN lengkap di bagian paling akhir dokumen naskah soal.\n"
-                        . "4. Gunakan format HTML yang rapi dengan list tertata (ol, ul) dan spasi paragraf yang bersih untuk dibaca murid.\n"
-                        . "5. PENTING: Di dalam seluruh isi dokumen, hindari penggunaan istilah/kata 'peserta didik', ganti/gunakan kata 'murid' sebagai gantinya.\n"
-                        . "6. Kirimkan langsung berupa tag HTML mentah saja (tanpa pembungkus markdown ```html).";
+                        . "\nATURAN MUTLAK PENULISAN NASKAH SOAL:\n"
+                        . "1. KESELARASAN 100% DENGAN KISI-KISI: Setiap butir soal yang dibuat WAJIB mengacu dan merefleksikan baris nomor soal, materi pokok, indikator soal, level kognitif (L1/L2/L3), dan bentuk soal (Pilihan Ganda / Uraian / Essai) yang tercantum pada tabel kisi-kisi di atas. DILARANG MENGARANG materi atau topik di luar isi kisi-kisi!\n"
+                        . "2. KELENGKAPAN BUTIR SOAL: Tuliskan seluruh butir soal SATU PER SATU secara lengkap dan utuh. Jika di dalam kisi-kisi terdapat 20 atau 25 butir soal, Anda WAJIB menyajikan seluruh butir soal dari nomor 1 sampai nomor terakhir tanpa ada yang dipotong atau disingkat. DILARANG KERAS menggunakan frasa singkatan seperti '(soal selanjutnya sama)', '(dst.)', atau melompati nomor soal.\n"
+                        . "3. PILIHAN GANDA (PG): Untuk butir soal Pilihan Ganda, buat narasi/stimulus soal yang jelas, disertai opsi jawaban lengkap (A, B, C, D, dan E untuk tingkat SMA/SMK, atau A, B, C, D untuk tingkat SMP/SD) dengan 1 kunci jawaban yang benar dan pengecoh (distraktor) yang logis.\n"
+                        . "4. ESSAI / URAIAN: Untuk butir soal Uraian/Essai, buat pertanyaan analitis yang tepat sesuai indikator soal dan level kognitif yang ditentukan pada kisi-kisi.\n"
+                        . "5. KUNCI JAWABAN LENGKAP & PEDOMAN PENSKORAN: Pada bagian paling akhir lembar soal, sertakan tabel atau daftar KUNCI JAWABAN LENGKAP beserta bobot skor untuk seluruh butir soal (PG maupun Essai) sesuai pembobotan pada kisi-kisi.\n"
+                        . "6. FORMAT DOKUMEN: Gunakan format HTML yang rapi dan elegan dengan struktur judul naskah soal, petunjuk pengerjaan umum, daftar soal bernomor (<ol>), opsi pilihan jawaban tertata rapi, dan tabel kunci jawaban di bagian akhir.\n"
+                        . "7. PENTING: Di dalam seluruh isi dokumen, hindari penggunaan istilah/kata 'peserta didik', ganti/gunakan kata 'murid' sebagai gantinya.\n"
+                        . "8. Kirimkan langsung berupa tag HTML mentah saja (tanpa pembungkus markdown ```html).";
             } else {
                 $prompt = "Anda adalah pakar kurikulum dan pendidik di Indonesia. "
                         . "Buatlah draft dokumen resmi '{$field_info['name']}' yang mendalam dan komprehensif untuk mata pelajaran '{$subject}', "
