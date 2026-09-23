@@ -342,10 +342,10 @@ class Perangkat_pembelajaran extends MY_Controller
             'file_tp' => ['name' => 'Tujuan Pembelajaran (TP)', 'ext' => 'docx', 'type' => 'word'],
             'file_atp' => ['name' => 'Alur Tujuan Pembelajaran (ATP)', 'ext' => 'docx', 'type' => 'word'],
             'file_kktp' => ['name' => 'Kriteria Ketercapaian Tujuan Pembelajaran (KKTP)', 'ext' => 'docx', 'type' => 'word'],
-            'file_kisi_sts' => ['name' => 'Kisi-kisi STS', 'ext' => 'docx', 'type' => 'word'],
-            'file_soal_sts' => ['name' => 'Soal STS', 'ext' => 'docx', 'type' => 'word'],
-            'file_kisi_sas' => ['name' => 'Kisi-kisi SAS', 'ext' => 'docx', 'type' => 'word'],
-            'file_soal_sas' => ['name' => 'Soal SAS', 'ext' => 'docx', 'type' => 'word']
+            'file_kisi_sts' => ['name' => 'Kisi-kisi ATS', 'ext' => 'docx', 'type' => 'word'],
+            'file_soal_sts' => ['name' => 'Soal ATS', 'ext' => 'docx', 'type' => 'word'],
+            'file_kisi_sas' => ['name' => 'Kisi-kisi AAS', 'ext' => 'docx', 'type' => 'word'],
+            'file_soal_sas' => ['name' => 'Soal AAS', 'ext' => 'docx', 'type' => 'word']
         ];
 
         if (!isset($valid_fields[$field])) {
@@ -427,13 +427,13 @@ class Perangkat_pembelajaran extends MY_Controller
                 $jml_soal_str = $jml_pg . " Soal Pilihan Ganda & " . $jml_essai . " Soal Essai";
             }
 
-            $jenis_sumatif = (strpos($field, 'sts') !== false) ? 'SUMATIF TENGAH SEMESTER (STS)' : 'SUMATIF AKHIR SEMESTER (SAS)';
+            $jenis_asesmen = (strpos($field, 'sts') !== false) ? 'ASESMEN TENGAH SEMESTER (ATS)' : 'ASESMEN AKHIR SEMESTER (AAS)';
 
             $prompt = "Anda adalah pakar pembuat instrumen evaluasi pendidikan di Indonesia. "
                     . "Buatlah draft dokumen Kisi-kisi dalam format HTML.\n\n"
                     . "ATURAN FORMAT DOKUMEN:\n"
                     . "1. Di bagian paling atas, tuliskan judul besar berikut dengan huruf kapital tebal (bold) di tengah (center):\n"
-                    . "   <h2 style='text-align: center;'>KISI-KISI PENULISAN SOAL {$jenis_sumatif}</h2>\n"
+                    . "   <h2 style='text-align: center;'>KISI-KISI PENULISAN SOAL {$jenis_asesmen}</h2>\n"
                     . "2. Setelah judul, cetak informasi berikut secara detail di bagian kiri menggunakan format teks biasa paragraf teratur (JANGAN gunakan tabel untuk informasi ini, cukup gunakan teks biasa dengan tanda titik dua ':'): \n"
                     . "   Satuan Pendidikan : {$item->nama_lembaga}\n"
                     . "   Mata Pelajaran : {$subject}\n"

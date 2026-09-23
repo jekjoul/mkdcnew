@@ -47,11 +47,11 @@ $persen_psas = $setting ? (float) $setting->persen_psas : ($default_setting ? (f
                         <input type="number" min="0" max="100" step="0.01" class="form-control persen-input" name="persen_harian" value="<?php echo $persen_harian ?>" required>
                     </div>
                     <div class="col-md-4">
-                        <label class="form-label">Penilaian Sumatif Tengah Semester (%)</label>
+                        <label class="form-label">Asesmen Tengah Semester (ATS) (%)</label>
                         <input type="number" min="0" max="100" step="0.01" class="form-control persen-input" name="persen_psts" value="<?php echo $persen_psts ?>" required>
                     </div>
                     <div class="col-md-4">
-                        <label class="form-label">Penilaian Sumatif Akhir Semester (%)</label>
+                        <label class="form-label">Asesmen Akhir Semester (AAS) (%)</label>
                         <input type="number" min="0" max="100" step="0.01" class="form-control persen-input" name="persen_psas" value="<?php echo $persen_psas ?>" required>
                     </div>
                 </div>

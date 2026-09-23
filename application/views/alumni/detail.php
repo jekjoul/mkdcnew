@@ -302,8 +302,8 @@
                                         <th>Mata Pelajaran</th>
                                         <th>Guru Pengampu</th>
                                         <th class="text-center" width="90">Harian</th>
-                                        <th class="text-center" width="90">PSTS</th>
-                                        <th class="text-center" width="90">PSAS</th>
+                                        <th class="text-center" width="90">ATS</th>
+                                        <th class="text-center" width="90">AAS</th>
                                         <th class="text-center" width="90">Rapor</th>
                                     </tr>
                                 </thead>

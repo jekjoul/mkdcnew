@@ -95,7 +95,7 @@
         <ul>
             <li><strong>Data Siswa & Alumni:</strong> Nama lengkap, NISN, NIK, Rombel, Alamat, data orang tua (nama ayah/ibu), status keaktifan, berkas alumni, serta riwayat kelulusan kolektif.</li>
             <li><strong>Data Pendidik (PTK/Guru):</strong> Nama, Kontak/No. HP, Alamat, email Google yang digunakan untuk otorisasi, dan data aktivitas mengajar.</li>
-            <li><strong>Berkas Pembelajaran:</strong> Dokumen silabus, CP, TP, ATP, Modul Ajar/RPP, Kisi-kisi, dan Soal STS/SAS yang diunggah oleh guru.</li>
+            <li><strong>Berkas Pembelajaran:</strong> Dokumen silabus, CP, TP, ATP, Modul Ajar/RPP, Kisi-kisi, dan Soal ATS/AAS yang diunggah oleh guru.</li>
         </ul>
 
         <h2>2. Penggunaan Integrasi Google Drive API</h2>

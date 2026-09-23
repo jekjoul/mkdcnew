@@ -159,8 +159,8 @@ if ($setting) {
                 </div>
                 <div class="d-flex flex-wrap gap-2 mt-3 align-items-center">
                     <span class="badge bg-info-100 text-info-600">Harian <?php echo $setting ? (float) $setting->persen_harian : 0 ?>%</span>
-                    <span class="badge bg-warning-100 text-warning-600">PSTS <?php echo $setting ? (float) $setting->persen_psts : 0 ?>%</span>
-                    <span class="badge bg-success-100 text-success-600">PSAS <?php echo $setting ? (float) $setting->persen_psas : 0 ?>%</span>
+                    <span class="badge bg-warning-100 text-warning-600">ATS <?php echo $setting ? (float) $setting->persen_psts : 0 ?>%</span>
+                    <span class="badge bg-success-100 text-success-600">AAS <?php echo $setting ? (float) $setting->persen_psas : 0 ?>%</span>
                     <div class="ms-auto d-flex gap-2">
                         <button type="button" class="btn btn-xs btn-outline-info d-flex align-items-center gap-1" id="addTugasBtn">
                             <iconify-icon icon="lucide:plus"></iconify-icon> Tambah Tugas
@@ -192,8 +192,8 @@ if ($setting) {
                                     Nilai Ujian Harian
                                 </th>
                                 <th width="100" rowspan="2" class="text-center align-middle table-info text-info-900">Rata2 Harian (Tugas + UH)</th>
-                                <th width="100" rowspan="2" class="text-center align-middle table-warning text-warning-900">PSTS</th>
-                                <th width="100" rowspan="2" class="text-center align-middle table-success text-success-900">PSAS</th>
+                                <th width="100" rowspan="2" class="text-center align-middle table-warning text-warning-900">ATS</th>
+                                <th width="100" rowspan="2" class="text-center align-middle table-success text-success-900">AAS</th>
                                 <th width="100" rowspan="2" class="text-center align-middle bg-neutral-200">Nilai Rapor</th>
                             </tr>
                             <tr id="subHeaderRow" class="bg-neutral-50">
@@ -255,11 +255,11 @@ if ($setting) {
                                     <td>
                                         <input type="text" class="form-control text-center nilai-harian bg-neutral-100" name="nilai[<?php echo (int) $s->id_siswa ?>][harian]" value="<?php echo $row && $row->nilai_harian !== null ? (float) $row->nilai_harian : '' ?>" readonly>
                                     </td>
-                                    <!-- PSTS -->
+                                    <!-- ATS -->
                                     <td>
                                         <input type="number" min="0" max="100" step="0.01" class="form-control text-center nilai-input nilai-psts" name="nilai[<?php echo (int) $s->id_siswa ?>][psts]" value="<?php echo $row && $row->nilai_psts !== null ? (float) $row->nilai_psts : '' ?>">
                                     </td>
-                                    <!-- PSAS -->
+                                    <!-- AAS -->
                                     <td>
                                         <input type="number" min="0" max="100" step="0.01" class="form-control text-center nilai-input nilai-psas" name="nilai[<?php echo (int) $s->id_siswa ?>][psas]" value="<?php echo $row && $row->nilai_psas !== null ? (float) $row->nilai_psas : '' ?>">
                                     </td>

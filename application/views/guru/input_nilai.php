@@ -179,7 +179,7 @@ if ($setting) {
                     </div>
                     <div class="col-md-3">
                         <span class="text-secondary-light d-block">Bobot Rapor</span>
-                        <strong>H <?php echo (float) $setting->persen_harian ?>% / PSTS <?php echo (float) $setting->persen_psts ?>% / PSAS <?php echo (float) $setting->persen_psas ?>%</strong>
+                        <strong>H <?php echo (float) $setting->persen_harian ?>% / ATS <?php echo (float) $setting->persen_psts ?>% / AAS <?php echo (float) $setting->persen_psas ?>%</strong>
                     </div>
                 </div>
             </div>
@@ -205,8 +205,8 @@ if ($setting) {
                                     Nilai Ujian Harian
                                 </th>
                                 <th width="100" rowspan="2" class="text-center align-middle table-info text-info-900">Rata2 Harian <br> (Tugas + UH)</th>
-                                <th width="100" rowspan="2" class="text-center align-middle table-warning text-warning-900">PSTS</th>
-                                <th width="100" rowspan="2" class="text-center align-middle table-success text-success-900">PSAS</th>
+                                <th width="100" rowspan="2" class="text-center align-middle table-warning text-warning-900">ATS</th>
+                                <th width="100" rowspan="2" class="text-center align-middle table-success text-success-900">AAS</th>
                                 <th width="100" rowspan="2" class="text-center align-middle bg-neutral-200">Nilai Rapor</th>
                             </tr>
                             <tr id="subHeaderRow" class="bg-neutral-50">
@@ -265,11 +265,11 @@ if ($setting) {
                                     <td>
                                         <input type="text" class="form-control text-center nilai-harian bg-neutral-100" name="nilai[<?php echo (int) $s->id_siswa ?>][harian]" value="<?php echo $row && $row->nilai_harian !== null ? (float) $row->nilai_harian : '' ?>" readonly>
                                     </td>
-                                    <!-- PSTS -->
+                                    <!-- ATS -->
                                     <td>
                                         <input type="number" min="0" max="100" step="0.01" class="form-control text-center nilai-input nilai-psts" name="nilai[<?php echo (int) $s->id_siswa ?>][psts]" value="<?php echo $row && $row->nilai_psts !== null ? (float) $row->nilai_psts : '' ?>">
                                     </td>
-                                    <!-- PSAS -->
+                                    <!-- AAS -->
                                     <td>
                                         <input type="number" min="0" max="100" step="0.01" class="form-control text-center nilai-input nilai-psas" name="nilai[<?php echo (int) $s->id_siswa ?>][psas]" value="<?php echo $row && $row->nilai_psas !== null ? (float) $row->nilai_psas : '' ?>">
                                     </td>
@@ -365,11 +365,11 @@ if ($setting) {
                                                     <input type="text" class="form-control text-center nilai-harian bg-neutral-100 text-sm" name="nilai[<?php echo (int) $s->id_siswa ?>][harian]" value="<?php echo $row && $row->nilai_harian !== null ? (float) $row->nilai_harian : '' ?>" readonly>
                                                 </div>
                                                 <div class="col-6">
-                                                    <label class="form-label text-xs mb-2 text-warning-800 fw-semibold">PSTS</label>
+                                                    <label class="form-label text-xs mb-2 text-warning-800 fw-semibold">ATS</label>
                                                     <input type="number" min="0" max="100" step="0.01" class="form-control text-center nilai-input nilai-psts text-sm" name="nilai[<?php echo (int) $s->id_siswa ?>][psts]" value="<?php echo $row && $row->nilai_psts !== null ? (float) $row->nilai_psts : '' ?>">
                                                 </div>
                                                 <div class="col-6 mt-8">
-                                                    <label class="form-label text-xs mb-2 text-success-800 fw-semibold">PSAS</label>
+                                                    <label class="form-label text-xs mb-2 text-success-800 fw-semibold">AAS</label>
                                                     <input type="number" min="0" max="100" step="0.01" class="form-control text-center nilai-input nilai-psas text-sm" name="nilai[<?php echo (int) $s->id_siswa ?>][psas]" value="<?php echo $row && $row->nilai_psas !== null ? (float) $row->nilai_psas : '' ?>">
                                                 </div>
                                                 <div class="col-6 mt-8">

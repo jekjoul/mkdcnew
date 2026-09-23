@@ -99,7 +99,7 @@
 
         <h2>2. Ketentuan Unggah & Pengeditan Dokumen</h2>
         <ul>
-            <li>Guru hanya diperkenankan mengunggah berkas perangkat pembelajaran (CP, TP, ATP, Modul Ajar, Soal STS/SAS) dalam format <strong>DOCX (Word)</strong> dan <strong>XLSX (Excel)</strong> untuk memastikan kompatibilitas edit langsung di Google Drive.</li>
+            <li>Guru hanya diperkenankan mengunggah berkas perangkat pembelajaran (CP, TP, ATP, Modul Ajar, Soal ATS/AAS) dalam format <strong>DOCX (Word)</strong> dan <strong>XLSX (Excel)</strong> untuk memastikan kompatibilitas edit langsung di Google Drive.</li>
             <li>Unggahan berkas berupa konten ilegal, berbahaya, melanggar hak cipta, atau di luar kebutuhan operasional pendidikan dilarang keras.</li>
         </ul>
 

@@ -9,8 +9,8 @@
                 <div class="card-body">
                     <div class="d-flex flex-wrap gap-2 mb-3">
                         <span class="badge bg-info-100 text-info-600">Harian <?php echo $default_setting ? (float) $default_setting->persen_harian : 0 ?>%</span>
-                        <span class="badge bg-warning-100 text-warning-600">PSTS <?php echo $default_setting ? (float) $default_setting->persen_psts : 0 ?>%</span>
-                        <span class="badge bg-success-100 text-success-600">PSAS <?php echo $default_setting ? (float) $default_setting->persen_psas : 0 ?>%</span>
+                        <span class="badge bg-warning-100 text-warning-600">ATS <?php echo $default_setting ? (float) $default_setting->persen_psts : 0 ?>%</span>
+                        <span class="badge bg-success-100 text-success-600">AAS <?php echo $default_setting ? (float) $default_setting->persen_psas : 0 ?>%</span>
                     </div>
                     <a href="<?php echo url('nilai_siswa/setting/0') ?>" class="btn btn-primary-600 btn-sm d-inline-flex align-items-center gap-2">
                         <iconify-icon icon="solar:settings-linear"></iconify-icon> Atur Default
@@ -27,7 +27,7 @@
                     <div class="row gy-3">
                         <div class="col-md-4">
                             <span class="text-secondary-light d-block">Komponen</span>
-                            <strong>Harian, PSTS, PSAS, Rapor</strong>
+                            <strong>Harian, ATS, AAS, Rapor</strong>
                         </div>
                         <div class="col-md-4">
                             <span class="text-secondary-light d-block">Basis Data</span>
