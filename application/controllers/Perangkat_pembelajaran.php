@@ -427,10 +427,74 @@ class Perangkat_pembelajaran extends MY_Controller
                 $jml_soal_str = $jml_pg . " Soal Pilihan Ganda & " . $jml_essai . " Soal Essai";
             }
 
-            $jenis_asesmen = (strpos($field, 'sts') !== false) ? 'ASESMEN TENGAH SEMESTER (ATS)' : 'ASESMEN AKHIR SEMESTER (AAS)';
+            $is_ats = (strpos($field, 'sts') !== false);
+            $jenis_asesmen = $is_ats ? 'ASESMEN TENGAH SEMESTER (ATS)' : 'ASESMEN AKHIR SEMESTER (AAS)';
+
+            // Ambil daftar Modul Ajar / Bab yang terdaftar
+            $modul_list = $this->perangkat_model->getModulAjarByMapel($id_pembelajaran_mapel);
+            $modul_labels = [];
+            if (!empty($modul_list)) {
+                foreach ($modul_list as $m) {
+                    if (!empty($m->label)) {
+                        $modul_labels[] = trim(preg_replace('/^\d+[\.\-\)]\s*/', '', $m->label));
+                    }
+                }
+            }
+
+            // Teks rujukan kurikulum dari dokumen ATP / TP / KKTP
+            $ref_curriculum_text = $this->perangkat_model->getAtpTextByMapel($id_pembelajaran_mapel);
+            if (empty($ref_curriculum_text)) {
+                $ref_curriculum_text = $this->perangkat_model->getTpTextByMapel($id_pembelajaran_mapel);
+            }
+            if (empty($ref_curriculum_text)) {
+                $ref_curriculum_text = $this->perangkat_model->getPerangkatDocTextByMapel($id_pembelajaran_mapel, 'kktp');
+            }
+            if (empty($ref_curriculum_text)) {
+                $ref_curriculum_text = $this->perangkat_model->getCpTextByMapel($id_pembelajaran_mapel);
+            }
+
+            $clean_curriculum = "";
+            if (!empty($ref_curriculum_text)) {
+                $clean_curriculum = strip_tags($ref_curriculum_text);
+                $clean_curriculum = preg_replace('/\s+/', ' ', $clean_curriculum);
+                $clean_curriculum = substr($clean_curriculum, 0, 3500);
+            }
+
+            $cakupan_materi_instruksi = "";
+            if ($is_ats) {
+                if (!empty($modul_labels)) {
+                    $total_bab = count($modul_labels);
+                    $half_bab = max(1, (int) ceil($total_bab / 2));
+                    $allowed_bab = array_slice($modul_labels, 0, $half_bab);
+                    $disallowed_bab = array_slice($modul_labels, $half_bab);
+
+                    $cakupan_materi_instruksi = "ATURAN MUTLAK CAKUPAN MATERI ASESMEN TENGAH SEMESTER (ATS):\n"
+                        . "Dokumen ini adalah KISI-KISI ASESMEN TENGAH SEMESTER (ATS). Sesuai ketentuan evaluasi tengah semester, materi yang diujikan HANYA SETENGAH MATERI (50% materi/bab pertama) dari keseluruhan semester ini.\n"
+                        . "Dari total {$total_bab} bab materi semester ini, Anda WAJIB HANYA MENGAMBIL {$half_bab} BAB PERTAMA berikut:\n"
+                        . "   - " . implode("\n   - ", $allowed_bab) . "\n"
+                        . (!empty($disallowed_bab) ? "DILARANG KERAS mengambil atau mencantumkan materi bab setelahnya (" . implode(', ', $disallowed_bab) . ") ke dalam kisi-kisi ATS ini!\n" : "")
+                        . "Seluruh butir soal ({$jml_soal_str}) harus didistribusikan secara proporsional HANYA pada {$half_bab} bab materi pertama di atas.\n";
+                } else {
+                    $cakupan_materi_instruksi = "ATURAN MUTLAK CAKUPAN MATERI ASESMEN TENGAH SEMESTER (ATS):\n"
+                        . "Dokumen ini adalah KISI-KISI ASESMEN TENGAH SEMESTER (ATS). Sesuai ketentuan evaluasi tengah semester, materi yang diujikan WAJIB HANYA SETENGAH MATERI (50% urutan bab/materi terdepan) dari keseluruhan alur tujuan pembelajaran / materi semester ini.\n"
+                        . "CONTOH KETENTUAN: Apabila di dalam silabus/ATP semester ini terdapat 4 bab pembahasan, maka Anda HANYA BOLEH mengambil 2 bab pertama saja (Bab 1 dan Bab 2). Jika ada 6 bab, ambil 3 bab pertama saja.\n"
+                        . "DILARANG KERAS menyertakan materi dari paruh kedua semester ke dalam kisi-kisi ATS ini!\n"
+                        . "Seluruh butir soal ({$jml_soal_str}) harus didistribusikan secara proporsional HANYA pada paruh pertama materi tersebut.\n";
+                }
+            } else {
+                $cakupan_materi_instruksi = "ATURAN CAKUPAN MATERI ASESMEN AKHIR SEMESTER (AAS):\n"
+                    . "Dokumen ini adalah KISI-KISI ASESMEN AKHIR SEMESTER (AAS). Kisi-kisi ini mencakup SELURUH materi semester secara komprehensif dari awal hingga akhir semester.\n";
+            }
+
+            $curriculum_doc_context = "";
+            if (!empty($clean_curriculum)) {
+                $curriculum_doc_context = "\n--- DOKUMEN ACUAN SILABUS / ATP SEMESTER INI ---\n{$clean_curriculum}\n--- AKHIR DOKUMEN ACUAN ---\n";
+            }
 
             $prompt = "Anda adalah pakar pembuat instrumen evaluasi pendidikan di Indonesia. "
                     . "Buatlah draft dokumen Kisi-kisi dalam format HTML.\n\n"
+                    . $cakupan_materi_instruksi . "\n"
+                    . $curriculum_doc_context . "\n"
                     . "ATURAN FORMAT DOKUMEN:\n"
                     . "1. Di bagian paling atas, tuliskan judul besar berikut dengan huruf kapital tebal (bold) di tengah (center):\n"
                     . "   <h2 style='text-align: center;'>KISI-KISI PENULISAN SOAL {$jenis_asesmen}</h2>\n"
@@ -463,18 +527,27 @@ class Perangkat_pembelajaran extends MY_Controller
             $is_soal = ($field === 'file_soal_sts' || $field === 'file_soal_sas');
             if ($is_soal) {
                 // Find Kisi-kisi file content to read exact number of questions
-                $kisi_field = (strpos($field, 'sts') !== false) ? 'file_kisi_sts' : 'file_kisi_sas';
-                $kisi_file_name = $perangkat ? $perangkat->$kisi_field : null;
+                $kisi_type = (strpos($field, 'sts') !== false) ? 'kisi_sts' : 'kisi_sas';
+                $raw_kisi_text = $this->perangkat_model->getPerangkatDocTextByMapel($id_pembelajaran_mapel, $kisi_type);
                 $kisi_context = "";
-                
-                if ($kisi_file_name) {
-                    $kisi_path = './uploads/perangkat_pembelajaran/' . $kisi_file_name;
-                    if (is_file($kisi_path)) {
-                        $raw_kisi = file_get_contents($kisi_path);
-                        $clean_kisi = strip_tags($raw_kisi);
-                        $clean_kisi = preg_replace('/\s+/', ' ', $clean_kisi);
-                        $clean_kisi = substr($clean_kisi, 0, 3000);
-                        $kisi_context = "\nBerikut adalah data 'KISI-KISI SOAL' yang telah dibuat sebelumnya. Silakan baca tabel kisi-kisi ini untuk menentukan materi, indikator, bentuk, dan nomor soal:\n--- BACAAN KISI-KISI ---\n{$clean_kisi}\n--- AKHIR BACAAN KISI-KISI ---\n";
+
+                if (!empty($raw_kisi_text)) {
+                    $clean_kisi = strip_tags($raw_kisi_text);
+                    $clean_kisi = preg_replace('/\s+/', ' ', $clean_kisi);
+                    $clean_kisi = substr($clean_kisi, 0, 3500);
+                    $kisi_context = "\nBerikut adalah data 'KISI-KISI SOAL' yang telah dibuat sebelumnya. Silakan baca tabel kisi-kisi ini untuk menentukan materi, indikator, bentuk, dan nomor soal:\n--- BACAAN KISI-KISI ---\n{$clean_kisi}\n--- AKHIR BACAAN KISI-KISI ---\n";
+                } else {
+                    $kisi_field = (strpos($field, 'sts') !== false) ? 'file_kisi_sts' : 'file_kisi_sas';
+                    $kisi_file_name = $perangkat ? $perangkat->$kisi_field : null;
+                    if ($kisi_file_name) {
+                        $kisi_path = './uploads/perangkat_pembelajaran/' . $kisi_file_name;
+                        if (is_file($kisi_path)) {
+                            $raw_kisi = file_get_contents($kisi_path);
+                            $clean_kisi = strip_tags($raw_kisi);
+                            $clean_kisi = preg_replace('/\s+/', ' ', $clean_kisi);
+                            $clean_kisi = substr($clean_kisi, 0, 3000);
+                            $kisi_context = "\nBerikut adalah data 'KISI-KISI SOAL' yang telah dibuat sebelumnya. Silakan baca tabel kisi-kisi ini untuk menentukan materi, indikator, bentuk, dan nomor soal:\n--- BACAAN KISI-KISI ---\n{$clean_kisi}\n--- AKHIR BACAAN KISI-KISI ---\n";
+                        }
                     }
                 }
 
@@ -574,12 +647,18 @@ class Perangkat_pembelajaran extends MY_Controller
 
         // CodeIgniter wrapper HTML-to-Word with Landscape option support
         $style_extra = "";
+        $word_xml_meta = "";
         if ($word_layout === 'landscape') {
-            $style_extra = "@page { size: landscape; margin: 1in; } @page Section1 { size: 11in 8.5in; margin: 1in; mso-header-margin: .5in; mso-footer-margin: .5in; mso-paper-source: 0; } div.Section1 { page: Section1; }";
+            $style_extra = "@page { size: 29.7cm 21.0cm; margin: 1.5cm 1.5cm 1.5cm 1.5cm; mso-page-orientation: landscape; } "
+                         . "@page Section1 { size: 841.9pt 595.3pt; mso-page-orientation: landscape; margin: 36.0pt 36.0pt 36.0pt 36.0pt; mso-header-margin: 36.0pt; mso-footer-margin: 36.0pt; mso-paper-source: 0; } "
+                         . "div.Section1 { page: Section1; width: 100%; } "
+                         . "table { width: 100% !important; margin: 12px 0; border-collapse: collapse; }";
+            $word_xml_meta = "<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom><w:DoNotOptimizeForBrowser/></w:WordDocument></xml><![endif]-->";
         }
         
         $word_html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">'
                    . '<head><meta charset="utf-8"><title>' . html_escape($field_info['name']) . '</title>'
+                   . $word_xml_meta
                    . '<style>body { font-family: "Calibri", sans-serif; font-size: 11pt; line-height: 1.5; } h1 { font-size: 18pt; color: #1f4e78; } h2 { font-size: 14pt; color: #2e74b5; } h3 { font-size: 12pt; color: #5b9bd5; } table { border-collapse: collapse; width: 100%; margin: 12px 0; } th, td { border: 1px solid #a6a6a6; padding: 8px; text-align: left; } th { background-color: #f2f2f2; } ' . $style_extra . '</style></head>'
                    . '<body><div class="Section1">' . $html_content . '</div></body></html>';
 
@@ -601,6 +680,11 @@ class Perangkat_pembelajaran extends MY_Controller
         if (isset($drive_res['id'])) {
             $key_drive = str_replace('file_', '', $field) . '_drive_file_id';
             $uploaded[$key_drive] = $drive_res['id'];
+
+            // Terapkan orientasi Landscape ke dokumen Google Docs jika berkas bertipe landscape (kisi-kisi)
+            if ($word_layout === 'landscape') {
+                $this->googledrive_helper->setDocumentLandscape($drive_res['id']);
+            }
         } else {
             $drive_error = isset($drive_res['error']) ? $drive_res['error'] : 'Gagal terhubung ke Google Drive API.';
         }

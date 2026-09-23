@@ -1365,6 +1365,14 @@ $token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
             $('#kisi-field-input').val(field);
             $('#kisiConfigTitle').text('Konfigurasi AI: ' + label);
 
+            if (field === 'file_kisi_sts') {
+                $('#kisi-ats-hint').removeClass('d-none');
+                $('#kisi-sas-hint').addClass('d-none');
+            } else {
+                $('#kisi-ats-hint').addClass('d-none');
+                $('#kisi-sas-hint').removeClass('d-none');
+            }
+
             // Reset forms
             $('#kisiForm')[0].reset();
             $('#form-group-pg, #form-group-essai').show(); // show both by default
@@ -1436,6 +1444,15 @@ $token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
             <input type="hidden" name="field" id="kisi-field-input" value="">
             <div class="modal-body p-24">
                 
+                <div id="kisi-ats-hint" class="alert alert-info py-10 px-16 text-xs mb-16 radius-8 d-flex align-items-center gap-2">
+                    <iconify-icon icon="solar:info-circle-bold" class="text-lg flex-shrink-0 text-info-600"></iconify-icon>
+                    <span><strong>Cakupan Asesmen Tengah Semester (ATS):</strong> AI akan secara otomatis mengambil <strong>setengah (50%) materi pertama</strong> dari keseluruhan bab semester ini (contoh: 2 bab awal dari 4 bab keseluruhan).</span>
+                </div>
+                <div id="kisi-sas-hint" class="alert alert-success py-10 px-16 text-xs mb-16 radius-8 d-flex align-items-center gap-2 d-none">
+                    <iconify-icon icon="solar:check-circle-bold" class="text-lg flex-shrink-0 text-success-600"></iconify-icon>
+                    <span><strong>Cakupan Asesmen Akhir Semester (AAS):</strong> AI akan menyusun kisi-kisi penulisan soal yang mencakup <strong>seluruh materi semester</strong> secara komprehensif.</span>
+                </div>
+
                 <div class="mb-16">
                     <label class="form-label text-sm fw-semibold text-secondary-light">Bentuk Soal</label>
                     <select name="bentuk_soal" id="kisi-bentuk-soal" class="form-select radius-8" required>

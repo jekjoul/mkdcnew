@@ -143,6 +143,56 @@ class GoogleDrive_Helper
     }
 
     /**
+     * Update Google Docs document style to Landscape orientation
+     */
+    public function setDocumentLandscape($fileId)
+    {
+        if (empty($fileId)) return false;
+
+        $accessToken = $this->getAccessToken();
+        if (!$accessToken) return false;
+
+        // A4 Landscape: width = 841.89 PT (297 mm), height = 595.28 PT (210 mm)
+        $url = "https://docs.googleapis.com/v1/documents/{$fileId}:batchUpdate";
+        $data = [
+            'requests' => [
+                [
+                    'updateDocumentStyle' => [
+                        'documentStyle' => [
+                            'pageSize' => [
+                                'width' => ['magnitude' => 841.89, 'unit' => 'PT'],
+                                'height' => ['magnitude' => 595.28, 'unit' => 'PT']
+                            ],
+                            'marginTop' => ['magnitude' => 36.0, 'unit' => 'PT'],
+                            'marginBottom' => ['magnitude' => 36.0, 'unit' => 'PT'],
+                            'marginLeft' => ['magnitude' => 36.0, 'unit' => 'PT'],
+                            'marginRight' => ['magnitude' => 36.0, 'unit' => 'PT']
+                        ],
+                        'fields' => 'pageSize,marginTop,marginBottom,marginLeft,marginRight'
+                    ]
+                ]
+            ]
+        ];
+
+        $ch = curl_init($url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($data));
+        curl_setopt($ch, CURLOPT_HTTPHEADER, [
+            'Authorization: Bearer ' . $accessToken,
+            'Content-Type: application/json'
+        ]);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+        $output = curl_exec($ch);
+        $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        return ($http_code === 200);
+    }
+
+    /**
      * Get or create a folder named 'MKDC - Berkas Pembelajaran' on Google Drive
      */
     private function getOrCreateFolderId($accessToken)
