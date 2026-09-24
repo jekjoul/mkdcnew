@@ -452,17 +452,27 @@ class GoogleAI_Helper
             }
         }
 
-        // Fallback
+        // Fallback for HTML or plain text files
         $raw = @file_get_contents($filepath);
+        if ($raw !== false && substr($raw, 0, 4) === "PK\x03\x04") {
+            // Ini file biner zip yang tidak dapat diekstrak strukturnya, jangan kembalikan biner mentah
+            return '';
+        }
+
+        $res = '';
         if ($raw !== false && (strpos($raw, '<table') !== false || strpos($raw, '<html') !== false)) {
             $raw_formatted = str_replace(
                 ['</tr>', '</td>', '</th>', '</p>', '<br>', '<br/>', '<br />'],
                 ["\n", " | ", " | ", "\n", "\n", "\n", "\n"],
                 $raw
             );
-            return trim(preg_replace('/[ \t]+/', ' ', strip_tags($raw_formatted)));
+            $res = trim(preg_replace('/[ \t]+/', ' ', strip_tags($raw_formatted)));
+        } else {
+            $res = trim(preg_replace('/[ \t]+/', ' ', strip_tags((string)$raw)));
         }
-        return trim(preg_replace('/[ \t]+/', ' ', strip_tags($raw)));
+
+        $res = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $res);
+        return mb_convert_encoding($res, 'UTF-8', 'UTF-8');
     }
 
     /**

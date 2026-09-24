@@ -388,16 +388,22 @@ class Perangkat_pembelajaran extends MY_Controller
                 }
 
                 if (is_file($prev_path)) {
-                    $raw_prev = file_get_contents($prev_path);
-                    $clean_prev = strip_tags($raw_prev);
-                    $clean_prev = preg_replace('/\s+/', ' ', $clean_prev);
-                    $clean_prev = substr($clean_prev, 0, 3000);
+                    $this->load->library('GoogleAI_Helper');
+                    $clean_prev = $this->googleai_helper->extractDocxText($prev_path);
+                    $clean_prev = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $clean_prev);
+                    $clean_prev = mb_convert_encoding($clean_prev, 'UTF-8', 'UTF-8');
+                    $clean_prev = trim(preg_replace('/[ \t]+/', ' ', $clean_prev));
+                    if (strlen($clean_prev) > 8000) {
+                        $clean_prev = substr($clean_prev, 0, 8000);
+                    }
                     if ($temp_prev) {
                         @unlink($prev_path);
                     }
                     
-                    $prev_doc_name = $valid_fields[$prev_field]['name'];
-                    $prev_file_context = "\nSebagai referensi wajib, Anda HARUS menyelaraskan isinya agar merujuk/berkesinambungan dengan berkas sebelumnya yaitu '{$prev_doc_name}' berikut:\n--- BACAAN DOKUMEN SEBELUMNYA ---\n{$clean_prev}\n--- AKHIR DOKUMEN SEBELUMNYA ---\n";
+                    if (!empty($clean_prev)) {
+                        $prev_doc_name = $valid_fields[$prev_field]['name'];
+                        $prev_file_context = "\nSebagai referensi wajib, Anda HARUS menyelaraskan isinya agar merujuk/berkesinambungan dengan berkas sebelumnya yaitu '{$prev_doc_name}' berikut:\n--- BACAAN DOKUMEN SEBELUMNYA ---\n{$clean_prev}\n--- AKHIR DOKUMEN SEBELUMNYA ---\n";
+                    }
                 }
             }
         }
@@ -592,6 +598,13 @@ class Perangkat_pembelajaran extends MY_Controller
                                     . "\nB. Tujuan Mata Pelajaran"
                                     . "\nC. Karakteristik Mata Pelajaran (harus memuat penjelasan dan tabel yang berisi kolom Elemen dan Deskripsinya)"
                                     . "\nD. Capaian Pembelajaran (harus memuat tabel yang berisi kolom Elemen dan Capaian Pembelajaran)\n";
+                } elseif ($field === 'file_tp') {
+                    $cp_instruction = "\nKHUSUS UNTUK TUJUAN PEMBELAJARAN (TP), pastikan dokumen memuat struktur dan urutan judul persis seperti berikut (jangan ada yang terlewat):"
+                                    . "\nA. Rasional dan Acuan Perumusan Tujuan Pembelajaran"
+                                    . "\nB. Capaian Pembelajaran (CP) Fase Terkait Berdasarkan Elemen"
+                                    . "\nC. Tabel Pemetaan Capaian Pembelajaran ke Tujuan Pembelajaran (harus memuat tabel yang berisi kolom: No, Elemen, Capaian Pembelajaran, Lingkup Materi / Pokok Bahasan, Kompetensi, Rumusan Tujuan Pembelajaran (TP), dan Alokasi Waktu / Pertemuan)"
+                                    . "\nD. Target Profil Pelajar Pancasila / Karakter Murid"
+                                    . "\nE. Catatan dan Rekomendasi Pelaksanaan Pembelajaran\n";
                 } elseif ($field === 'file_atp') {
                     $cp_instruction = "\nKHUSUS UNTUK ALUR TUJUAN PEMBELAJARAN (ATP), pastikan dokumen memuat struktur dan urutan judul persis seperti berikut (jangan ada yang terlewat):"
                                     . "\nA. Rasional dan Konteks"
@@ -601,6 +614,12 @@ class Perangkat_pembelajaran extends MY_Controller
                                     . "\nE. Tujuan Pembelajaran Kelas Terkait (harus memuat tabel Elemen dan Tujuan Pembelajaran)"
                                     . "\nF. Alur Tujuan Pembelajaran"
                                     . "\nG. Contoh Urutan Pembelajaran (harus memuat tabel Program Semester yang memuat urutan per minggu, materi, kode aktivitas, dan asesmen)\n";
+                } elseif ($field === 'file_kktp') {
+                    $cp_instruction = "\nKHUSUS UNTUK KRITERIA KETERCAPAIAN TUJUAN PEMBELAJARAN (KKTP), pastikan dokumen memuat struktur dan urutan judul persis seperti berikut (jangan ada yang terlewat):"
+                                    . "\nA. Pendekatan Penentuan Ketercapaian Tujuan Pembelajaran"
+                                    . "\nB. Kriteria dan Interval Nilai Ketercapaian (Belum Berkembang 0-60%, Layak 61-75%, Cakap 76-85%, Mahir 86-100%)"
+                                    . "\nC. Tabel Kriteria Ketercapaian Tujuan Pembelajaran (harus memuat tabel yang berisi kolom: No, Tujuan Pembelajaran (TP), Indikator Ketercapaian, Kategori Ketercapaian (Interval), dan Tindak Lanjut Remedial/Pengayaan)"
+                                    . "\nD. Tindak Lanjut Hasil Asesmen Pembelajaran\n";
                 }
 
                 $prompt = "Anda adalah pakar kurikulum dan pendidik di Indonesia. "
@@ -625,26 +644,41 @@ class Perangkat_pembelajaran extends MY_Controller
 
         $model_name = setting('google_ai_model') ?: 'gemini-3.1-flash-lite';
         $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model_name}:generateContent?key=" . $api_key;
+        
+        $prompt = mb_convert_encoding($prompt, 'UTF-8', 'UTF-8');
         $payload = [
             'contents' => [['parts' => [['text' => $prompt]]]]
         ];
 
+        $json_flags = defined('JSON_INVALID_UTF8_SUBSTITUTE') ? JSON_INVALID_UTF8_SUBSTITUTE : 0;
+        $json_payload = json_encode($payload, $json_flags);
+
         $ch = curl_init($url);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_POST, true);
-        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
+        curl_setopt($ch, CURLOPT_POSTFIELDS, $json_payload);
         curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
         curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 60);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 90);
 
         $output = curl_exec($ch);
         $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curl_err = curl_error($ch);
         curl_close($ch);
 
         if (!$output || $http_code !== 200) {
+            $err_detail = 'Gagal memproses Google AI (Gemini) untuk berkas perangkat.';
+            if ($output) {
+                $err_res = json_decode($output, true);
+                if (!empty($err_res['error']['message'])) {
+                    $err_detail .= ' Pesan Google AI: ' . $err_res['error']['message'];
+                }
+            } elseif ($curl_err) {
+                $err_detail .= ' cURL Error: ' . $curl_err;
+            }
             $this->session->set_flashdata('alert-type', 'danger');
-            $this->session->set_flashdata('alert', 'Gagal memproses Google AI (Gemini) untuk berkas perangkat.');
+            $this->session->set_flashdata('alert', $err_detail);
             redirect('perangkat_pembelajaran/detail/' . $id_pembelajaran_mapel);
             return;
         }
@@ -929,27 +963,42 @@ class Perangkat_pembelajaran extends MY_Controller
 
         $model_name = setting('google_ai_model') ?: 'gemini-3.1-flash-lite';
         $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model_name}:generateContent?key=" . $api_key;
+        $prompt = mb_convert_encoding($prompt, 'UTF-8', 'UTF-8');
         $payload = [
             'contents' => [['parts' => [['text' => $prompt]]]]
         ];
 
+        $json_flags = defined('JSON_INVALID_UTF8_SUBSTITUTE') ? JSON_INVALID_UTF8_SUBSTITUTE : 0;
+        $json_payload = json_encode($payload, $json_flags);
+
         $ch = curl_init($url);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_POST, true);
-        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
+        curl_setopt($ch, CURLOPT_POSTFIELDS, $json_payload);
         curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
         curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 60);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 90);
 
         $output = curl_exec($ch);
         $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curl_err = curl_error($ch);
         curl_close($ch);
 
         if (!$output || $http_code !== 200) {
+            $err_detail = 'Gagal memproses Google AI (Gemini) untuk Modul Ajar.';
+            if ($output) {
+                $err_res = json_decode($output, true);
+                if (!empty($err_res['error']['message'])) {
+                    $err_detail .= ' Pesan Google AI: ' . $err_res['error']['message'];
+                }
+            } elseif ($curl_err) {
+                $err_detail .= ' cURL Error: ' . $curl_err;
+            }
             $this->session->set_flashdata('alert-type', 'danger');
-            $this->session->set_flashdata('alert', 'Gagal memproses Google AI (Gemini) untuk Modul Ajar.');
+            $this->session->set_flashdata('alert', $err_detail);
             redirect('perangkat_pembelajaran/detail/' . $id_pembelajaran_mapel . '?tab=modul');
+            return;
         }
 
         $res = json_decode($output, true);
