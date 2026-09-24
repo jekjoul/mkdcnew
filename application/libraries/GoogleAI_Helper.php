@@ -476,7 +476,7 @@ class GoogleAI_Helper
     }
 
     /**
-     * Extract main learning topics / chapters from Capaian Pembelajaran (CP) / ATP text using Gemini AI
+     * Extract main learning topics / chapters from Capaian Pembelajaran (CP) text using Gemini AI
      */
     public function extractTopicsFromCp($docText, $subjectName, $classLevel)
     {
@@ -491,15 +491,15 @@ class GoogleAI_Helper
         $trimmed_doc = substr($docText, 0, 60000);
 
         $prompt = "Anda adalah pakar kurikulum nasional Indonesia (Kurikulum Merdeka). "
-            . "Berikut adalah dokumen Capaian Pembelajaran (CP) / ATP resmi untuk mata pelajaran '{$subjectName}' kelas '{$classLevel}' ({$faseName}):\n"
-            . "--- DOKUMEN CP / ATP ---\n{$trimmed_doc}\n--- AKHIR DOKUMEN ---\n\n"
-            . "TUGAS UTAMA: Analisislah dokumen di atas, khususnya bagian TABEL CAPAIAN PEMBELAJARAN & ELEMEN MATERI POKOK.\n"
-            . "Ekstrak SELURUH Materi Utama / Bab / Lingkup Materi Pokok (misalnya: Bab 1: ..., Bab 2: ..., Bab 3: ...) yang tertera di dalam tabel CP tersebut.\n"
-            . "Pastikan TIDAK ADA Materi Pokok dari tabel CP yang terlewatkan!\n\n"
+            . "Berikut adalah dokumen Capaian Pembelajaran (CP) resmi untuk mata pelajaran '{$subjectName}' kelas '{$classLevel}' ({$faseName}):\n"
+            . "--- DOKUMEN CAPAIAN PEMBELAJARAN (CP) ---\n{$trimmed_doc}\n--- AKHIR DOKUMEN CP ---\n\n"
+            . "TUGAS UTAMA: Analisislah dokumen Capaian Pembelajaran (CP) di atas secara menyeluruh (terutama bagian Rasional, Elemen-elemen Mata Pelajaran, dan Capaian Pembelajaran per Elemen).\n"
+            . "Ekstrak dan susunlah daftar Bab / Lingkup Materi Pokok Pembelajaran secara berurutan (misalnya: Bab 1: ..., Bab 2: ..., Bab 3: ...) yang layak dibuatkan masing-masing 1 dokumen Modul Ajar (RPP) mandiri.\n"
+            . "Pastikan seluruh elemen dan materi penting dari CP terwakili dengan rapi!\n\n"
             . "Keluaran HARUS berupa RAW JSON array of objects tanpa markdown formatting dengan struktur persis berikut: "
             . "\n["
             . "\n  {"
-            . "\n    \"judul\": \"Bab 1: Judul Materi Utama dari Tabel CP...\","
+            . "\n    \"judul\": \"Bab 1: Judul Materi Pokok dari Dokumen CP...\","
             . "\n    \"deskripsi\": \"Ringkasan lingkup materi atau elemen CP yang dibahas pada bab ini...\""
             . "\n  }"
             . "\n]";
@@ -559,82 +559,13 @@ class GoogleAI_Helper
      */
     public function extractTopicsFromAtp($atpText, $subjectName, $classLevel)
     {
-        @set_time_limit(180);
-        @ini_set('max_execution_time', 180);
-
-        if (empty($this->api_key) || $this->api_key === '0') {
-            return ['error' => 'API Key Google AI belum dikonfigurasikan di Pengaturan API.'];
-        }
-
-        $trimmed_atp = substr($atpText, 0, 60000);
-
-        $prompt = "Anda adalah pakar kurikulum nasional Indonesia (Kurikulum Merdeka). "
-            . "Berikut adalah isi dokumen Alur Tujuan Pembelajaran (ATP) untuk mata pelajaran '{$subjectName}' kelas '{$classLevel}':\n"
-            . "--- DOKUMEN ATP ---\n{$trimmed_atp}\n--- AKHIR DOKUMEN ATP ---\n\n"
-            . "Tugas Anda: Analisislah isi dokumen ATP di atas, kemudian ekstrak daftar bab / topik bahasan materi / Tujuan Pembelajaran (TP) yang layak dibuatkan masing-masing 1 dokumen Modul Ajar (RPP) mandiri secara berurutan. "
-            . "Jika ada pembagian Bab, Unit, atau Lingkup Materi, buatlah per Bab/Unit tersebut. "
-            . "Keluaran HARUS berupa RAW JSON array of objects tanpa markdown formatting dengan struktur persis berikut: "
-            . "\n["
-            . "\n  {"
-            . "\n    \"judul\": \"Bab 1: Judul Materi / TP...\","
-            . "\n    \"deskripsi\": \"Ringkasan lingkup materi atau tujuan pembelajaran yang dibahas pada modul ini...\""
-            . "\n  }"
-            . "\n]";
-
-        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$this->model}:generateContent?key=" . $this->api_key;
-
-        $payload = [
-            'contents' => [
-                [
-                    'parts' => [
-                        ['text' => $prompt]
-                    ]
-                ]
-            ],
-            'generationConfig' => [
-                'responseMimeType' => 'application/json'
-            ]
-        ];
-
-        $ch = curl_init($url);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_POST, true);
-        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
-        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 60);
-
-        $output = curl_exec($ch);
-        $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-
-        if (!$output || $http_code !== 200) {
-            $res = json_decode($output, true);
-            $msg = isset($res['error']['message']) ? $res['error']['message'] : 'Gagal menghubungi Google AI API.';
-            return ['error' => $msg];
-        }
-
-        $res = json_decode($output, true);
-        $raw_text = isset($res['candidates'][0]['content']['parts'][0]['text']) ? $res['candidates'][0]['content']['parts'][0]['text'] : '';
-        $clean_json = trim($raw_text);
-
-        if (preg_match('/^```(?:json)?\s*(.*?)\s*```$/is', $clean_json, $matches)) {
-            $clean_json = trim($matches[1]);
-        }
-
-        $topics = json_decode($clean_json, true);
-        if (!is_array($topics)) {
-            return ['error' => 'Format JSON ekstraksi materi tidak valid: ' . substr($clean_json, 0, 150)];
-        }
-
-        return $topics;
+        return $this->extractTopicsFromCp($atpText, $subjectName, $classLevel);
     }
 
     /**
-     * Generate HTML Modul Ajar single topic
+     * Generate HTML Modul Ajar single topic based on CP Context
      */
-    public function generateModulHtmlSingle($subjectName, $classLevel, $topic, $atpContext = "")
+    public function generateModulHtmlSingle($subjectName, $classLevel, $topic, $cpContext = "")
     {
         @set_time_limit(180);
         @ini_set('max_execution_time', 180);
@@ -644,9 +575,9 @@ class GoogleAI_Helper
         }
 
         $context_str = "";
-        if (!empty($atpContext)) {
-            $short_atp = substr($atpContext, 0, 3000);
-            $context_str = "\nSebagai rujukan kurikulum dan TP yang berkesinambungan, berikut kutipan Alur Tujuan Pembelajaran (ATP):\n{$short_atp}\n";
+        if (!empty($cpContext)) {
+            $short_cp = substr($cpContext, 0, 5000);
+            $context_str = "\nSebagai rujukan kurikulum dan Capaian Pembelajaran (CP) yang berkesinambungan, berikut kutipan dokumen Capaian Pembelajaran (CP):\n{$short_cp}\n";
         }
 
         $prompt = "Anda adalah pakar pendidik Kurikulum Merdeka di Indonesia. "

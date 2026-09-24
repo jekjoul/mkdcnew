@@ -1002,6 +1002,29 @@ if (!function_exists('hasPermissions')) {
 			}
 		}
 
+		if (!$checking && strpos($code, 'kokurikuler') !== false) {
+			$checking = true;
+			// 1. Jika admin (role 1) atau memiliki permission pembelajaran_list / menu_ekstrakurikuler
+			if (logged('role') == 1 || hasPermissions('pembelajaran_list') || hasPermissions('menu_ekstrakurikuler')) {
+				$checking = false;
+				return true;
+			}
+			// 2. Jika guru adalah penanggung jawab atau pembimbing salah satu kokurikuler
+			$user = $CI->db->get_where('users', ['id' => $userId])->row();
+			$ptk_id = $user ? (int) $user->id_ptk : 0;
+			if ($ptk_id > 0 && $CI->db->table_exists('kokurikuler')) {
+				$is_koku = $CI->db->where('id_ptk_penanggung_jawab', $ptk_id)
+					->or_like('id_ptk_pembimbing', '"' . $ptk_id . '"')
+					->or_like('id_ptk_pembimbing', (string)$ptk_id)
+					->count_all_results('kokurikuler');
+				if ($is_koku > 0) {
+					$checking = false;
+					return true;
+				}
+			}
+			$checking = false;
+		}
+
 		// Auto-create tabel user_permissions jika belum ada
 		if (!$CI->db->table_exists('user_permissions')) {
 			$CI->load->dbforge();

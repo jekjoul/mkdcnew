@@ -20,6 +20,46 @@ class GoogleDrive_Helper
     }
 
     /**
+     * Alias for isTokenValid for compatibility
+     */
+    public function isClientValid()
+    {
+        return $this->isTokenValid();
+    }
+
+    /**
+     * Create a Google Doc from HTML content directly and upload to Google Drive
+     */
+    public function createGoogleDocFromHtml($filename, $html)
+    {
+        $accessToken = $this->getAccessToken();
+        if (!$accessToken) {
+            return ['error' => 'Google Drive tidak terhubung. Silakan login menggunakan akun Google Anda terlebih dahulu.'];
+        }
+
+        $clean_name = $filename;
+        if (strpos($clean_name, '.docx') === false) {
+            $clean_name .= '.docx';
+        }
+
+        $word_html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">'
+                   . '<head><meta charset="utf-8"><title>' . html_escape(str_replace('.docx', '', $clean_name)) . '</title>'
+                   . '<style>body { font-family: "Calibri", sans-serif; font-size: 11pt; line-height: 1.5; } h1 { font-size: 18pt; color: #1f4e78; } h2 { font-size: 14pt; color: #2e74b5; } h3 { font-size: 12pt; color: #5b9bd5; } table { border-collapse: collapse; width: 100%; margin: 12px 0; } th, td { border: 1px solid #a6a6a6; padding: 8px; text-align: left; } th { background-color: #f2f2f2; }</style></head>'
+                   . '<body>' . $html . '</body></html>';
+
+        $tempPath = sys_get_temp_dir() . '/' . uniqid('gdoc_') . '_' . preg_replace('/[^a-zA-Z0-9_\-\.]/', '', $clean_name);
+        file_put_contents($tempPath, $word_html);
+
+        $res = $this->uploadFile($tempPath, $clean_name, 'application/msword', true);
+
+        if (is_file($tempPath)) {
+            @unlink($tempPath);
+        }
+
+        return $res;
+    }
+
+    /**
      * Get remaining seconds before token expires
      */
     public function getTokenRemainingSeconds()

@@ -253,9 +253,9 @@ $token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
                                                         </a>
                                                     <?php endif; ?>
 
-                                                    <?php if ($field === 'file_cp' || $field === 'file_atp'): ?>
+                                                    <?php if ($field === 'file_cp'): ?>
                                                         <a href="<?php echo isset($ekstrak_materi_cp_url) ? $ekstrak_materi_cp_url : '#'; ?>"
-                                                            onclick="return confirm('Sistem akan mengekstrak daftar materi pokok dari tabel CP/ATP dan memasukkannya ke tabel Modul Ajar sebagai list materi draft (tanpa meng-generate dokumennya). Lanjutkan?')"
+                                                            onclick="return confirm('Sistem akan mengekstrak daftar materi pokok dari tabel CP dan memasukkannya ke tabel Modul Ajar sebagai list materi draft (tanpa meng-generate dokumennya). Lanjutkan?')"
                                                             class="btn btn-sm btn-primary-600 text-white radius-8 px-12 py-8 d-inline-flex align-items-center gap-1"
                                                             title="Ekstrak materi pokok dari tabel CP ke daftar Modul Ajar">
                                                             <iconify-icon icon="solar:magic-stick-3-bold"></iconify-icon> Ekstrak Materi ke Modul Ajar
@@ -512,21 +512,21 @@ $token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
         $has_atp = isset($perangkat) && !empty($perangkat->file_atp);
         ?>
         
-        <?php if (!$has_atp && !$has_cp): ?>
-            <!-- State ketika ATP belum diupload: Menu Modul Ajar Terkunci / Dinonaktifkan -->
+        <?php if (!$has_cp): ?>
+            <!-- State ketika CP belum diupload: Menu Modul Ajar Terkunci / Dinonaktifkan -->
             <div class="card border-0 shadow-sm radius-12 border border-warning-300 bg-warning-50 p-32 text-center my-12">
                 <div class="w-64-px h-64-px bg-warning-100 text-warning-700 rounded-circle d-inline-flex align-items-center justify-content-center mb-16 mx-auto">
                     <iconify-icon icon="solar:lock-bold" class="text-3xl"></iconify-icon>
                 </div>
                 <h5 class="fw-bold text-warning-900 mb-8">Menu Modul Ajar Masih Terkunci</h5>
                 <p class="text-secondary-light text-sm max-w-600-px mx-auto mb-20">
-                    Berdasarkan standar Kurikulum Merdeka, penyusunan <strong>Modul Ajar / RPP</strong> berlandaskan dokumen <strong>Alur Tujuan Pembelajaran (ATP)</strong>. 
-                    Silakan unggah atau buat berkas <strong>Alur Tujuan Pembelajaran (ATP)</strong> terlebih dahulu pada tab <strong>Berkas Perangkat</strong> untuk membuka pembuatan Modul Ajar.
+                    Berdasarkan standar Kurikulum Merdeka, penyusunan <strong>Modul Ajar / RPP</strong> berlandaskan dokumen <strong>Capaian Pembelajaran (CP)</strong>. 
+                    Silakan unggah atau buat berkas <strong>Capaian Pembelajaran (CP)</strong> terlebih dahulu pada tab <strong>Berkas Perangkat</strong> untuk membuka pembuatan Modul Ajar.
                 </p>
                 <div>
                     <button type="button" class="btn btn-primary-600 radius-8 px-20 py-10 fw-bold d-inline-flex align-items-center gap-2" onclick="new bootstrap.Tab(document.querySelector('#berkas-tab')).show();">
                         <iconify-icon icon="solar:folder-with-files-linear" class="text-lg"></iconify-icon>
-                        Buka Tab Berkas Perangkat &amp; Upload ATP
+                        Buka Tab Berkas Perangkat &amp; Upload CP
                     </button>
                 </div>
             </div>
@@ -536,7 +536,7 @@ $token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
                 <iconify-icon icon="lucide:info" class="icon text-xl flex-shrink-0 mt-1"></iconify-icon>
                 <div class="text-sm">
                     <strong>Informasi:</strong> Dokumen Modul Ajar / RPP mendukung penyimpanan lebih dari 1 berkas. 
-                    Anda dapat mengunggah berkas secara manual, membuat per topik via **Google AI**, atau men-generate seluruh bab/materi sekaligus secara otomatis (**Batch**) dari berkas ATP yang telah diunggah.
+                    Anda dapat mengunggah berkas secara manual, membuat per topik via **Google AI**, atau men-generate seluruh bab/materi sekaligus secara otomatis (**Batch**) dari berkas Capaian Pembelajaran (CP) yang telah diunggah.
                 </div>
             </div>
 
@@ -547,9 +547,9 @@ $token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
                         <div class="card-header bg-transparent border-bottom p-24 d-flex justify-content-between align-items-center flex-wrap gap-2">
                             <h6 class="mb-0 text-primary-light">Daftar Modul Ajar / RPP Aktif</h6>
                             <div class="d-flex align-items-center gap-2">
-                                <?php if ($has_cp || $has_atp): ?>
+                                <?php if ($has_cp): ?>
                                     <a href="<?php echo isset($ekstrak_materi_cp_url) ? $ekstrak_materi_cp_url : '#'; ?>"
-                                        onclick="return confirm('Sistem akan mengekstrak daftar materi pokok dari tabel CP/ATP dan memasukkannya ke tabel Modul Ajar sebagai list materi draft. Lanjutkan?')"
+                                        onclick="return confirm('Sistem akan mengekstrak daftar materi pokok dari tabel CP dan memasukkannya ke tabel Modul Ajar sebagai list materi draft. Lanjutkan?')"
                                         class="btn btn-sm btn-outline-primary radius-8 px-12 py-6 d-inline-flex align-items-center gap-1 text-xs fw-bold">
                                         <iconify-icon icon="solar:magic-stick-3-bold"></iconify-icon> Ekstrak List Materi dari CP
                                     </a>
@@ -732,7 +732,7 @@ $token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
                 <div class="col-lg-5">
                     <div class="d-flex flex-column gap-4">
                         
-                        <!-- Box 1: Batch Generator AI dari ATP (Fitur Utama) -->
+                        <!-- Box 1: Batch Generator AI dari CP (Fitur Utama) -->
                         <div class="card border-0 shadow-sm radius-12 border border-success-300 bg-success-50">
                             <div class="card-body p-24">
                                 <div class="d-flex align-items-center gap-2 mb-8">
@@ -741,15 +741,15 @@ $token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
                                     </span>
                                     <span class="text-xs text-success-800 fw-semibold">Rekomendasi</span>
                                 </div>
-                                <h6 class="text-success-900 fw-bold mb-6">Generate Modul Ajar dari ATP (Batch)</h6>
+                                <h6 class="text-success-900 fw-bold mb-6">Generate Modul Ajar dari CP (Batch)</h6>
                                 <p class="text-xs text-secondary-light mb-16">
-                                    AI akan memindai berkas ATP yang telah diunggah, mendeteksi daftar materi/TP pokok, lalu membuatkan seluruh berkas Modul Ajar (.docx) sekaligus ke Google Drive.
+                                    AI akan memindai berkas Capaian Pembelajaran (CP) yang telah diunggah, mendeteksi daftar materi pokok/elemen CP, lalu membuatkan seluruh berkas Modul Ajar (.docx) sekaligus ke Google Drive.
                                 </p>
                                 <button type="button" 
                                     class="btn btn-success-600 text-white w-100 radius-8 py-10 fw-bold d-inline-flex align-items-center justify-content-center gap-2 <?php echo !$is_google_connected ? 'disabled' : ''; ?>" 
                                     <?php echo !$is_google_connected ? 'disabled title="Google Drive belum terhubung / expired"' : 'data-bs-toggle="modal" data-bs-target="#modalBatchModulATP"'; ?>>
                                     <iconify-icon icon="solar:magic-stick-bold" class="text-lg"></iconify-icon>
-                                    Pindai ATP &amp; Generate Batch Modul
+                                    Pindai CP &amp; Generate Batch Modul
                                 </button>
                             </div>
                         </div>
@@ -1047,7 +1047,7 @@ $token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
             modulTabBtn.show();
         }
 
-        // Script Batch Modul Ajar dari ATP
+        // Script Batch Modul Ajar dari CP
         let atpTopicsScanned = false;
         window.pindaiMateriATP = function() {
             $('#atpScanLoading').removeClass('d-none');
@@ -1082,13 +1082,13 @@ $token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
                         atpTopicsScanned = true;
                         updateSelectedTopicCount();
                     } else {
-                        $('#atpScanErrorMsg').text(res.message || 'Tidak ada topik materi yang dapat diekstrak dari dokumen ATP.');
+                        $('#atpScanErrorMsg').text(res.message || 'Tidak ada topik materi yang dapat diekstrak dari dokumen CP.');
                         $('#atpScanError').removeClass('d-none');
                     }
                 },
                 error: function(xhr, status, error) {
                     $('#atpScanLoading').addClass('d-none');
-                    $('#atpScanErrorMsg').text('Terjadi kesalahan jaringan atau server saat memindai berkas ATP.');
+                    $('#atpScanErrorMsg').text('Terjadi kesalahan jaringan atau server saat memindai berkas CP.');
                     $('#atpScanError').removeClass('d-none');
                 }
             });
@@ -1492,7 +1492,7 @@ $token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
 </div>
 
 <!-- ================================================================ -->
-<!-- Modal: Generate Modul Ajar Batch Berdasarkan ATP (AI)            -->
+<!-- Modal: Generate Modul Ajar Batch Berdasarkan CP (AI)             -->
 <!-- ================================================================ -->
 <div class="modal fade" id="modalBatchModulATP" tabindex="-1" aria-labelledby="modalBatchModulATPLabel" aria-hidden="true" data-bs-backdrop="static">
     <div class="modal-dialog modal-dialog-centered modal-lg">
@@ -1500,7 +1500,7 @@ $token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
             <div class="modal-header bg-success-600 text-white radius-top-12">
                 <h6 class="modal-title text-white d-flex align-items-center gap-2" id="modalBatchModulATPLabel">
                     <iconify-icon icon="logos:google-gemini" class="align-middle"></iconify-icon>
-                    Generate Modul Ajar Batch dari ATP
+                    Generate Modul Ajar Batch dari CP
                 </h6>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
@@ -1511,15 +1511,15 @@ $token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
                     <div class="spinner-border text-success mb-16" style="width: 3rem; height: 3rem;" role="status">
                         <span class="visually-hidden">Loading...</span>
                     </div>
-                    <h6 class="fw-bold text-primary-900 mb-6">AI Sedang Memindai Dokumen ATP...</h6>
-                    <p class="text-xs text-secondary-light mb-0">Menganalisis isi berkas Alur Tujuan Pembelajaran untuk memetakan bab/lingkup materi...</p>
+                    <h6 class="fw-bold text-primary-900 mb-6">AI Sedang Memindai Dokumen CP...</h6>
+                    <p class="text-xs text-secondary-light mb-0">Menganalisis isi berkas Capaian Pembelajaran untuk memetakan bab/lingkup materi...</p>
                 </div>
 
                 <!-- State 2: Error State -->
                 <div id="atpScanError" class="alert alert-danger radius-8 p-16 d-none" role="alert">
                     <div class="d-flex align-items-center gap-2 mb-8">
                         <iconify-icon icon="solar:danger-circle-bold" class="text-xl text-danger-600"></iconify-icon>
-                        <strong class="text-sm">Gagal Memindai Dokumen ATP</strong>
+                        <strong class="text-sm">Gagal Memindai Dokumen CP</strong>
                     </div>
                     <p id="atpScanErrorMsg" class="text-xs mb-12"></p>
                     <button type="button" class="btn btn-sm btn-outline-danger radius-8 px-12" onclick="pindaiMateriATP();">
@@ -1532,7 +1532,7 @@ $token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
                     <div class="alert alert-success bg-success-50 border-success-200 radius-8 p-16 mb-20 text-sm text-success-900 d-flex align-items-start gap-2">
                         <iconify-icon icon="solar:info-circle-bold" class="text-xl text-success-600 flex-shrink-0 mt-2"></iconify-icon>
                         <div>
-                            AI berhasil mendeteksi materi/TP dari dokumen ATP. Silakan pilih bab/materi yang ingin digenerate secara otomatis (masing-masing akan dibuatkan 1 dokumen DOCX tersimpan di Drive):
+                            AI berhasil mendeteksi materi pokok/elemen dari dokumen Capaian Pembelajaran (CP). Silakan pilih bab/materi yang ingin digenerate secara otomatis (masing-masing akan dibuatkan 1 dokumen DOCX tersimpan di Drive):
                         </div>
                     </div>
 

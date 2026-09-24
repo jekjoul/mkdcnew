@@ -2656,38 +2656,22 @@ class Guru extends MY_Controller
         }
 
         $perangkat = $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
-        if (!$perangkat || empty($perangkat->file_atp)) {
+        if (!$perangkat || empty($perangkat->file_cp)) {
             $this->session->set_flashdata('alert-type', 'danger');
-            $this->session->set_flashdata('alert', 'Generate Modul Ajar ditolak: Berkas Alur Tujuan Pembelajaran (ATP) belum diunggah.');
+            $this->session->set_flashdata('alert', 'Generate Modul Ajar ditolak: Berkas Capaian Pembelajaran (CP) belum diunggah.');
             redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');
             return;
         }
 
-        $atp_file = $perangkat ? $perangkat->file_atp : null;
-        $atp_text = "";
-        if ($atp_file) {
-            $atp_path = './uploads/perangkat_pembelajaran/' . $atp_file;
-            $temp_atp = false;
-            if (!is_file($atp_path) && !empty($perangkat->atp_drive_file_id)) {
-                $atp_path = sys_get_temp_dir() . '/atp_modul_' . time() . '_' . $atp_file;
-                $this->googledrive_helper->downloadGoogleFile($perangkat->atp_drive_file_id, $atp_path);
-                $temp_atp = true;
-            }
-            if (is_file($atp_path)) {
-                $this->load->library('GoogleAI_Helper');
-                $atp_text = $this->googleai_helper->extractDocxText($atp_path);
-                if ($temp_atp) {
-                    @unlink($atp_path);
-                }
-            }
-        }
+        $this->load->library('GoogleAI_Helper');
+        $cp_text = $this->perangkat_model->getCpTextByMapel($id_pembelajaran_mapel);
 
         $topic = post('topic') ?: 'Materi Pokok Pertemuan Pertama';
 
         $prompt = "Anda adalah pakar pendidik Kurikulum Merdeka di Indonesia. "
                 . "Buatlah satu Modul Ajar (RPP) interaktif yang mendalam untuk kelas '{$item->nama_tingkat}' "
                 . "mata pelajaran '{$item->nama_mapel}' dengan topik spesifik '{$topic}'. "
-                . (!empty($atp_text) ? "\nSebagai rujukan kurikulum dan TP yang berkesinambungan, berikut kutipan Alur Tujuan Pembelajaran (ATP):\n" . substr($atp_text, 0, 3000) . "\n" : "")
+                . (!empty($cp_text) ? "\nSebagai rujukan kurikulum dan Capaian Pembelajaran, berikut kutipan Capaian Pembelajaran (CP):\n" . substr($cp_text, 0, 3000) . "\n" : "")
                 . "\n\nPastikan dokumen memuat struktur dan urutan judul persis seperti berikut (jangan ada yang terlewat): "
                 . "\nINFORMASI UMUM"
                 . "\nI. IDENTITAS MODUL"
@@ -2713,8 +2697,6 @@ class Guru extends MY_Controller
                 . "PENTING: Di dalam seluruh isi dokumen, hindari penggunaan istilah/kata 'peserta didik' atau 'siswa', ganti/gunakan kata 'murid' sebagai gantinya. "
                 . "Jangan gunakan pembungkus markdown code block (```html), kirimkan teks HTML mentah saja.";
 
-        $this->load->library('GoogleAI_Helper');
-        
         $api_key = setting('google_ai_api_key');
         if (empty($api_key) || $api_key === '0') {
             $this->session->set_flashdata('alert-type', 'danger');
@@ -2832,32 +2814,20 @@ class Guru extends MY_Controller
         }
 
         $perangkat = $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
-        if (!$perangkat || empty($perangkat->file_atp)) {
-            echo json_encode(['status' => false, 'message' => 'Berkas Alur Tujuan Pembelajaran (ATP) belum diunggah di tab Berkas Perangkat.']);
+        if (!$perangkat || empty($perangkat->file_cp)) {
+            echo json_encode(['status' => false, 'message' => 'Berkas Capaian Pembelajaran (CP) belum diunggah di tab Berkas Perangkat.']);
             return;
-        }
-
-        $atp_path = './uploads/perangkat_pembelajaran/' . $perangkat->file_atp;
-        $temp_downloaded = false;
-        if (!is_file($atp_path) && !empty($perangkat->atp_drive_file_id)) {
-            $atp_path = sys_get_temp_dir() . '/atp_scan_' . time() . '_' . $perangkat->file_atp;
-            $this->googledrive_helper->downloadGoogleFile($perangkat->atp_drive_file_id, $atp_path);
-            $temp_downloaded = true;
         }
 
         $this->load->library('GoogleAI_Helper');
-        $atp_text = $this->googleai_helper->extractDocxText($atp_path);
+        $cp_text = $this->perangkat_model->getCpTextByMapel($id_pembelajaran_mapel);
 
-        if ($temp_downloaded && is_file($atp_path)) {
-            @unlink($atp_path);
-        }
-
-        if (empty($atp_text)) {
-            echo json_encode(['status' => false, 'message' => 'Gagal membaca teks berkas ATP atau berkas kosong. Pastikan berkas berformat DOCX yang valid di Google Drive.']);
+        if (empty($cp_text)) {
+            echo json_encode(['status' => false, 'message' => 'Gagal membaca teks berkas CP atau berkas kosong. Pastikan berkas berformat DOCX yang valid di Google Drive.']);
             return;
         }
 
-        $res = $this->googleai_helper->extractTopicsFromAtp($atp_text, $item->nama_mapel, $item->nama_tingkat);
+        $res = $this->googleai_helper->extractTopicsFromCp($cp_text, $item->nama_mapel, $item->nama_tingkat);
         if (isset($res['error'])) {
             echo json_encode(['status' => false, 'message' => $res['error']]);
             return;
@@ -2891,9 +2861,9 @@ class Guru extends MY_Controller
         }
 
         $perangkat = $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
-        if (!$perangkat || empty($perangkat->file_atp)) {
+        if (!$perangkat || empty($perangkat->file_cp)) {
             $this->session->set_flashdata('alert-type', 'danger');
-            $this->session->set_flashdata('alert', 'Generate Modul Ajar Batch ditolak: Berkas Alur Tujuan Pembelajaran (ATP) belum diunggah.');
+            $this->session->set_flashdata('alert', 'Generate Modul Ajar Batch ditolak: Berkas Capaian Pembelajaran (CP) belum diunggah.');
             redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');
             return;
         }
@@ -2906,20 +2876,8 @@ class Guru extends MY_Controller
             return;
         }
 
-        $atp_path = './uploads/perangkat_pembelajaran/' . $perangkat->file_atp;
-        $temp_downloaded = false;
-        if (!is_file($atp_path) && !empty($perangkat->atp_drive_file_id)) {
-            $atp_path = sys_get_temp_dir() . '/atp_batch_' . time() . '_' . $perangkat->file_atp;
-            $this->googledrive_helper->downloadGoogleFile($perangkat->atp_drive_file_id, $atp_path);
-            $temp_downloaded = true;
-        }
-
         $this->load->library('GoogleAI_Helper');
-        $atp_text = $this->googleai_helper->extractDocxText($atp_path);
-
-        if ($temp_downloaded && is_file($atp_path)) {
-            @unlink($atp_path);
-        }
+        $cp_text = $this->perangkat_model->getCpTextByMapel($id_pembelajaran_mapel);
 
         $success_count = 0;
         $fail_count = 0;
@@ -2928,7 +2886,7 @@ class Guru extends MY_Controller
             $topic = trim($topic);
             if (empty($topic)) continue;
 
-            $ai_res = $this->googleai_helper->generateModulHtmlSingle($item->nama_mapel, $item->nama_tingkat, $topic, $atp_text);
+            $ai_res = $this->googleai_helper->generateModulHtmlSingle($item->nama_mapel, $item->nama_tingkat, $topic, $cp_text);
             if (isset($ai_res['error']) || empty($ai_res['html'])) {
                 $fail_count++;
                 continue;
@@ -3276,13 +3234,10 @@ class Guru extends MY_Controller
 
         $this->load->library('GoogleAI_Helper');
         $cp_text = $this->perangkat_model->getCpTextByMapel($id_pembelajaran_mapel);
-        if (empty($cp_text)) {
-            $cp_text = $this->perangkat_model->getAtpTextByMapel($id_pembelajaran_mapel);
-        }
 
         if (empty($cp_text)) {
             $this->session->set_flashdata('alert-type', 'danger');
-            $this->session->set_flashdata('alert', 'Gagal mengekstrak materi. Berkas Capaian Pembelajaran (CP) atau ATP belum diunggah.');
+            $this->session->set_flashdata('alert', 'Gagal mengekstrak materi. Berkas Capaian Pembelajaran (CP) belum diunggah.');
             redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=berkas');
             return;
         }
@@ -3333,8 +3288,8 @@ class Guru extends MY_Controller
             return;
         }
 
-        $atp_text = $this->perangkat_model->getAtpTextByMapel($id_pembelajaran_mapel);
-        $ai_res = $this->googleai_helper->generateModulHtmlSingle($item->nama_mapel, $item->nama_tingkat, $modul->label, $atp_text);
+        $cp_text = $this->perangkat_model->getCpTextByMapel($id_pembelajaran_mapel);
+        $ai_res = $this->googleai_helper->generateModulHtmlSingle($item->nama_mapel, $item->nama_tingkat, $modul->label, $cp_text);
 
         if (isset($ai_res['error'])) {
             $this->session->set_flashdata('alert-type', 'danger');
@@ -3351,8 +3306,9 @@ class Guru extends MY_Controller
         $drive_file_id = isset($drive_res['id']) ? $drive_res['id'] : null;
 
         if (!$drive_file_id) {
+            $drive_err_msg = isset($drive_res['error']) ? $drive_res['error'] : 'Gagal membuat Google Doc di Google Drive.';
             $this->session->set_flashdata('alert-type', 'danger');
-            $this->session->set_flashdata('alert', 'Gagal membuat Google Doc di Google Drive.');
+            $this->session->set_flashdata('alert', $drive_err_msg);
             redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');
             return;
         }

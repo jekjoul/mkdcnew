@@ -452,7 +452,7 @@ elseif (in_array($seg1, [
 // 3. UNGU: Pembelajaran
 elseif (in_array($seg1, [
     'pembelajaran', 'jadwal_pelajaran', 'perangkat_pembelajaran', 'agenda_pembelajaran',
-    'nilai_siswa', 'ekstrakurikuler', 'kelas_jauh', 'tahun_pelajaran', 'tutup_semester'
+    'nilai_siswa', 'ekstrakurikuler', 'kokurikuler', 'kelas_jauh', 'tahun_pelajaran', 'tutup_semester'
 ])) {
     $page_theme_class = 'page-theme-purple';
 }

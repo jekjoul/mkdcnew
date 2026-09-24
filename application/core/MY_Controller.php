@@ -111,6 +111,7 @@ class MY_Controller extends CI_Controller {
 				'guru', 
 				'profile', 
 				'ekstrakurikuler', 
+				'kokurikuler', 
 				'kedisiplinan', 
 				'pencetakan', 
 				'jadwal_pelajaran', 

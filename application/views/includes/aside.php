@@ -248,7 +248,7 @@
                     $has_tugas_tambahan = hasPermissions('menu_data_ptk') || hasPermissions('menu_tugas_tambahan_ptk') || hasPermissions('menu_export_ptk') || hasPermissions('menu_edit_inline_ptk') || hasPermissions('menu_generate_niy') || hasPermissions('menu_sinkron_dapodik_gtk') || hasPermissions('menu_ptk_nonaktif') ||
                                           hasPermissions('menu_kesiswaan_data_siswa') || hasPermissions('menu_generate_nipd') || hasPermissions('menu_edit_inline_siswa') || hasPermissions('menu_export_siswa') || (hasPermissions('menu_calon_siswa') && is_daftar_ulang_aktif()) ||
                                           hasPermissions('menu_kedisiplinan') || hasPermissions('kedisiplinan_kategori') ||
-                                          hasPermissions('pembelajaran_list') || hasPermissions('menu_jadwal_pelajaran') || hasPermissions('menu_perangkat_pembelajaran') || hasPermissions('menu_agenda_pembelajaran') || hasPermissions('menu_nilai_siswa') || hasPermissions('menu_ekstrakurikuler') || hasPermissions('menu_kelas_jauh') || hasPermissions('menu_tahun_pelajaran') ||
+                                          hasPermissions('pembelajaran_list') || hasPermissions('menu_jadwal_pelajaran') || hasPermissions('menu_perangkat_pembelajaran') || hasPermissions('menu_agenda_pembelajaran') || hasPermissions('menu_nilai_siswa') || hasPermissions('menu_ekstrakurikuler') || hasPermissions('menu_kokurikuler') || hasPermissions('menu_kelas_jauh') || hasPermissions('menu_tahun_pelajaran') ||
                                           hasPermissions('menu_presensi') || hasPermissions('menu_penggajian') ||
                                           hasPermissions('menu_surat_menyurat') ||
                                           hasPermissions('menu_sarpras') || hasPermissions('menu_lembaga') ||
@@ -506,7 +506,7 @@
                 <?php endif; ?>
 
                 <!-- 5. PEMBELAJARAN (UNGU) -->
-                <?php if (hasPermissions('pembelajaran_list') || hasPermissions('menu_jadwal_pelajaran') || hasPermissions('menu_perangkat_pembelajaran') || hasPermissions('menu_agenda_pembelajaran') || hasPermissions('menu_nilai_siswa') || hasPermissions('menu_ekstrakurikuler') || hasPermissions('menu_kelas_jauh') || hasPermissions('menu_tahun_pelajaran')): ?>
+                <?php if (hasPermissions('pembelajaran_list') || hasPermissions('menu_jadwal_pelajaran') || hasPermissions('menu_perangkat_pembelajaran') || hasPermissions('menu_agenda_pembelajaran') || hasPermissions('menu_nilai_siswa') || hasPermissions('menu_ekstrakurikuler') || hasPermissions('menu_kokurikuler') || hasPermissions('menu_kelas_jauh') || hasPermissions('menu_tahun_pelajaran')): ?>
                     <li class="dropdown menu-theme-purple">
                         <a href="javascript:void(0)">
                             <span class="menu-icon-box"><iconify-icon icon="solar:book-bookmark-linear"></iconify-icon></span>
@@ -609,6 +609,15 @@
                                     <a href="<?php echo url('ekstrakurikuler') ?>">
                                         <i class="ri-circle-fill circle-icon"></i>
                                         Ekstrakurikuler
+                                    </a>
+                                </li>
+                            <?php endif; ?>
+
+                            <?php if (hasPermissions('menu_kokurikuler')): ?>
+                                <li>
+                                    <a href="<?php echo url('kokurikuler') ?>">
+                                        <i class="ri-circle-fill circle-icon"></i>
+                                        Kokurikuler
                                     </a>
                                 </li>
                             <?php endif; ?>
