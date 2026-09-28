@@ -136,6 +136,7 @@ class Perangkat_pembelajaran extends MY_Controller
         $this->page_data['generate_agenda_ai_url'] = url('perangkat_pembelajaran/generate_agenda_ai/' . $id_pembelajaran_mapel);
         $this->page_data['generate_media_ai_url'] = url('perangkat_pembelajaran/generate_media_ai/' . $id_pembelajaran_mapel);
         $this->page_data['generate_berkas_ai_url'] = url('perangkat_pembelajaran/generate_berkas_ai/' . $id_pembelajaran_mapel);
+        $this->page_data['generate_rangkuman_ai_url'] = url('perangkat_pembelajaran/generate_rangkuman_ai/' . $id_pembelajaran_mapel);
         
         // Modul ajar URLs
         $this->page_data['upload_modul_url'] = url('perangkat_pembelajaran/upload_modul_ajar/' . $id_pembelajaran_mapel);
@@ -316,6 +317,56 @@ class Perangkat_pembelajaran extends MY_Controller
         } else {
             show_404();
         }
+    }
+
+    public function generate_rangkuman_ai($id_pembelajaran_mapel)
+    {
+        postAllowed();
+        ifPermissions('perangkat_pembelajaran_edit');
+
+        $item = $this->perangkat_model->getPembelajaranMapel($id_pembelajaran_mapel);
+        if (!$item) {
+            show_404();
+            return;
+        }
+
+        $perangkat = $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
+        $has_cp   = ($perangkat && !empty($perangkat->file_cp));
+        $has_atp  = ($perangkat && !empty($perangkat->file_atp));
+        $has_kktp = ($perangkat && !empty($perangkat->file_kktp));
+
+        if (!$has_cp || !$has_atp || !$has_kktp) {
+            $this->session->set_flashdata('alert-type', 'danger');
+            $this->session->set_flashdata('alert', 'Generate Rangkuman Pembelajaran ditolak: Anda harus menyelesaikan (mengunggah atau meng-generate via AI) ketiga berkas: Capaian Pembelajaran (CP), Alur Tujuan Pembelajaran (ATP), dan Kriteria Ketercapaian (KKTP) terlebih dahulu.');
+            redirect('perangkat_pembelajaran/detail/' . $id_pembelajaran_mapel . '#tab-rangkuman');
+            return;
+        }
+
+        $cp_text   = $this->perangkat_model->getCpTextByMapel($id_pembelajaran_mapel);
+        $atp_text  = $this->perangkat_model->getAtpTextByMapel($id_pembelajaran_mapel);
+        $kktp_text = $this->perangkat_model->getPerangkatDocTextByMapel($id_pembelajaran_mapel, 'kktp');
+
+        $this->load->library('GoogleAI_Helper');
+        $res = $this->googleai_helper->generateRangkumanPembelajaran(
+            $item->nama_mapel,
+            $item->nama_tingkat,
+            $item->semester,
+            $item->kurikulum ?: 'Kurikulum Merdeka',
+            $cp_text,
+            $atp_text,
+            $kktp_text
+        );
+
+        if (isset($res['error'])) {
+            $this->session->set_flashdata('alert-type', 'danger');
+            $this->session->set_flashdata('alert', 'Gagal menyusun rangkuman pembelajaran: ' . $res['error']);
+        } else {
+            $this->perangkat_model->saveRangkumanAi($id_pembelajaran_mapel, $res['html']);
+            $this->session->set_flashdata('alert-type', 'success');
+            $this->session->set_flashdata('alert', 'Rangkuman pembelajaran berhasil disusun oleh AI dalam bahasa sederhana yang mudah dimengerti!');
+        }
+
+        redirect('perangkat_pembelajaran/detail/' . $id_pembelajaran_mapel . '#tab-rangkuman');
     }
 
     public function generate_berkas_ai($id_pembelajaran_mapel)

@@ -593,13 +593,16 @@ class SimpleXLSXGen
                             $BR_KEYS[$b] = $BR_ID;
                             $border = '<border>';
                             $ba = explode(' ', $b);
-                            if (!isset($ba[1])) {
-                                $ba[] = $ba[0];
-                                $ba[] = $ba[0];
-                                $ba[] = $ba[0];
-                            }
-                            if (!isset($ba[4])) { // diagonal
-                                $ba[] = 'none';
+                            if (count($ba) === 2 && (strpos($ba[1], '#') !== false || strlen($ba[1]) === 6)) {
+                                $full_border = $ba[0] . (strpos($ba[1], '#') === 0 ? '' : '#') . $ba[1];
+                                $ba = [$full_border, $full_border, $full_border, $full_border, 'none'];
+                            } else {
+                                while (count($ba) < 4) {
+                                    $ba[] = $ba[0];
+                                }
+                                if (!isset($ba[4])) {
+                                    $ba[] = 'none';
+                                }
                             }
                             $sides = ['left' => 3, 'right' => 1, 'top' => 0, 'bottom' => 2, 'diagonal' => 4];
                             foreach ($sides as $side => $idx) {

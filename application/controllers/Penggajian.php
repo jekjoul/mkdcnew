@@ -518,17 +518,30 @@ class Penggajian extends MY_Controller
         require_once APPPATH . 'libraries/SimpleXLSXGen.php';
 
         $slips = $this->gaji_model->get_slip_list_by_periode($id_periode);
-
         $filename = 'Rekap_Penggajian_' . preg_replace('/[^a-zA-Z0-9_-]/', '_', $periode->nama_periode) . '.xlsx';
 
+        // Tag styling Excel
+        $th = '<style bgcolor="#1E40AF" color="#FFFFFF" border="thin #CBD5E1" height="24"><b><center>';
+        $th_end = '</center></b></style>';
+
+        $td_c = '<style border="thin #CBD5E1"><center>';
+        $td_l = '<style border="thin #CBD5E1"><left>';
+        $td_r = '<style border="thin #CBD5E1" nf="#,##0"><right>';
+        $td_r_bold = '<style border="thin #CBD5E1" nf="#,##0"><b><right>';
+        $td_end = '</style>';
+
+        $tf_label = '<style bgcolor="#E2E8F0" border="thin #64748B"><b><center>';
+        $tf_blank = '<style bgcolor="#E2E8F0" border="thin #64748B"></style>';
+        $tf_val   = '<style bgcolor="#E2E8F0" border="thin #64748B" nf="#,##0"><b><right>';
+
         $rows = [];
-        $rows[] = ['REKAPITULASI PENGGAJIAN GURU & PEGAWAI'];
-        $rows[] = ['Periode:', $periode->nama_periode, 'Bulan:', (int)$periode->bulan, 'Tahun:', (int)$periode->tahun];
-        $rows[] = ['Rentang Hari Efektif:', date('d/m/Y', strtotime($periode->tanggal_mulai)) . ' s/d ' . date('d/m/Y', strtotime($periode->tanggal_selesai))];
-        $rows[] = ['Tanggal Pembayaran:', $periode->tanggal_pembayaran ? date('d/m/Y', strtotime($periode->tanggal_pembayaran)) : '-'];
+        $rows[] = ['<style font-size="14"><b><left>REKAPITULASI PENGGAJIAN GURU & PEGAWAI</left></b></style>'];
+        $rows[] = ['<style font-size="11"><b>Periode:</b> ' . $periode->nama_periode . ' (Bulan ' . (int)$periode->bulan . ' / Tahun ' . (int)$periode->tahun . ')</style>'];
+        $rows[] = ['<style font-size="10">Rentang Hari Efektif: ' . date('d/m/Y', strtotime($periode->tanggal_mulai)) . ' s/d ' . date('d/m/Y', strtotime($periode->tanggal_selesai)) . '</style>'];
+        $rows[] = ['<style font-size="10">Tanggal Pembayaran: ' . ($periode->tanggal_pembayaran ? date('d/m/Y', strtotime($periode->tanggal_pembayaran)) : '-') . '</style>'];
         $rows[] = [];
 
-        $rows[] = [
+        $headers = [
             'No', 'Nama PTK', 'Penugasan', 'Status Pegawai', 'NIY / NUPTK',
             'Gaji Pokok', 'JP Hadir', 'Honor JP Hadir', 'JP Titip Asli', 'Honor JP Titip Asli',
             'JP Pengganti Titip', 'Honor Pengganti Titip', 'JP Pengganti Penuh', 'Honor Pengganti Penuh',
@@ -536,42 +549,82 @@ class Penggajian extends MY_Controller
             'Tunjangan Rutin', 'Tunjangan Insidental', 'Total Potongan', 'Gaji Bersih', 'Status'
         ];
 
+        $header_row = [];
+        foreach ($headers as $h) {
+            $header_row[] = $th . $h . $th_end;
+        }
+        $rows[] = $header_row;
+
         $no = 1;
         $total_bersih = 0;
 
         foreach ($slips as $s) {
             $total_bersih += (float)$s->gaji_bersih;
             $rows[] = [
-                $no++,
-                $s->nama_ptk . ($s->gelar_belakang ? ', ' . $s->gelar_belakang : ''),
-                $s->penugasan,
-                $s->status_pegawai,
-                (string)($s->niy ?: ($s->nuptk ?: '-')),
-                (float)$s->gaji_pokok,
-                (int)$s->total_jam_hadir,
-                (float)$s->honor_jam_hadir,
-                (int)$s->total_jam_titip_asli,
-                (float)$s->honor_jam_titip_asli,
-                (int)$s->total_jam_pengganti_titip,
-                (float)$s->honor_jam_pengganti_titip,
-                (int)$s->total_jam_pengganti_penuh,
-                (float)$s->honor_jam_pengganti_penuh,
-                (int)$s->total_hari_transport,
-                (float)$s->honor_transport,
-                (int)$s->total_hari_literasi,
-                (float)$s->honor_literasi,
-                (float)$s->total_tunjangan_rutin,
-                (float)$s->total_tunjangan_insidental,
-                (float)$s->total_potongan,
-                (float)$s->gaji_bersih,
-                $s->status_pembayaran
+                $td_c . $no++ . '</center>' . $td_end,
+                $td_l . $s->nama_ptk . ($s->gelar_belakang ? ', ' . $s->gelar_belakang : '') . '</left>' . $td_end,
+                $td_c . $s->penugasan . '</center>' . $td_end,
+                $td_c . $s->status_pegawai . '</center>' . $td_end,
+                $td_c . (string)($s->niy ?: ($s->nuptk ?: '-')) . '</center>' . $td_end,
+                $td_r . (float)$s->gaji_pokok . '</right>' . $td_end,
+                $td_c . (int)$s->total_jam_hadir . '</center>' . $td_end,
+                $td_r . (float)$s->honor_jam_hadir . '</right>' . $td_end,
+                $td_c . (int)$s->total_jam_titip_asli . '</center>' . $td_end,
+                $td_r . (float)$s->honor_jam_titip_asli . '</right>' . $td_end,
+                $td_c . (int)$s->total_jam_pengganti_titip . '</center>' . $td_end,
+                $td_r . (float)$s->honor_jam_pengganti_titip . '</right>' . $td_end,
+                $td_c . (int)$s->total_jam_pengganti_penuh . '</center>' . $td_end,
+                $td_r . (float)$s->honor_jam_pengganti_penuh . '</right>' . $td_end,
+                $td_c . (int)$s->total_hari_transport . '</center>' . $td_end,
+                $td_r . (float)$s->honor_transport . '</right>' . $td_end,
+                $td_c . (int)$s->total_hari_literasi . '</center>' . $td_end,
+                $td_r . (float)$s->honor_literasi . '</right>' . $td_end,
+                $td_r . (float)$s->total_tunjangan_rutin . '</right>' . $td_end,
+                $td_r . (float)$s->total_tunjangan_insidental . '</right>' . $td_end,
+                $td_r . (float)$s->total_potongan . '</right>' . $td_end,
+                $td_r_bold . (float)$s->gaji_bersih . '</right></b>' . $td_end,
+                $td_c . $s->status_pembayaran . '</center>' . $td_end
             ];
         }
 
-        $rows[] = [];
-        $rows[] = ['', 'TOTAL PENGELUARAN GAJI', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', (float)$total_bersih];
+        // Baris total
+        $rows[] = [
+            $tf_label . 'TOTAL' . $th_end,
+            $tf_label . 'TOTAL PENGELUARAN GAJI' . $th_end,
+            $tf_blank, $tf_blank, $tf_blank,
+            $tf_blank, $tf_blank, $tf_blank, $tf_blank, $tf_blank,
+            $tf_blank, $tf_blank, $tf_blank, $tf_blank,
+            $tf_blank, $tf_blank, $tf_blank, $tf_blank,
+            $tf_blank, $tf_blank, $tf_blank,
+            $tf_val . (float)$total_bersih . '</right></b></style>',
+            $tf_blank
+        ];
 
         $xlsx = \Shuchkin\SimpleXLSXGen::fromArray($rows);
+        $xlsx->setColWidth('A', 6);
+        $xlsx->setColWidth('B', 30);
+        $xlsx->setColWidth('C', 15);
+        $xlsx->setColWidth('D', 15);
+        $xlsx->setColWidth('E', 18);
+        $xlsx->setColWidth('F', 16);
+        $xlsx->setColWidth('G', 10);
+        $xlsx->setColWidth('H', 16);
+        $xlsx->setColWidth('I', 12);
+        $xlsx->setColWidth('J', 16);
+        $xlsx->setColWidth('K', 12);
+        $xlsx->setColWidth('L', 16);
+        $xlsx->setColWidth('M', 12);
+        $xlsx->setColWidth('N', 16);
+        $xlsx->setColWidth('O', 12);
+        $xlsx->setColWidth('P', 16);
+        $xlsx->setColWidth('Q', 12);
+        $xlsx->setColWidth('R', 16);
+        $xlsx->setColWidth('S', 16);
+        $xlsx->setColWidth('T', 16);
+        $xlsx->setColWidth('U', 16);
+        $xlsx->setColWidth('V', 20);
+        $xlsx->setColWidth('W', 15);
+
         $xlsx->downloadAs($filename);
         exit;
     }
@@ -618,13 +671,26 @@ class Penggajian extends MY_Controller
             }
         }
 
+        $slips_transfer = [];
+        $slips_tunai    = [];
+        foreach ($slips as $s) {
+            if ($s->metode_pembayaran === 'Transfer') {
+                $slips_transfer[] = $s;
+            } else {
+                $slips_tunai[] = $s;
+            }
+        }
+
         $data['periode']            = $periode;
         $data['slips']              = $slips;
+        $data['slips_transfer']     = $slips_transfer;
+        $data['slips_tunai']        = $slips_tunai;
         $data['kop']                = $kop;
         $data['kota_lembaga']       = $kota_lembaga;
         $data['rekap']              = $rekap;
         $data['terbilang']          = $this->gaji_model->terbilang($rekap['total_gaji']) . ' Rupiah';
         $data['terbilang_transfer'] = $this->gaji_model->terbilang($rekap['nominal_transfer']) . ' Rupiah';
+        $data['terbilang_tunai']    = $this->gaji_model->terbilang($rekap['nominal_tunai']) . ' Rupiah';
 
         $this->load->view('penggajian/cetak_payroll', $data);
     }
@@ -640,21 +706,40 @@ class Penggajian extends MY_Controller
         require_once APPPATH . 'libraries/SimpleXLSXGen.php';
 
         $slips = $this->gaji_model->get_slip_list_by_periode($id_periode);
-
         $filename = 'Payroll_Distribusi_Bank_' . preg_replace('/[^a-zA-Z0-9_-]/', '_', $periode->nama_periode) . '.xlsx';
 
+        // Tag styling Excel persis preview cetak payroll
+        $th = '<style bgcolor="#1E40AF" color="#FFFFFF" border="thin #CBD5E1" height="24"><b><center>';
+        $th_end = '</center></b></style>';
+
+        $td_c = '<style border="thin #CBD5E1"><center>';
+        $td_l = '<style border="thin #CBD5E1"><left>';
+        $td_r = '<style border="thin #CBD5E1" nf="#,##0"><right>';
+        $td_r_bold = '<style border="thin #CBD5E1" nf="#,##0"><b><right>';
+        $td_end = '</style>';
+
+        $tf_label = '<style bgcolor="#E2E8F0" border="thin #64748B"><b><center>';
+        $tf_blank = '<style bgcolor="#E2E8F0" border="thin #64748B"></style>';
+        $tf_val   = '<style bgcolor="#E2E8F0" border="thin #64748B" nf="#,##0"><b><right>';
+
         $rows = [];
-        $rows[] = ['DAFTAR DISTRIBUSI PAYROLL GAJI & HONOR GURU / PEGAWAI'];
-        $rows[] = ['Periode:', $periode->nama_periode, 'Bulan:', (int)$periode->bulan, 'Tahun:', (int)$periode->tahun];
-        $rows[] = ['Rentang Hari Efektif:', date('d/m/Y', strtotime($periode->tanggal_mulai)) . ' s/d ' . date('d/m/Y', strtotime($periode->tanggal_selesai))];
-        $rows[] = ['Tanggal Pembayaran / Transfer:', $periode->tanggal_pembayaran ? date('d/m/Y', strtotime($periode->tanggal_pembayaran)) : '-'];
+        $rows[] = ['<style font-size="14"><b><left>DAFTAR DISTRIBUSI PAYROLL GAJI & HONOR GURU / PEGAWAI</left></b></style>'];
+        $rows[] = ['<style font-size="11"><b>Periode:</b> ' . $periode->nama_periode . ' (Bulan ' . (int)$periode->bulan . ' / Tahun ' . (int)$periode->tahun . ')</style>'];
+        $rows[] = ['<style font-size="10">Rentang Hari Efektif: ' . date('d/m/Y', strtotime($periode->tanggal_mulai)) . ' s/d ' . date('d/m/Y', strtotime($periode->tanggal_selesai)) . '</style>'];
+        $rows[] = ['<style font-size="10">Tanggal Pembayaran / Transfer: ' . ($periode->tanggal_pembayaran ? date('d/m/Y', strtotime($periode->tanggal_pembayaran)) : '-') . '</style>'];
         $rows[] = [];
 
-        $rows[] = [
-            'No', 'Nama PTK', 'NIY / NUPTK', 'Penugasan', 'Status Pegawai', 'Metode Pembayaran',
+        $headers = [
+            'No', 'Nama PTK', 'NIY / NUPTK',
             'Bank Tujuan', 'Nomor Rekening', 'Atas Nama Rekening',
             'Honor & Tunjangan', 'Potongan', 'Gaji Bersih / Transfer', 'Keterangan / Status'
         ];
+
+        $header_row = [];
+        foreach ($headers as $h) {
+            $header_row[] = $th . $h . $th_end;
+        }
+        $rows[] = $header_row;
 
         $no = 1;
         $total_bersih = 0;
@@ -680,29 +765,53 @@ class Penggajian extends MY_Controller
                 $total_tunai += $bersih;
             }
 
+            $nama_ptk = $s->nama_ptk . ($s->gelar_belakang ? ', ' . $s->gelar_belakang : '');
+            $rekening_str = (string)($s->nomor_rekening ?: '-');
+
             $rows[] = [
-                $no++,
-                $s->nama_ptk . ($s->gelar_belakang ? ', ' . $s->gelar_belakang : ''),
-                (string)($s->niy ?: ($s->nuptk ?: '-')),
-                $s->penugasan,
-                $s->status_pegawai,
-                $s->metode_pembayaran,
-                $s->nama_bank ?: '-',
-                (string)($s->nomor_rekening ?: '-'),
-                $s->atas_nama ?: $s->nama_ptk,
-                (float)$honor_dan_tunjangan,
-                (float)$potongan,
-                (float)$bersih,
-                $s->status_pembayaran
+                $td_c . $no++ . '</center>' . $td_end,
+                $td_l . $nama_ptk . '</left>' . $td_end,
+                $td_c . (string)($s->niy ?: ($s->nuptk ?: '-')) . '</center>' . $td_end,
+                $td_c . ($s->nama_bank ?: '-') . '</center>' . $td_end,
+                $td_c . $rekening_str . '</center>' . $td_end,
+                $td_l . ($s->atas_nama ?: $s->nama_ptk) . '</left>' . $td_end,
+                $td_r . (float)$honor_dan_tunjangan . '</right>' . $td_end,
+                $td_r . (float)$potongan . '</right>' . $td_end,
+                $td_r_bold . (float)$bersih . '</right></b>' . $td_end,
+                $td_c . $s->status_pembayaran . '</center>' . $td_end
             ];
         }
 
+        // Baris Total Tabel
+        $rows[] = [
+            $tf_label . 'TOTAL' . $th_end,
+            $tf_label . 'TOTAL KESELURUHAN' . $th_end,
+            $tf_blank, $tf_blank, $tf_blank, $tf_blank,
+            $tf_val . (float)$total_honor_tunjangan_all . '</right></b></style>',
+            $tf_val . (float)$total_potongan_all . '</right></b></style>',
+            $tf_val . (float)$total_bersih . '</right></b></style>',
+            $tf_blank
+        ];
+
+        // Ringkasan Pembayaran Transfer vs Tunai
         $rows[] = [];
-        $rows[] = ['', 'TOTAL KESELURUHAN', '', '', '', '', '', '', '', (float)$total_honor_tunjangan_all, (float)$total_potongan_all, (float)$total_bersih];
-        $rows[] = ['', 'TOTAL NOMINAL TRANSFER (BANK)', '', '', '', '', '', '', '', '', '', (float)$total_transfer];
-        $rows[] = ['', 'TOTAL NOMINAL TUNAI', '', '', '', '', '', '', '', '', '', (float)$total_tunai];
+        $rows[] = ['', '<style font-size="10"><b>Ringkasan Distribusi Pembayaran:</b></style>'];
+        $rows[] = ['', '<style border="thin #CBD5E1"><left>Total Nominal Transfer Bank</left></style>', '', '', '', '', '', '', $tf_val . (float)$total_transfer . '</right></b></style>'];
+        $rows[] = ['', '<style border="thin #CBD5E1"><left>Total Nominal Pembayaran Tunai</left></style>', '', '', '', '', '', '', $tf_val . (float)$total_tunai . '</right></b></style>'];
+        $rows[] = ['', '<style bgcolor="#E2E8F0" border="thin #64748B"><b><left>Total Keseluruhan Pengeluaran</left></b></style>', '', '', '', '', '', '', $tf_val . (float)$total_bersih . '</right></b></style>'];
 
         $xlsx = \Shuchkin\SimpleXLSXGen::fromArray($rows);
+        $xlsx->setColWidth('A', 6);
+        $xlsx->setColWidth('B', 32);
+        $xlsx->setColWidth('C', 18);
+        $xlsx->setColWidth('D', 16);
+        $xlsx->setColWidth('E', 24);
+        $xlsx->setColWidth('F', 28);
+        $xlsx->setColWidth('G', 20);
+        $xlsx->setColWidth('H', 16);
+        $xlsx->setColWidth('I', 22);
+        $xlsx->setColWidth('J', 18);
+
         $xlsx->downloadAs($filename);
         exit;
     }

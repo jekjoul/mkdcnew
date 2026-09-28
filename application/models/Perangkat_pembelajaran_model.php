@@ -40,6 +40,12 @@ class Perangkat_pembelajaran_model extends MY_Model
             ]);
             $this->dbforge->add_key('id_perangkat', true);
             $this->dbforge->create_table('perangkat_pembelajaran', true);
+        } else {
+            if (!$this->db->field_exists('rangkuman_ai', 'perangkat_pembelajaran')) {
+                $this->dbforge->add_column('perangkat_pembelajaran', [
+                    'rangkuman_ai' => ['type' => 'MEDIUMTEXT', 'null' => true]
+                ]);
+            }
         }
 
         if (!$this->db->table_exists('agenda_pembelajaran')) {
@@ -635,6 +641,42 @@ class Perangkat_pembelajaran_model extends MY_Model
             $this->db->where('id_perangkat', $existing->id_perangkat);
             $this->db->update($this->perangkat_table, $drive_ids);
         }
+    }
+
+    public function saveRangkumanAi($id_pembelajaran_mapel, $content)
+    {
+        $item = $this->getPembelajaranMapel($id_pembelajaran_mapel);
+        if (!$item) return false;
+
+        $existing = $this->db->get_where($this->perangkat_table, [
+            'id_tahun_pelajaran' => $item->id_tahun_pelajaran,
+            'id_tingkat_sekolah' => $item->id_tingkat_sekolah,
+            'id_mapel' => $item->id_mapel
+        ])->row();
+
+        $now = date('Y-m-d H:i:s');
+        if ($existing) {
+            $this->db->where('id_perangkat', $existing->id_perangkat);
+            return $this->db->update($this->perangkat_table, [
+                'rangkuman_ai' => $content,
+                'updated_at' => $now
+            ]);
+        } else {
+            return $this->db->insert($this->perangkat_table, [
+                'id_tahun_pelajaran' => $item->id_tahun_pelajaran,
+                'id_tingkat_sekolah' => $item->id_tingkat_sekolah,
+                'id_mapel' => $item->id_mapel,
+                'rangkuman_ai' => $content,
+                'created_at' => $now,
+                'updated_at' => $now
+            ]);
+        }
+    }
+
+    public function getRangkumanAi($id_pembelajaran_mapel)
+    {
+        $perangkat = $this->getPerangkatByMapel($id_pembelajaran_mapel);
+        return ($perangkat && !empty($perangkat->rangkuman_ai)) ? $perangkat->rangkuman_ai : null;
     }
 
     public function deleteBerkasFile($id_pembelajaran_mapel, $field)

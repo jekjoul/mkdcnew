@@ -647,5 +647,113 @@ class GoogleAI_Helper
 
         return ['html' => $html_content];
     }
+
+    /**
+     * Generate Rangkuman Pembelajaran dalam bahasa sederhana dan mudah dimengerti
+     * berdasarkan CP, ATP, dan KKTP.
+     */
+    public function generateRangkumanPembelajaran($subjectName, $classLevel, $semester, $kurikulum = 'Kurikulum Merdeka', $cpText = '', $atpText = '', $kktpText = '')
+    {
+        @set_time_limit(180);
+        @ini_set('max_execution_time', 180);
+
+        if (empty($this->api_key) || $this->api_key === '0') {
+            return ['error' => 'API Key Google AI belum dikonfigurasikan di halaman Pengaturan API.'];
+        }
+
+        $context_cp = !empty($cpText) ? "\n--- DOKUMEN CAPAIAN PEMBELAJARAN (CP) ---\n" . substr($cpText, 0, 3500) . "\n--- AKHIR DOKUMEN CP ---\n" : "";
+        $context_atp = !empty($atpText) ? "\n--- DOKUMEN ALUR TUJUAN PEMBELAJARAN (ATP) ---\n" . substr($atpText, 0, 3500) . "\n--- AKHIR DOKUMEN ATP ---\n" : "";
+        $context_kktp = !empty($kktpText) ? "\n--- DOKUMEN KRITERIA KETERCAPAIAN (KKTP) ---\n" . substr($kktpText, 0, 3000) . "\n--- AKHIR DOKUMEN KKTP ---\n" : "";
+
+        $prompt = "Anda adalah seorang guru inspiratif yang sangat ramah, hangat, dan piawai menjelaskan pelajaran kepada anak-anak dan orang tua murid.\n"
+            . "Tugas Anda adalah membuat RANGKUMAN PEMBELAJARAN SATU SEMESTER yang disusun ke dalam BAHASA YANG SANGAT SEDERHANA, JELAS, DAN MUDAH DIMENGERTI.\n\n"
+            . "INFORMASI KELAS & MAPEL:\n"
+            . "- Mata Pelajaran : {$subjectName}\n"
+            . "- Tingkat / Kelas : {$classLevel}\n"
+            . "- Semester : {$semester}\n"
+            . "- Kurikulum : {$kurikulum}\n\n"
+            . "RUJUKAN DOKUMEN RESMI PEMBELAJARAN (CP, ATP, KKTP):"
+            . $context_cp
+            . $context_atp
+            . $context_kktp . "\n\n"
+            . "ATURAN MUTLAK GAYA BAHASA & STRUKTUR PENULISAN (WAJIB DIIKUTI):\n"
+            . "1. JANGAN PERNAH MENGGUNAKAN ISTILAH TEKNIS KURIKULUM YANG KAKU ATAU ASING! "
+            . "   Dilarang keras memakai istilah birokratis/kurikuler seperti: 'Capaian Pembelajaran', 'Fase', 'Elemen kompetensi', 'Dimensi kognitif', 'Indikator KKTP', 'Peserta didik', 'Pedagogik', 'Asesmen formatif/sumatif', dll. "
+            . "   Gunakan sapaan 'anak-anak' atau 'murid'.\n"
+            . "2. SEDERHANAKAN KATA DAN BAHASANYA. Gunakan bahasa tutur sehari-hari yang mengalir, komunikatif, dan menyenangkan, seperti sedang berbicara langsung kepada orang tua dan anak murid.\n"
+            . "3. BERIKAN BATASAN YANG JELAS: JELASKAN APA YANG CUKUP DIPELAJARI DAN APA YANG BELUM / TIDAK PERLU DIPELAJARI (agar guru dan anak tidak merasa terbebani materi yang terlalu dalam/rumit).\n"
+            . "   Contoh gaya bahasa penjelasan yang diinginkan:\n"
+            . "   - Misalnya di materi komputer: 'Di semester ini, anak-anak diharapkan bisa memahami tentang hardware komputer, software komputer, dan dasar jaringan.'\n"
+            . "   - Untuk hardware: 'Cukup hanya kategori alat input (keyboard, mouse), proses (otak komputer), output (layar, printer), dan penyimpanan (flashdisk). Tidak perlu menghafal spesifikasi teknis komponen dalam yang rumit.'\n"
+            . "   - Untuk jaringan: 'Cukup pengenalan alat-alat jaringan yang sering ditemui sehari-hari (kabel LAN, pemancar Wi-Fi, dan router), tidak sampai melakukan konfigurasi atau pengaturan jaringan yang rumit.'\n"
+            . "   Terapkan prinsip penyederhanaan dan batasan yang serupa untuk seluruh pokok bahasan mata pelajaran {$subjectName} di semester ini!\n"
+            . "4. Output HARUS berupa RAW HTML yang bersih dan rapi (tanpa markdown block ```html). Gunakan styling inline CSS modern, card visual, badge, dan highlight warna yang nyaman dibaca.\n\n"
+            . "SUSUN KELUARAN DENGAN STRUKTUR HTML BERIKUT:\n"
+            . "<div class='rangkuman-pembelajaran-wrapper'>\n"
+            . "  <div class='alert bg-primary-50 border border-primary-200 radius-12 p-20 mb-20'>\n"
+            . "     <h5 class='text-primary-800 fw-bold mb-8 d-flex align-items-center gap-2'><iconify-icon icon='solar:sun-2-bold' class='text-warning-600'></iconify-icon> Gambaran Pembelajaran Semester Ini</h5>\n"
+            . "     <p class='text-secondary-dark text-sm mb-0' style='line-height: 1.6;'>[Tuliskan pengantar 1-2 paragraf santai & ramah tentang garis besar materi yang akan dipelajari anak di semester ini, serta mengapa materi ini seru dan bermanfaat untuk kehidupan mereka sehari-hari]</p>\n"
+            . "  </div>\n"
+            . "  <h6 class='fw-bold text-dark mb-16 d-flex align-items-center gap-2'><iconify-icon icon='solar:list-check-bold' class='text-primary-600'></iconify-icon> Pokok Pembelajaran & Batasan Materi yang Diharapkan:</h6>\n"
+            . "  [Buat card untuk setiap pokok materi/bab pembelajaran semester ini:]\n"
+            . "  <div class='card border border-neutral-200 radius-10 mb-16 shadow-none'>\n"
+            . "     <div class='card-body p-16'>\n"
+            . "       <h6 class='fw-bold text-primary-700 mb-8 fs-15'>1. [Nama Pokok Bahasan Sederhana]</h6>\n"
+            . "       <p class='text-sm text-dark mb-10' style='line-height: 1.5;'>[Penjelasan apa yang akan dimengerti anak dengan kalimat sederhana]</p>\n"
+            . "       <div class='p-12 bg-neutral-50 radius-8 border border-neutral-200 text-xs text-secondary-dark'>\n"
+            . "          <strong class='text-primary-800'><iconify-icon icon='solar:pin-bold' class='me-1 text-primary'></iconify-icon>Batasan Materi:</strong> [Tuliskan batasan apa saja yang cukup dipelajari, dan sebutkan apa yang tidak perlu diajarkan terlalu rumit]\n"
+            . "       </div>\n"
+            . "     </div>\n"
+            . "  </div>\n"
+            . "  [Ulangi card untuk pokok materi berikutnya...]\n"
+            . "  <div class='p-16 bg-success-50 border border-success-200 radius-12 mt-24'>\n"
+            . "     <h6 class='text-success-800 fw-bold mb-8 d-flex align-items-center gap-2'><iconify-icon icon='solar:check-circle-bold' class='text-success-600'></iconify-icon> Kemampuan Nyata yang Diharapkan Dimiliki Anak di Akhir Semester:</h6>\n"
+            . "     <ul class='mb-0 text-sm text-success-900 ps-20' style='line-height: 1.6;'>\n"
+            . "       <li>[Kemampuan nyata 1 yang bisa dipraktekkan anak sehari-hari]</li>\n"
+            . "       <li>[Kemampuan nyata 2]</li>\n"
+            . "       <li>[Kemampuan nyata 3]</li>\n"
+            . "     </ul>\n"
+            . "  </div>\n"
+            . "</div>";
+
+        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$this->model}:generateContent?key=" . $this->api_key;
+        $payload = [
+            'contents' => [['parts' => [['text' => $prompt]]]]
+        ];
+
+        $ch = curl_init($url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
+        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 90);
+
+        $output = curl_exec($ch);
+        $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if (!$output || $http_code !== 200) {
+            $res = json_decode($output, true);
+            $msg = isset($res['error']['message']) ? $res['error']['message'] : 'Gagal menghubungi Google AI API.';
+            return ['error' => $msg];
+        }
+
+        $res = json_decode($output, true);
+        $html_content = isset($res['candidates'][0]['content']['parts'][0]['text']) ? $res['candidates'][0]['content']['parts'][0]['text'] : '';
+        $html_content = trim($html_content);
+        if (strpos($html_content, '```') === 0) {
+            $html_content = preg_replace('/^```(?:html)?|```$/i', '', $html_content);
+            $html_content = trim($html_content);
+        }
+
+        if (empty($html_content)) {
+            return ['error' => 'AI mengembalikan konten rangkuman kosong.'];
+        }
+
+        return ['html' => $html_content];
+    }
 }
+
 

@@ -1,7 +1,11 @@
 <?php
 $this->load->helper('text');
 defined('BASEPATH') or exit('No direct script access allowed'); 
+$has_cp = ($perangkat && !empty($perangkat->file_cp));
 $has_atp = ($perangkat && !empty($perangkat->file_atp));
+$has_kktp = ($perangkat && !empty($perangkat->file_kktp));
+$can_generate_rangkuman = ($has_cp && $has_atp && $has_kktp);
+$has_rangkuman = ($perangkat && !empty($perangkat->rangkuman_ai));
 ?>
 <?php include viewPath('includes/header'); ?>
 
@@ -128,6 +132,19 @@ $token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
                 Modul Ajar / RPP
                 <?php if (!$has_atp): ?>
                     <span class="badge bg-warning-100 text-warning-700 ms-1 text-2xs">Wajib Ada ATP</span>
+                <?php endif; ?>
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link btn btn-outline-primary radius-8 px-20 py-10" id="rangkuman-tab" data-bs-toggle="tab" data-bs-target="#tab-rangkuman" type="button" role="tab">
+                <iconify-icon icon="<?php echo $can_generate_rangkuman ? 'solar:stars-minimalistic-bold' : 'solar:lock-bold'; ?>" class="me-1 <?php echo !$can_generate_rangkuman ? 'text-warning-600' : 'text-primary-600'; ?>"></iconify-icon> 
+                Rangkuman Pembelajaran (AI)
+                <?php if ($has_rangkuman): ?>
+                    <span class="badge bg-success-100 text-success-700 ms-1 text-2xs">Sudah Ada</span>
+                <?php elseif (!$can_generate_rangkuman): ?>
+                    <span class="badge bg-warning-100 text-warning-700 ms-1 text-2xs">Butuh CP, ATP, & KKTP</span>
+                <?php else: ?>
+                    <span class="badge bg-primary-100 text-primary-700 ms-1 text-2xs">Siap Disusun</span>
                 <?php endif; ?>
             </button>
         </li>
@@ -809,6 +826,216 @@ $token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
 
     </div><!-- /tab-modul -->
 
+        <!-- ============================================================ -->
+        <!-- TAB 3: Rangkuman Pembelajaran (AI)                           -->
+        <!-- ============================================================ -->
+        <div class="tab-pane fade" id="tab-rangkuman" role="tabpanel">
+
+            <!-- Hero Card / Pengantar -->
+            <div class="card border-0 shadow-sm radius-12 mb-24 overflow-hidden">
+                <div class="card-body p-24 text-white" style="background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 50%, #9333ea 100%);">
+                    <div class="row align-items-center justify-content-between position-relative z-1">
+                        <div class="col-lg-8">
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <span class="badge bg-white text-purple-700 px-10 py-4 radius-6 fw-bold text-xs d-inline-flex align-items-center gap-1">
+                                    <iconify-icon icon="logos:google-gemini" class="align-middle"></iconify-icon>
+                                    Asisten AI Kurikulum Sederhana
+                                </span>
+                                <?php if ($has_rangkuman): ?>
+                                    <span class="badge bg-success-500 text-white px-10 py-4 radius-6 text-xs fw-semibold">Rangkuman Aktif</span>
+                                <?php endif; ?>
+                            </div>
+                            <h5 class="text-white fw-bold mb-2">Rangkuman Pembelajaran Berbahasa Sederhana</h5>
+                            <p class="text-white text-opacity-85 text-sm mb-0">
+                                Menyajikan tujuan dan alur pembelajaran dalam bahasa sehari-hari yang mudah dipahami oleh murid maupun orang tua. 
+                                Memuat batasan materi yang jelas (apa saja yang dipelajari dan apa yang tidak perlu dipelajari terlalu dalam) tanpa istilah kurikulum yang kaku.
+                            </p>
+                        </div>
+                        <div class="col-lg-4 text-lg-end mt-3 mt-lg-0">
+                            <?php if ($can_generate_rangkuman): ?>
+                                <?php echo form_open(isset($generate_rangkuman_ai_url) ? $generate_rangkuman_ai_url : '#', ['id' => 'formHeaderGenerateRangkuman', 'class' => 'd-inline']); ?>
+                                <button type="submit" class="btn btn-warning text-dark fw-bold radius-8 px-20 py-10 shadow-sm d-inline-flex align-items-center gap-2" onclick="return confirm('AI akan membaca berkas CP, ATP, dan KKTP lalu menyusun rangkuman pembelajaran berbahasa santun & mudah dipahami anak. Lanjutkan?')">
+                                    <iconify-icon icon="solar:stars-minimalistic-bold" class="text-lg"></iconify-icon>
+                                    <?php echo $has_rangkuman ? 'Susun Ulang via AI' : 'Susun Rangkuman Sekarang'; ?>
+                                </button>
+                                <?php echo form_close(); ?>
+                            <?php else: ?>
+                                <button type="button" class="btn btn-light text-muted radius-8 px-16 py-10 fw-semibold shadow-xs" disabled title="Dokumen CP, ATP, dan KKTP harus sudah dibuat/diunggah terlebih dahulu">
+                                    <iconify-icon icon="solar:lock-bold" class="me-1"></iconify-icon> Fitur Terkunci (Butuh CP, ATP, & KKTP)
+                                </button>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Syarat Kelengkapan Berkas (CP, ATP, KKTP) -->
+            <div class="card border-0 shadow-sm radius-12 mb-24">
+                <div class="card-header bg-transparent border-bottom p-20 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <h6 class="text-primary-light mb-0 fw-semibold text-sm d-flex align-items-center gap-2">
+                        <iconify-icon icon="solar:checklist-minimalistic-bold" class="text-primary-600 text-lg"></iconify-icon>
+                        Syarat Dokumen Acuan AI (CP, ATP, & KKTP)
+                    </h6>
+                    <span class="text-xs <?php echo $can_generate_rangkuman ? 'text-success-600 fw-bold' : 'text-danger-600 fw-medium'; ?>">
+                        <?php 
+                        $doc_count = ($has_cp ? 1 : 0) + ($has_atp ? 1 : 0) + ($has_kktp ? 1 : 0);
+                        echo $can_generate_rangkuman 
+                            ? '<iconify-icon icon="solar:check-circle-bold" class="align-middle text-sm me-1"></iconify-icon> Semua Dokumen Acuan Siap (3/3)' 
+                            : '<iconify-icon icon="solar:danger-triangle-bold" class="align-middle text-sm me-1"></iconify-icon> Belum Lengkap (' . $doc_count . '/3 Dokumen)'; 
+                        ?>
+                    </span>
+                </div>
+                <div class="card-body p-20">
+                    <div class="row g-3">
+                        <!-- CP Status -->
+                        <div class="col-md-4">
+                            <div class="p-16 radius-8 border <?php echo $has_cp ? 'border-success-200 bg-success-50' : 'border-danger-200 bg-danger-50'; ?> d-flex align-items-center justify-content-between">
+                                <div class="d-flex align-items-center gap-3">
+                                    <div class="w-36-px h-36-px radius-8 d-flex align-items-center justify-content-center <?php echo $has_cp ? 'bg-success-100 text-success-700' : 'bg-danger-100 text-danger-700'; ?> flex-shrink-0">
+                                        <iconify-icon icon="<?php echo $has_cp ? 'solar:document-check-bold' : 'solar:document-cross-bold'; ?>" class="text-xl"></iconify-icon>
+                                    </div>
+                                    <div>
+                                        <strong class="text-xs text-primary-light d-block">1. Capaian Pembelajaran (CP)</strong>
+                                        <span class="text-2xs <?php echo $has_cp ? 'text-success-700' : 'text-danger-600'; ?>">
+                                            <?php echo $has_cp ? 'Sudah Tersedia' : 'Belum Ada / Belum Diunggah'; ?>
+                                        </span>
+                                    </div>
+                                </div>
+                                <?php if ($has_cp): ?>
+                                    <iconify-icon icon="solar:check-circle-bold" class="text-success-600 text-xl"></iconify-icon>
+                                <?php else: ?>
+                                    <iconify-icon icon="solar:close-circle-bold" class="text-danger-600 text-xl"></iconify-icon>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+
+                        <!-- ATP Status -->
+                        <div class="col-md-4">
+                            <div class="p-16 radius-8 border <?php echo $has_atp ? 'border-success-200 bg-success-50' : 'border-danger-200 bg-danger-50'; ?> d-flex align-items-center justify-content-between">
+                                <div class="d-flex align-items-center gap-3">
+                                    <div class="w-36-px h-36-px radius-8 d-flex align-items-center justify-content-center <?php echo $has_atp ? 'bg-success-100 text-success-700' : 'bg-danger-100 text-danger-700'; ?> flex-shrink-0">
+                                        <iconify-icon icon="<?php echo $has_atp ? 'solar:document-check-bold' : 'solar:document-cross-bold'; ?>" class="text-xl"></iconify-icon>
+                                    </div>
+                                    <div>
+                                        <strong class="text-xs text-primary-light d-block">2. Alur Tujuan Pembelajaran (ATP)</strong>
+                                        <span class="text-2xs <?php echo $has_atp ? 'text-success-700' : 'text-danger-600'; ?>">
+                                            <?php echo $has_atp ? 'Sudah Tersedia' : 'Belum Ada / Belum Diunggah'; ?>
+                                        </span>
+                                    </div>
+                                </div>
+                                <?php if ($has_atp): ?>
+                                    <iconify-icon icon="solar:check-circle-bold" class="text-success-600 text-xl"></iconify-icon>
+                                <?php else: ?>
+                                    <iconify-icon icon="solar:close-circle-bold" class="text-danger-600 text-xl"></iconify-icon>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+
+                        <!-- KKTP Status -->
+                        <div class="col-md-4">
+                            <div class="p-16 radius-8 border <?php echo $has_kktp ? 'border-success-200 bg-success-50' : 'border-danger-200 bg-danger-50'; ?> d-flex align-items-center justify-content-between">
+                                <div class="d-flex align-items-center gap-3">
+                                    <div class="w-36-px h-36-px radius-8 d-flex align-items-center justify-content-center <?php echo $has_kktp ? 'bg-success-100 text-success-700' : 'bg-danger-100 text-danger-700'; ?> flex-shrink-0">
+                                        <iconify-icon icon="<?php echo $has_kktp ? 'solar:document-check-bold' : 'solar:document-cross-bold'; ?>" class="text-xl"></iconify-icon>
+                                    </div>
+                                    <div>
+                                        <strong class="text-xs text-primary-light d-block">3. Kriteria Ketercapaian (KKTP)</strong>
+                                        <span class="text-2xs <?php echo $has_kktp ? 'text-success-700' : 'text-danger-600'; ?>">
+                                            <?php echo $has_kktp ? 'Sudah Tersedia' : 'Belum Ada / Belum Diunggah'; ?>
+                                        </span>
+                                    </div>
+                                </div>
+                                <?php if ($has_kktp): ?>
+                                    <iconify-icon icon="solar:check-circle-bold" class="text-success-600 text-xl"></iconify-icon>
+                                <?php else: ?>
+                                    <iconify-icon icon="solar:close-circle-bold" class="text-danger-600 text-xl"></iconify-icon>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    </div>
+
+                    <?php if (!$can_generate_rangkuman): ?>
+                        <div class="alert alert-warning bg-warning-50 border-warning-200 radius-8 p-12 mt-16 mb-0 d-flex align-items-center justify-content-between flex-wrap gap-2">
+                            <div class="d-flex align-items-center gap-2 text-xs text-warning-900">
+                                <iconify-icon icon="solar:shield-warning-bold" class="text-lg text-warning-600 flex-shrink-0"></iconify-icon>
+                                <span>Penyusunan Rangkuman AI <strong>hanya aktif</strong> jika dokumen <strong>CP</strong>, <strong>ATP</strong>, dan <strong>KKTP</strong> ketiganya sudah digenerate atau diunggah. Silakan lengkapi berkas terlebih dahulu.</span>
+                            </div>
+                            <button type="button" class="btn btn-xs btn-warning text-dark radius-6 px-12 py-6 fw-bold" onclick="document.querySelector('#berkas-tab').click();">
+                                <iconify-icon icon="solar:folder-with-files-linear" class="me-1"></iconify-icon> Buka Tab Berkas Perangkat &rarr;
+                            </button>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <!-- Konten Hasil Rangkuman AI -->
+            <?php if ($has_rangkuman): ?>
+                <div class="card border-0 shadow-sm radius-12 mb-24" id="printable-rangkuman-card">
+                    <div class="card-header bg-white border-bottom p-20 d-flex flex-wrap justify-content-between align-items-center gap-3">
+                        <div>
+                            <h6 class="mb-1 text-primary-light fw-bold d-flex align-items-center gap-2">
+                                <iconify-icon icon="solar:book-bookmark-bold" class="text-primary-600 text-lg"></iconify-icon>
+                                Rangkuman Pembelajaran untuk Murid & Orang Tua
+                            </h6>
+                            <span class="text-secondary-light text-xs">
+                                Bahasa sederhana hasil telaah AI dari CP, ATP, & KKTP mata pelajaran <?php echo html_escape($item->nama_mapel); ?>.
+                            </span>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <button type="button" class="btn btn-sm btn-outline-secondary radius-8 px-14 py-8 d-inline-flex align-items-center gap-1" onclick="salinRangkumanText();" id="btnSalinRangkuman">
+                                <iconify-icon icon="solar:copy-bold" class="text-sm"></iconify-icon> Salin Teks
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-primary radius-8 px-14 py-8 d-inline-flex align-items-center gap-1" onclick="cetakRangkuman();">
+                                <iconify-icon icon="solar:printer-bold" class="text-sm"></iconify-icon> Cetak / PDF
+                            </button>
+                            <?php if ($can_generate_rangkuman): ?>
+                                <?php echo form_open(isset($generate_rangkuman_ai_url) ? $generate_rangkuman_ai_url : '#', ['class' => 'd-inline']); ?>
+                                <button type="submit" class="btn btn-sm btn-primary-600 text-white radius-8 px-14 py-8 d-inline-flex align-items-center gap-1" onclick="return confirm('Susun ulang rangkuman pembelajaran via AI? Hasil sebelumnya akan diperbarui.')">
+                                    <iconify-icon icon="solar:restart-bold" class="text-sm"></iconify-icon> Generate Ulang
+                                </button>
+                                <?php echo form_close(); ?>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                    <div class="card-body p-24" id="rangkuman-content-area">
+                        <!-- Tampilan Hasil AI -->
+                        <div class="rangkuman-ai-rendered">
+                            <?php echo $perangkat->rangkuman_ai; ?>
+                        </div>
+                    </div>
+                </div>
+            <?php else: ?>
+                <!-- State Belum Digenerate -->
+                <div class="card border-0 shadow-sm radius-12 mb-24 text-center py-48 px-24">
+                    <div class="w-80-px h-80-px bg-primary-50 text-primary-600 radius-50 d-inline-flex align-items-center justify-content-center mx-auto mb-16">
+                        <iconify-icon icon="solar:stars-minimalistic-bold" class="text-4xl"></iconify-icon>
+                    </div>
+                    <h5 class="fw-bold text-primary-light mb-2">Rangkuman Pembelajaran Belum Disusun</h5>
+                    <p class="text-secondary-light text-sm max-w-600 mx-auto mb-20">
+                        <?php if ($can_generate_rangkuman): ?>
+                            Dokumen acuan <strong>CP</strong>, <strong>ATP</strong>, dan <strong>KKTP</strong> Anda sudah lengkap dan siap! Klik tombol di bawah ini untuk menyusun ringkasan alur dan tujuan pembelajaran dengan bahasa yang sederhana, mudah dipahami anak, dan dilengkapi batasan materi.
+                        <?php else: ?>
+                            Fitur ini memerlukan dokumen <strong>Capaian Pembelajaran (CP)</strong>, <strong>Alur Tujuan Pembelajaran (ATP)</strong>, dan <strong>KKTP</strong> sebagai bahan acuan materi sebelum AI dapat menyusun rangkuman.
+                        <?php endif; ?>
+                    </p>
+                    <div>
+                        <?php if ($can_generate_rangkuman): ?>
+                            <?php echo form_open(isset($generate_rangkuman_ai_url) ? $generate_rangkuman_ai_url : '#', ['class' => 'd-inline']); ?>
+                            <button type="submit" class="btn btn-primary-600 radius-8 px-24 py-12 fw-bold text-white shadow-sm d-inline-flex align-items-center gap-2" onclick="return confirm('AI akan menyusun rangkuman pembelajaran sederhana dari CP, ATP, dan KKTP. Lanjutkan?')">
+                                <iconify-icon icon="solar:magic-stick-3-bold" class="text-lg"></iconify-icon> Susun Rangkuman Pembelajaran via AI
+                            </button>
+                            <?php echo form_close(); ?>
+                        <?php else: ?>
+                            <button type="button" class="btn btn-outline-secondary radius-8 px-20 py-10" onclick="document.querySelector('#berkas-tab').click();">
+                                <iconify-icon icon="solar:arrow-left-linear" class="me-1"></iconify-icon> Buka Berkas Perangkat (Lengkapi CP, ATP, & KKTP)
+                            </button>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            <?php endif; ?>
+
+        </div><!-- /tab-rangkuman -->
+
 </div><!-- /tab-content -->
 </div><!-- /dashboard-main-body -->
 
@@ -1039,13 +1266,76 @@ $token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
         // Handle URL tab parameter
         const urlParams = new URLSearchParams(window.location.search);
         const activeTab = urlParams.get('tab');
+        const hashTab = window.location.hash;
         if (activeTab === 'agenda') {
             const agendaTabBtn = new bootstrap.Tab(document.querySelector('#agenda-tab'));
             agendaTabBtn.show();
         } else if (activeTab === 'modul') {
             const modulTabBtn = new bootstrap.Tab(document.querySelector('#modul-tab'));
             modulTabBtn.show();
+        } else if (activeTab === 'rangkuman' || hashTab === '#tab-rangkuman') {
+            const rangkumanTabEl = document.querySelector('#rangkuman-tab');
+            if (rangkumanTabEl) {
+                const rangkumanTabBtn = new bootstrap.Tab(rangkumanTabEl);
+                rangkumanTabBtn.show();
+            }
         }
+
+        // Fungsi Salin Teks Rangkuman AI
+        window.salinRangkumanText = function() {
+            const area = document.getElementById('rangkuman-content-area');
+            if (!area) return;
+            const text = area.innerText || area.textContent;
+            navigator.clipboard.writeText(text).then(function() {
+                const btn = document.getElementById('btnSalinRangkuman');
+                if (btn) {
+                    const orig = btn.innerHTML;
+                    btn.innerHTML = '<iconify-icon icon="solar:check-circle-bold" class="text-success text-sm"></iconify-icon> Tersalin!';
+                    setTimeout(function() {
+                        btn.innerHTML = orig;
+                    }, 2000);
+                }
+            }).catch(function(err) {
+                alert('Gagal menyalin teks: ' + err);
+            });
+        };
+
+        // Fungsi Cetak Rangkuman AI
+        window.cetakRangkuman = function() {
+            const content = document.getElementById('rangkuman-content-area');
+            if (!content) return;
+            const printWindow = window.open('', '_blank', 'width=900,height=700');
+            printWindow.document.write('<html><head><title>Rangkuman Pembelajaran - <?php echo addslashes(html_escape($item->nama_mapel . " " . $item->nama_tingkat)); ?></title>');
+            printWindow.document.write('<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">');
+            printWindow.document.write('<style>body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; padding: 30px; color: #1f2937; line-height: 1.6; } h4, h5, h6 { color: #111827; font-weight: 700; } .card { border: 1px solid #e5e7eb; border-radius: 8px; margin-bottom: 16px; padding: 16px; box-shadow: none; } .badge { font-size: 11px; padding: 4px 8px; border-radius: 4px; } ul, ol { padding-left: 20px; } @media print { .btn, .no-print { display: none !important; } } </style>');
+            printWindow.document.write('</head><body>');
+            printWindow.document.write('<div style="border-bottom: 2px solid #7c3aed; padding-bottom: 12px; margin-bottom: 20px;">');
+            printWindow.document.write('<h3 style="margin: 0 0 6px 0; color: #7c3aed; font-weight: 800;">Rangkuman Pembelajaran</h3>');
+            printWindow.document.write('<p style="margin: 0; font-size: 13px; color: #4b5563;"><?php echo addslashes(html_escape($item->nama_mapel . " — " . $item->nama_tingkat . " (" . $item->tahun_pelajaran . " " . $item->semester . ") — Pengampu: " . ($item->nama_ptk ?: "-"))); ?></p>');
+            printWindow.document.write('</div>');
+            printWindow.document.write(content.innerHTML);
+            printWindow.document.write('</body></html>');
+            printWindow.document.close();
+            printWindow.focus();
+            setTimeout(function() {
+                printWindow.print();
+                printWindow.close();
+            }, 500);
+        };
+
+        // Loading state ketika generate rangkuman disubmit
+        $('form[action*="generate_rangkuman_ai"]').on('submit', function() {
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    title: 'AI Sedang Menyusun Rangkuman...',
+                    html: '<div class="text-sm text-secondary-light mt-2">Membaca CP, ATP, dan KKTP untuk meramu alur dan tujuan belajar dengan bahasa santun, ramah murid, dan batasan materi yang jelas.<br><br><strong>Mohon tunggu 15-30 detik...</strong></div>',
+                    allowOutsideClick: false,
+                    didOpen: () => {
+                        Swal.showLoading();
+                    }
+                });
+            }
+        });
 
         // Script Batch Modul Ajar dari CP
         let atpTopicsScanned = false;
