@@ -125,6 +125,7 @@ class MY_Controller extends CI_Controller {
 				'agenda_pembelajaran',
 				'nilai_siswa',
 				'tugas_tambahan_ptk',
+				'kepanitiaan',
 				'tahun_pelajaran',
 				'master',
 				'master_tugas_tambahan',

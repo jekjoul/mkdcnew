@@ -1565,6 +1565,9 @@ class Guru extends MY_Controller
         $this->page_data['jenis_dokumen'] = $this->db->get_where('master_jenis_dokumen_ptk', ['status' => 'Aktif'])->result();
         $this->page_data['provinsi'] = $this->db->get('reg_provinsi')->result();
 
+        $this->load->model('kepanitiaan_model');
+        $this->page_data['tugas_tambahan_riwayat'] = $this->kepanitiaan_model->get_riwayat_tugas_ptk($id_ptk);
+
         $this->load->view('guru/profil', $this->page_data);
     }
 

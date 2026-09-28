@@ -104,21 +104,22 @@
                 <table class="table bordered-table mb-0" id="dataTable">
                     <thead>
                         <tr>
-                            <th width="50">No</th>
+                            <th width="40">No</th>
                             <th>Nama Periode</th>
                             <th>Bulan / Tahun</th>
                             <th>Rentang Tanggal</th>
                             <th>Total Pengeluaran</th>
+                            <th>Rincian Penerima</th>
                             <th>Tanggal Pembayaran</th>
                             <th>Terakhir Diupdate</th>
                             <th class="text-center">Status</th>
-                            <th class="text-center" width="200">Aksi</th>
+                            <th class="text-center" width="160">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php if (empty($periode_list)): ?>
                             <tr>
-                                <td colspan="9" class="text-center py-4 text-muted">
+                                <td colspan="10" class="text-center py-4 text-muted">
                                     Belum ada periode penggajian. Silakan klik tombol <strong>"Buat Periode Gaji Baru"</strong> di atas.
                                 </td>
                             </tr>
@@ -137,6 +138,21 @@
                                     <td><?php echo date('F', mktime(0, 0, 0, $p->bulan, 10)); ?> <?php echo $p->tahun; ?></td>
                                     <td><?php echo date('d/m/Y', strtotime($p->tanggal_mulai)); ?> s/d <?php echo date('d/m/Y', strtotime($p->tanggal_selesai)); ?></td>
                                     <td class="fw-semibold text-dark">Rp <?php echo number_format((float)$p->total_pengeluaran, 0, ',', '.'); ?></td>
+                                    <td>
+                                        <div class="fw-bold text-dark fs-13"><?php echo (int)($p->total_penerima ?? 0); ?> Orang</div>
+                                        <div class="d-flex align-items-center gap-1 mt-1 flex-wrap">
+                                            <?php if (!empty($p->total_transfer)): ?>
+                                                <span class="badge bg-primary-50 text-primary-700 border border-primary-200 text-xs px-1 py-0.5" title="Distribusi Transfer Bank">
+                                                    <iconify-icon icon="solar:card-transfer-bold" class="text-xs"></iconify-icon> <?php echo $p->total_transfer; ?> Rek
+                                                </span>
+                                            <?php endif; ?>
+                                            <?php if (!empty($p->total_tunai)): ?>
+                                                <span class="badge bg-neutral-100 text-neutral-700 border border-neutral-300 text-xs px-1 py-0.5" title="Distribusi Tunai">
+                                                    <iconify-icon icon="solar:wallet-bold" class="text-xs"></iconify-icon> <?php echo $p->total_tunai; ?> Tunai
+                                                </span>
+                                            <?php endif; ?>
+                                        </div>
+                                    </td>
                                     <td><?php echo $p->tanggal_pembayaran ? date('d/m/Y', strtotime($p->tanggal_pembayaran)) : '-'; ?></td>
                                     <td>
                                         <span class="text-xs text-secondary-light d-inline-flex align-items-center gap-1">
@@ -155,15 +171,23 @@
                                     </td>
                                     <td class="text-center">
                                         <div class="d-flex align-items-center justify-content-center gap-2">
-                                            <a href="<?php echo url('penggajian/periode_detail/' . $p->id_periode); ?>" class="btn btn-sm btn-primary-600 radius-4 px-10 py-6" title="Buka Detail & Rekap Gaji">
+                                            <a href="<?php echo url('penggajian/periode_detail/' . $p->id_periode); ?>" class="btn btn-sm btn-primary-600 radius-4 px-10 py-4 d-inline-flex align-items-center gap-1 text-xs" title="Buka Detail & Rekap Gaji">
                                                 <iconify-icon icon="solar:eye-bold"></iconify-icon> Kelola
                                             </a>
-                                            <a href="<?php echo url('penggajian/slip_cetak_massal/' . $p->id_periode); ?>" target="_blank" class="btn btn-sm btn-outline-secondary radius-4 px-10 py-6" title="Cetak Semua Slip">
+                                            <button type="button" class="btn btn-sm btn-outline-secondary radius-4 px-10 py-4 d-inline-flex align-items-center gap-1 text-xs btn-open-modal-cetak" 
+                                                title="Cetak Dokumen Penggajian"
+                                                data-bs-toggle="modal" 
+                                                data-bs-target="#modalCetakPeriode"
+                                                data-id="<?php echo $p->id_periode; ?>"
+                                                data-nama="<?php echo html_escape($p->nama_periode); ?>"
+                                                data-penerima="<?php echo (int)($p->total_penerima ?? 0); ?>"
+                                                data-total="Rp <?php echo number_format((float)$p->total_pengeluaran, 0, ',', '.'); ?>"
+                                                data-url-payroll="<?php echo url('penggajian/cetak_payroll/' . $p->id_periode); ?>"
+                                                data-url-slip="<?php echo url('penggajian/slip_cetak_massal/' . $p->id_periode); ?>"
+                                                data-url-excel="<?php echo url('penggajian/export_excel/' . $p->id_periode); ?>"
+                                                data-url-bank="<?php echo url('penggajian/export_payroll_bank/' . $p->id_periode); ?>">
                                                 <iconify-icon icon="solar:printer-bold"></iconify-icon> Cetak
-                                            </a>
-                                            <a href="<?php echo url('penggajian/export_excel/' . $p->id_periode); ?>" class="btn btn-sm btn-outline-success radius-4 px-10 py-6" title="Download Excel Rekap">
-                                                <iconify-icon icon="solar:file-download-bold"></iconify-icon> Excel
-                                            </a>
+                                            </button>
                                         </div>
                                     </td>
                                 </tr>
@@ -222,6 +246,11 @@
                                             <strong class="text-primary-600 fs-14">Rp <?php echo number_format((float)$p->total_pengeluaran, 0, ',', '.'); ?></strong>
                                         </div>
                                         <div class="col-12 mt-2">
+                                            <span class="text-muted d-block">Rincian Penerima:</span>
+                                            <strong class="text-dark"><?php echo (int)($p->total_penerima ?? 0); ?> Orang</strong>
+                                            <span class="text-muted">(Transfer: <?php echo (int)($p->total_transfer ?? 0); ?> | Tunai: <?php echo (int)($p->total_tunai ?? 0); ?>)</span>
+                                        </div>
+                                        <div class="col-12 mt-2">
                                             <span class="text-muted d-block">Terakhir Diupdate:</span>
                                             <span class="text-secondary-light d-inline-flex align-items-center gap-1">
                                                 <iconify-icon icon="solar:clock-circle-bold" class="text-primary-600"></iconify-icon>
@@ -236,18 +265,23 @@
                                         <?php endif; ?>
                                     </div>
 
-                                    <div class="d-grid gap-2 pt-2 border-top">
-                                        <a href="<?php echo url('penggajian/periode_detail/' . $p->id_periode); ?>" class="btn btn-sm btn-primary-600 radius-6 py-8 d-flex align-items-center justify-content-center gap-2 fw-medium">
-                                            <iconify-icon icon="solar:eye-bold" class="text-base"></iconify-icon> Kelola & Rekap Gaji
+                                    <div class="d-flex gap-2 pt-2 border-top">
+                                        <a href="<?php echo url('penggajian/periode_detail/' . $p->id_periode); ?>" class="btn btn-sm btn-primary-600 w-50 radius-6 py-6 d-flex align-items-center justify-content-center gap-1 fw-medium text-xs">
+                                            <iconify-icon icon="solar:eye-bold" class="text-sm"></iconify-icon> Kelola Gaji
                                         </a>
-                                        <div class="d-flex gap-2">
-                                            <a href="<?php echo url('penggajian/slip_cetak_massal/' . $p->id_periode); ?>" target="_blank" class="btn btn-sm btn-outline-secondary w-50 radius-6 py-6 d-flex align-items-center justify-content-center gap-1">
-                                                <iconify-icon icon="solar:printer-bold"></iconify-icon> Cetak Slip
-                                            </a>
-                                            <a href="<?php echo url('penggajian/export_excel/' . $p->id_periode); ?>" class="btn btn-sm btn-outline-success w-50 radius-6 py-6 d-flex align-items-center justify-content-center gap-1">
-                                                <iconify-icon icon="solar:file-download-bold"></iconify-icon> Export Excel
-                                            </a>
-                                        </div>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary w-50 radius-6 py-6 d-flex align-items-center justify-content-center gap-1 fw-medium text-xs btn-open-modal-cetak"
+                                            data-bs-toggle="modal" 
+                                            data-bs-target="#modalCetakPeriode"
+                                            data-id="<?php echo $p->id_periode; ?>"
+                                            data-nama="<?php echo html_escape($p->nama_periode); ?>"
+                                            data-penerima="<?php echo (int)($p->total_penerima ?? 0); ?>"
+                                            data-total="Rp <?php echo number_format((float)$p->total_pengeluaran, 0, ',', '.'); ?>"
+                                            data-url-payroll="<?php echo url('penggajian/cetak_payroll/' . $p->id_periode); ?>"
+                                            data-url-slip="<?php echo url('penggajian/slip_cetak_massal/' . $p->id_periode); ?>"
+                                            data-url-excel="<?php echo url('penggajian/export_excel/' . $p->id_periode); ?>"
+                                            data-url-bank="<?php echo url('penggajian/export_payroll_bank/' . $p->id_periode); ?>">
+                                            <iconify-icon icon="solar:printer-bold" class="text-sm"></iconify-icon> Cetak / Unduh
+                                        </button>
                                     </div>
                                 </div>
                             </div>
@@ -317,5 +351,125 @@
         </div>
     </div>
 </div>
+
+<!-- Modal Cetak & Ekspor Dokumen Penggajian -->
+<div class="modal fade" id="modalCetakPeriode" tabindex="-1" aria-labelledby="modalCetakPeriodeLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content radius-12 border-0 shadow">
+            <div class="modal-header bg-neutral-100 py-14 px-20 border-bottom">
+                <div>
+                    <h6 class="modal-title fw-bold text-dark d-flex align-items-center gap-2 mb-0" id="modalCetakPeriodeLabel">
+                        <iconify-icon icon="solar:printer-bold" class="text-warning-600 text-xl"></iconify-icon>
+                        Cetak & Ekspor Dokumen Penggajian
+                    </h6>
+                    <span class="text-xs text-secondary-light" id="modalCetakSubjudul">Periode: -</span>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-20">
+                <!-- Info Ringkas Periode -->
+                <div class="p-12 radius-8 bg-neutral-50 border mb-16 d-flex align-items-center justify-content-between text-xs">
+                    <div>
+                        <span class="text-muted d-block">Total Penerima:</span>
+                        <strong class="text-dark fs-13" id="modalCetakPenerima">0 Orang</strong>
+                    </div>
+                    <div class="text-end border-start ps-3">
+                        <span class="text-muted d-block">Total Beban Anggaran:</span>
+                        <strong class="text-primary-600 fs-14 fw-bold" id="modalCetakTotal">Rp 0</strong>
+                    </div>
+                </div>
+
+                <!-- Pilihan 1: Cetak Payroll (Bank & Arsip) -->
+                <div class="card border radius-8 mb-12 shadow-none hover-border-warning transition-2">
+                    <div class="card-body p-14 d-flex align-items-center justify-content-between gap-3">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="w-44-px h-44-px bg-warning-100 text-warning-700 rounded-circle d-flex justify-content-center align-items-center text-xl flex-shrink-0">
+                                <iconify-icon icon="solar:card-transfer-bold"></iconify-icon>
+                            </div>
+                            <div>
+                                <h6 class="fs-14 fw-bold text-dark mb-1">Cetak Payroll (Bank & Arsip)</h6>
+                                <p class="text-xs text-muted mb-0">Daftar honor, tunjangan, potongan & rekening transfer bank</p>
+                            </div>
+                        </div>
+                        <a href="#" id="modalBtnPayroll" target="_blank" class="btn btn-sm btn-warning-600 text-white radius-6 px-14 py-7 flex-shrink-0 fw-semibold d-inline-flex align-items-center gap-1 shadow-xs">
+                            <iconify-icon icon="solar:printer-bold"></iconify-icon> Buka Payroll
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Pilihan 2: Cetak Semua Slip Gaji -->
+                <div class="card border radius-8 mb-12 shadow-none hover-border-secondary transition-2">
+                    <div class="card-body p-14 d-flex align-items-center justify-content-between gap-3">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="w-44-px h-44-px bg-secondary-100 text-secondary-700 rounded-circle d-flex justify-content-center align-items-center text-xl flex-shrink-0">
+                                <iconify-icon icon="solar:document-text-bold"></iconify-icon>
+                            </div>
+                            <div>
+                                <h6 class="fs-14 fw-bold text-dark mb-1">Cetak Semua Slip Gaji</h6>
+                                <p class="text-xs text-muted mb-0">Cetak lembar slip gaji resmi masing-masing PTK secara massal</p>
+                            </div>
+                        </div>
+                        <a href="#" id="modalBtnSlip" target="_blank" class="btn btn-sm btn-secondary radius-6 px-14 py-7 flex-shrink-0 fw-semibold d-inline-flex align-items-center gap-1 shadow-xs">
+                            <iconify-icon icon="solar:printer-bold"></iconify-icon> Buka Slip
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Pilihan 3: Export Excel Rekap (.xlsx) -->
+                <div class="card border radius-8 mb-0 shadow-none hover-border-success transition-2">
+                    <div class="card-body p-14 d-flex align-items-center justify-content-between gap-3">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="w-44-px h-44-px bg-success-100 text-success-700 rounded-circle d-flex justify-content-center align-items-center text-xl flex-shrink-0">
+                                <iconify-icon icon="solar:file-download-bold"></iconify-icon>
+                            </div>
+                            <div>
+                                <h6 class="fs-14 fw-bold text-dark mb-1">Export Rekap Excel (.xlsx)</h6>
+                                <p class="text-xs text-muted mb-0">Format .xlsx asli (kolom langsung terpisah rapi)</p>
+                            </div>
+                        </div>
+                        <a href="#" id="modalBtnExcel" class="btn btn-sm btn-success-600 text-white radius-6 px-14 py-7 flex-shrink-0 fw-semibold d-inline-flex align-items-center gap-1 shadow-xs">
+                            <iconify-icon icon="solar:download-bold"></iconify-icon> Unduh Excel
+                        </a>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer py-10 px-20 bg-neutral-50 border-top justify-content-between">
+                <a href="#" id="modalBtnBankCsv" class="btn btn-sm btn-outline-primary radius-6 px-12 py-5 text-xs d-inline-flex align-items-center gap-1">
+                    <iconify-icon icon="solar:file-text-bold"></iconify-icon> Format Distribusi Bank (.xlsx)
+                </a>
+                <button type="button" class="btn btn-sm btn-secondary radius-6 px-16 py-5 text-xs" data-bs-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const modalCetak = document.getElementById('modalCetakPeriode');
+    if (modalCetak) {
+        modalCetak.addEventListener('show.bs.modal', function(event) {
+            const button = event.relatedTarget;
+            if (!button) return;
+
+            const namaPeriode = button.getAttribute('data-nama') || '';
+            const penerima    = button.getAttribute('data-penerima') || '0';
+            const total       = button.getAttribute('data-total') || 'Rp 0';
+            const urlPayroll  = button.getAttribute('data-url-payroll') || '#';
+            const urlSlip     = button.getAttribute('data-url-slip') || '#';
+            const urlExcel    = button.getAttribute('data-url-excel') || '#';
+            const urlBank     = button.getAttribute('data-url-bank') || '#';
+
+            document.getElementById('modalCetakSubjudul').textContent = 'Periode: ' + namaPeriode;
+            document.getElementById('modalCetakPenerima').textContent = penerima + ' Orang';
+            document.getElementById('modalCetakTotal').textContent = total;
+
+            document.getElementById('modalBtnPayroll').setAttribute('href', urlPayroll);
+            document.getElementById('modalBtnSlip').setAttribute('href', urlSlip);
+            document.getElementById('modalBtnExcel').setAttribute('href', urlExcel);
+            document.getElementById('modalBtnBankCsv').setAttribute('href', urlBank);
+        });
+    }
+});
+</script>
 
 <?php include viewPath('includes/footer'); ?>

@@ -72,11 +72,14 @@
                     <button type="button" class="btn <?php echo ($periode->status === 'Draft') ? 'btn-warning-600 text-white shadow-sm' : 'btn-outline-warning'; ?> radius-8 px-14 py-8 d-flex align-items-center gap-2 fw-semibold" data-bs-toggle="modal" data-bs-target="#modalFinalisasiGaji">
                         <iconify-icon icon="<?php echo ($periode->status === 'Draft') ? 'solar:lock-bold' : 'solar:shield-check-bold'; ?>" class="text-lg"></iconify-icon> Finalisasi Periode Gaji
                     </button>
+                    <a href="<?php echo url('penggajian/cetak_payroll/' . $periode->id_periode); ?>" target="_blank" class="btn btn-warning-600 text-white radius-8 px-14 py-8 d-flex align-items-center gap-2 shadow-sm fw-semibold">
+                        <iconify-icon icon="solar:card-transfer-bold" class="text-lg"></iconify-icon> Cetak Payroll (Bank & Arsip)
+                    </a>
                     <a href="<?php echo url('penggajian/slip_cetak_massal/' . $periode->id_periode); ?>" target="_blank" class="btn btn-secondary radius-8 px-14 py-8 d-flex align-items-center gap-2">
                         <iconify-icon icon="solar:printer-bold" class="text-lg"></iconify-icon> Cetak Semua Slip
                     </a>
                     <a href="<?php echo url('penggajian/export_excel/' . $periode->id_periode); ?>" class="btn btn-success radius-8 px-14 py-8 d-flex align-items-center gap-2">
-                        <iconify-icon icon="solar:file-download-bold" class="text-lg"></iconify-icon> Export Excel (CSV)
+                        <iconify-icon icon="solar:file-download-bold" class="text-lg"></iconify-icon> Export Excel (.xlsx)
                     </a>
                 </div>
             </div>
@@ -116,10 +119,20 @@
                                 <td><?php echo $no++; ?></td>
                                 <td>
                                     <strong class="text-dark"><?php echo html_escape($s->nama_ptk . ($s->gelar_belakang ? ', ' . $s->gelar_belakang : '')); ?></strong>
-                                    <div class="d-flex align-items-center gap-1 mt-1">
+                                    <div class="d-flex align-items-center gap-1 mt-1 flex-wrap">
                                         <span class="badge bg-<?php echo ($s->penugasan === 'TAS') ? 'warning' : 'primary'; ?>-100 text-<?php echo ($s->penugasan === 'TAS') ? 'warning' : 'primary'; ?>-600 text-xs">
                                             <?php echo html_escape($s->penugasan); ?>
                                         </span>
+                                        <?php if ($s->metode_pembayaran === 'Transfer' && !empty($s->nomor_rekening)): ?>
+                                            <span class="badge bg-info-50 text-info-700 border border-info-200 text-xs d-inline-flex align-items-center gap-1" title="Distribusi Transfer Bank">
+                                                <iconify-icon icon="solar:card-transfer-bold" class="text-xs"></iconify-icon>
+                                                <?php echo html_escape(strtoupper($s->nama_bank ?: 'Bank')); ?>: <?php echo html_escape($s->nomor_rekening); ?>
+                                            </span>
+                                        <?php else: ?>
+                                            <span class="badge bg-neutral-100 text-neutral-700 border border-neutral-300 text-xs d-inline-flex align-items-center gap-1" title="Distribusi Tunai">
+                                                <iconify-icon icon="solar:wallet-bold" class="text-xs"></iconify-icon> Tunai
+                                            </span>
+                                        <?php endif; ?>
                                         <?php if (strpos($s->nomor_slip, 'DRAFT') === 0): ?>
                                             <span class="badge bg-warning-50 text-warning-700 border border-warning-200 text-xs px-2 py-0.5 radius-4"><?php echo $s->nomor_slip; ?></span>
                                         <?php else: ?>
@@ -194,6 +207,19 @@
                                     <div class="col-6">
                                         <span class="text-muted d-block">Total Potongan:</span>
                                         <strong class="text-danger-600"><?php echo ((float)$s->total_potongan > 0) ? '- Rp ' . number_format((float)$s->total_potongan, 0, ',', '.') : 'Rp 0'; ?></strong>
+                                    </div>
+                                    <div class="col-12 mt-1">
+                                        <span class="text-muted d-block">Distribusi Pembayaran:</span>
+                                        <?php if ($s->metode_pembayaran === 'Transfer' && !empty($s->nomor_rekening)): ?>
+                                            <span class="badge bg-info-50 text-info-700 border border-info-200 text-xs d-inline-flex align-items-center gap-1">
+                                                <iconify-icon icon="solar:card-transfer-bold"></iconify-icon>
+                                                <?php echo html_escape(strtoupper($s->nama_bank ?: 'Bank')); ?>: <?php echo html_escape($s->nomor_rekening); ?> (a.n <?php echo html_escape($s->atas_nama ?: $s->nama_ptk); ?>)
+                                            </span>
+                                        <?php else: ?>
+                                            <span class="badge bg-neutral-100 text-neutral-700 border border-neutral-300 text-xs d-inline-flex align-items-center gap-1">
+                                                <iconify-icon icon="solar:wallet-bold"></iconify-icon> Tunai
+                                            </span>
+                                        <?php endif; ?>
                                     </div>
                                     <div class="col-12 mt-2 p-10 radius-6 bg-primary-50 border border-primary-100 d-flex align-items-center justify-content-between">
                                         <span class="fw-bold text-dark text-xs">GAJI BERSIH DITERIMA:</span>

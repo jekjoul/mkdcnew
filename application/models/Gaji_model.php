@@ -1406,9 +1406,18 @@ class Gaji_model extends CI_Model
     // =========================================================================
     public function get_all_periode()
     {
-        $this->db->order_by('tahun', 'DESC');
-        $this->db->order_by('bulan', 'DESC');
-        return $this->db->get('gaji_periode')->result();
+        $this->db->select('p.*, 
+            COUNT(s.id_slip) AS total_penerima,
+            COALESCE(SUM(CASE WHEN s.metode_pembayaran = "Transfer" THEN 1 ELSE 0 END), 0) AS total_transfer,
+            COALESCE(SUM(CASE WHEN s.metode_pembayaran = "Tunai" OR s.metode_pembayaran IS NULL THEN 1 ELSE 0 END), 0) AS total_tunai,
+            COALESCE(SUM(CASE WHEN s.metode_pembayaran = "Transfer" THEN s.gaji_bersih ELSE 0 END), 0) AS nominal_transfer,
+            COALESCE(SUM(CASE WHEN s.metode_pembayaran = "Tunai" OR s.metode_pembayaran IS NULL THEN s.gaji_bersih ELSE 0 END), 0) AS nominal_tunai');
+        $this->db->from('gaji_periode p');
+        $this->db->join('gaji_slip s', 's.id_periode = p.id_periode AND s.gaji_bersih > 0', 'left');
+        $this->db->group_by('p.id_periode');
+        $this->db->order_by('p.tahun', 'DESC');
+        $this->db->order_by('p.bulan', 'DESC');
+        return $this->db->get()->result();
     }
 
     public function get_periode_by_id($id_periode)
@@ -1900,9 +1909,10 @@ class Gaji_model extends CI_Model
 
     public function get_slip_list_by_periode($id_periode)
     {
-        $this->db->select('s.*, p.nama_ptk, p.gelar_depan, p.gelar_belakang, p.niy, p.nuptk, p.penugasan, p.status_pegawai');
+        $this->db->select('s.*, p.nama_ptk, p.gelar_depan, p.gelar_belakang, p.niy, p.nuptk, p.penugasan, p.status_pegawai, st.nomor_rekening, st.nama_bank, st.atas_nama');
         $this->db->from('gaji_slip s');
         $this->db->join('ptk p', 'p.id_ptk = s.id_ptk');
+        $this->db->join('gaji_ptk_setting st', 'st.id_ptk = s.id_ptk', 'left');
         $this->db->where('s.id_periode', (int)$id_periode);
         $this->db->where('s.gaji_bersih >', 0);
         $this->db->order_by("FIELD(p.penugasan, 'Guru', 'Guru & TAS', 'TAS', 'Kepala Sekolah')", '', false);

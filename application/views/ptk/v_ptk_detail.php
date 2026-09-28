@@ -433,7 +433,7 @@ if (empty($row->id_ptk)) {
 
                         <!-- Arsip -->
                         <div class="tab-pane fade" id="pills-arsip" role="tabpanel" aria-labelledby="pills-arsip-tab" tabindex="0">
-                            <div class="row mt-20">
+                            <div class="row">
                                 <div class="col-xl-12">
                                     <div class="card basic-data-table shadow">
                                         <div class="card-header py-16 px-24 bg-base d-flex align-items-center gap-1 justify-content-between border border-end-0 border-start-0 border-top-0">
@@ -564,6 +564,125 @@ if (empty($row->id_ptk)) {
                                                 </table>
                                             </div>
 
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Riwayat Tugas Tambahan & Kepanitiaan (Posisi Paling Bawah di Bawah SK Tugas Mengajar) -->
+                            <style>
+                                #tableTugasTambahan th,
+                                #tableTugasTambahan td {
+                                    padding: 8px 12px !important;
+                                    vertical-align: middle !important;
+                                    line-height: 1.3 !important;
+                                    font-size: 13px !important;
+                                }
+                                #tableTugasTambahan .badge {
+                                    padding: 3px 8px !important;
+                                    font-size: 11px !important;
+                                    font-weight: 500 !important;
+                                }
+                                #tableTugasTambahan .btn-action-tt {
+                                    padding: 3px 8px !important;
+                                    font-size: 11px !important;
+                                    line-height: 1.2 !important;
+                                }
+                            </style>
+                            <div class="row mt-20">
+                                <div class="col-xl-12">
+                                    <div class="card basic-data-table shadow mb-24">
+                                        <div class="card-header py-14 px-24 bg-base d-flex align-items-center justify-content-between border border-end-0 border-start-0 border-top-0">
+                                            <div class="d-flex align-items-center gap-2">
+                                                <div class="w-32-px h-32-px radius-8 bg-primary-50 text-primary-600 d-flex align-items-center justify-content-center text-md">
+                                                    <iconify-icon icon="solar:user-id-bold"></iconify-icon>
+                                                </div>
+                                                <div>
+                                                    <h6 class="text-base fw-bold mb-0">Riwayat Tugas Tambahan &amp; Kepanitiaan</h6>
+                                                    <span class="text-xs text-secondary-light">Daftar penugasan struktural, kepanitiaan kegiatan, pembina, dan tugas tambahan lainnya beserta link instrumen SK.</span>
+                                                </div>
+                                            </div>
+                                            <a href="<?php echo url('tugas_tambahan_ptk/tambah'); ?>" class="btn btn-sm bg-white radius-8 px-12 py-6 d-inline-flex align-items-center gap-1 shadow-sm align-self-center" style="color: #881337 !important;">
+                                                <iconify-icon icon="solar:add-circle-linear" class="text-base" style="color: #881337 !important;"></iconify-icon>
+                                                <span style="color: #881337 !important; font-weight: 600;">+ Tugas Tambahan</span>
+                                            </a>
+                                        </div>
+                                        <div class="card-body p-20">
+                                            <div class="table-responsive">
+                                                <table class="table bordered-table mb-0" id="tableTugasTambahan" data-page-length="10" style="width:100% !important">
+                                                    <thead>
+                                                        <tr>
+                                                            <th scope="col" style="width: 40px;">No</th>
+                                                            <th scope="col">Tahun Pelajaran / Periode</th>
+                                                            <th scope="col">Kategori Penugasan</th>
+                                                            <th scope="col">Jabatan / Peran</th>
+                                                            <th scope="col">Nama Kegiatan / Satuan Tugas</th>
+                                                            <th scope="col">SK Penugasan</th>
+                                                            <th scope="col" class="text-center" style="width: 130px;">Aksi / Dokumen</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        <?php if (empty($tugas_tambahan_riwayat)): ?>
+                                                            <tr>
+                                                                <td colspan="7" class="text-center py-20 text-secondary-light">
+                                                                    <iconify-icon icon="solar:user-id-broken" class="text-2xl text-neutral-300 mb-2"></iconify-icon>
+                                                                    <p class="mb-0 text-xs">Belum ada riwayat tugas tambahan atau kepanitiaan untuk PTK ini.</p>
+                                                                </td>
+                                                            </tr>
+                                                        <?php else: ?>
+                                                            <?php $no_tt = 1; foreach ($tugas_tambahan_riwayat as $tt): ?>
+                                                                <tr>
+                                                                    <td class="text-center"><?php echo $no_tt++; ?></td>
+                                                                    <td>
+                                                                        <span class="fw-semibold text-xs text-neutral-800 d-inline-flex align-items-center gap-1">
+                                                                            <iconify-icon icon="solar:calendar-linear" class="text-primary"></iconify-icon>
+                                                                            <?php echo htmlspecialchars($tt->tahun_pelajaran); ?>
+                                                                        </span>
+                                                                    </td>
+                                                                    <td>
+                                                                        <span class="badge <?php echo $tt->badge_class; ?> radius-6">
+                                                                            <?php echo htmlspecialchars($tt->kategori); ?>
+                                                                        </span>
+                                                                    </td>
+                                                                    <td>
+                                                                        <span class="fw-bold text-xs text-neutral-800"><?php echo htmlspecialchars($tt->jabatan); ?></span>
+                                                                    </td>
+                                                                    <td>
+                                                                        <span class="text-xs text-neutral-700"><?php echo htmlspecialchars($tt->nama_kegiatan); ?></span>
+                                                                    </td>
+                                                                    <td>
+                                                                        <?php if (!empty($tt->nomor_sk) && $tt->nomor_sk !== '-'): ?>
+                                                                            <div class="d-flex align-items-center gap-1">
+                                                                                <iconify-icon icon="solar:document-text-bold" class="text-success text-xs"></iconify-icon>
+                                                                                <span class="text-xs fw-semibold text-neutral-800"><?php echo htmlspecialchars($tt->nomor_sk); ?></span>
+                                                                            </div>
+                                                                            <?php if (!empty($tt->tanggal_sk) && $tt->tanggal_sk !== '-'): ?>
+                                                                                <span class="text-2xs text-secondary-light d-block">Tgl: <?php echo htmlspecialchars($tt->tanggal_sk); ?></span>
+                                                                            <?php endif; ?>
+                                                                        <?php else: ?>
+                                                                            <span class="text-xs text-neutral-400 fst-italic">Tanpa SK</span>
+                                                                        <?php endif; ?>
+                                                                    </td>
+                                                                    <td class="text-center">
+                                                                        <div class="d-flex align-items-center justify-content-center gap-1">
+                                                                            <?php if (!empty($tt->file_sk)): ?>
+                                                                                <a href="<?php echo $tt->file_sk; ?>" target="_blank" class="btn btn-action-tt btn-success-100 text-success-700 radius-6 d-inline-flex align-items-center gap-1" title="Lihat Berkas SK">
+                                                                                    <iconify-icon icon="solar:eye-bold"></iconify-icon> SK
+                                                                                </a>
+                                                                            <?php endif; ?>
+                                                                            <?php if (!empty($tt->link_url)): ?>
+                                                                                <a href="<?php echo $tt->link_url; ?>" class="btn btn-action-tt btn-info-100 text-info-700 radius-6 d-inline-flex align-items-center gap-1" title="<?php echo htmlspecialchars($tt->detail_text); ?>">
+                                                                                    <iconify-icon icon="solar:arrow-right-up-linear"></iconify-icon> Detail
+                                                                                </a>
+                                                                            <?php endif; ?>
+                                                                        </div>
+                                                                    </td>
+                                                                </tr>
+                                                            <?php endforeach; ?>
+                                                        <?php endif; ?>
+                                                    </tbody>
+                                                </table>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -1185,6 +1304,11 @@ if (empty($row->id_ptk)) {
         if ($('#skTugas').length) { $('#skTugas').DataTable(); }
         if ($('#dataPribadi').length) { $('#dataPribadi').DataTable(); }
         if ($('#riwayatPendidikanTable').length) { $('#riwayatPendidikanTable').DataTable(); }
+        if ($('#tableTugasTambahan').length) { 
+            $('#tableTugasTambahan').DataTable({
+                order: [] // Pertahankan urutan tahun pelajaran terbaru ke terlama dari server
+            }); 
+        }
     });
 
     // Auto active tab from window hash URL

@@ -113,6 +113,10 @@ class Ptk extends MY_Controller
 		$this->page_data['dokumen_pribadi'] = $this->db->get()->result();
 		$this->db->order_by('nama_jenis_dokumen', 'ASC');
 		$this->page_data['jenis_dokumen'] = $this->db->get_where('master_jenis_dokumen_ptk', ['status' => 'Aktif'])->result();
+		
+		$this->load->model('kepanitiaan_model');
+		$this->page_data['tugas_tambahan_riwayat'] = $this->kepanitiaan_model->get_riwayat_tugas_ptk($id);
+		
 		$this->load->view('ptk/v_ptk_detail', $this->page_data);
 	}
 

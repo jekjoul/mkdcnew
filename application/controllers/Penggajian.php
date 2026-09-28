@@ -515,66 +515,196 @@ class Penggajian extends MY_Controller
             return;
         }
 
+        require_once APPPATH . 'libraries/SimpleXLSXGen.php';
+
         $slips = $this->gaji_model->get_slip_list_by_periode($id_periode);
 
-        $filename = 'Rekap_Penggajian_' . preg_replace('/[^a-zA-Z0-9_-]/', '_', $periode->nama_periode) . '.csv';
+        $filename = 'Rekap_Penggajian_' . preg_replace('/[^a-zA-Z0-9_-]/', '_', $periode->nama_periode) . '.xlsx';
 
-        header('Content-Type: text/csv; charset=utf-8');
-        header('Content-Disposition: attachment; filename=' . $filename);
+        $rows = [];
+        $rows[] = ['REKAPITULASI PENGGAJIAN GURU & PEGAWAI'];
+        $rows[] = ['Periode:', $periode->nama_periode, 'Bulan:', (int)$periode->bulan, 'Tahun:', (int)$periode->tahun];
+        $rows[] = ['Rentang Hari Efektif:', date('d/m/Y', strtotime($periode->tanggal_mulai)) . ' s/d ' . date('d/m/Y', strtotime($periode->tanggal_selesai))];
+        $rows[] = ['Tanggal Pembayaran:', $periode->tanggal_pembayaran ? date('d/m/Y', strtotime($periode->tanggal_pembayaran)) : '-'];
+        $rows[] = [];
 
-        $output = fopen('php://output', 'w');
-        // BOM untuk UTF-8 di Excel
-        fputs($output, "\xEF\xBB\xBF");
-
-        fputcsv($output, ['REKAPITULASI PENGGAJIAN GURU & PEGAWAI']);
-        fputcsv($output, ['Periode:', $periode->nama_periode, 'Bulan:', $periode->bulan, 'Tahun:', $periode->tahun]);
-        fputcsv($output, ['Rentang:', $periode->tanggal_mulai . ' s/d ' . $periode->tanggal_selesai]);
-        fputcsv($output, []);
-
-        fputcsv($output, [
-            'No', 'Nama PTK', 'Penugasan', 'Status Pegawai', 'NIY',
+        $rows[] = [
+            'No', 'Nama PTK', 'Penugasan', 'Status Pegawai', 'NIY / NUPTK',
             'Gaji Pokok', 'JP Hadir', 'Honor JP Hadir', 'JP Titip Asli', 'Honor JP Titip Asli',
             'JP Pengganti Titip', 'Honor Pengganti Titip', 'JP Pengganti Penuh', 'Honor Pengganti Penuh',
             'Hari Transport', 'Honor Transport', 'Hari Literasi', 'Honor Literasi',
             'Tunjangan Rutin', 'Tunjangan Insidental', 'Total Potongan', 'Gaji Bersih', 'Status'
-        ]);
+        ];
 
         $no = 1;
         $total_bersih = 0;
 
         foreach ($slips as $s) {
             $total_bersih += (float)$s->gaji_bersih;
-            fputcsv($output, [
+            $rows[] = [
                 $no++,
                 $s->nama_ptk . ($s->gelar_belakang ? ', ' . $s->gelar_belakang : ''),
                 $s->penugasan,
                 $s->status_pegawai,
-                "'" . $s->niy,
-                $s->gaji_pokok,
-                $s->total_jam_hadir,
-                $s->honor_jam_hadir,
-                $s->total_jam_titip_asli,
-                $s->honor_jam_titip_asli,
-                $s->total_jam_pengganti_titip,
-                $s->honor_jam_pengganti_titip,
-                $s->total_jam_pengganti_penuh,
-                $s->honor_jam_pengganti_penuh,
-                $s->total_hari_transport,
-                $s->honor_transport,
-                $s->total_hari_literasi,
-                $s->honor_literasi,
-                $s->total_tunjangan_rutin,
-                $s->total_tunjangan_insidental,
-                $s->total_potongan,
-                $s->gaji_bersih,
+                (string)($s->niy ?: ($s->nuptk ?: '-')),
+                (float)$s->gaji_pokok,
+                (int)$s->total_jam_hadir,
+                (float)$s->honor_jam_hadir,
+                (int)$s->total_jam_titip_asli,
+                (float)$s->honor_jam_titip_asli,
+                (int)$s->total_jam_pengganti_titip,
+                (float)$s->honor_jam_pengganti_titip,
+                (int)$s->total_jam_pengganti_penuh,
+                (float)$s->honor_jam_pengganti_penuh,
+                (int)$s->total_hari_transport,
+                (float)$s->honor_transport,
+                (int)$s->total_hari_literasi,
+                (float)$s->honor_literasi,
+                (float)$s->total_tunjangan_rutin,
+                (float)$s->total_tunjangan_insidental,
+                (float)$s->total_potongan,
+                (float)$s->gaji_bersih,
                 $s->status_pembayaran
-            ]);
+            ];
         }
 
-        fputcsv($output, []);
-        fputcsv($output, ['', 'TOTAL PENGELUARAN GAJI', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', $total_bersih]);
+        $rows[] = [];
+        $rows[] = ['', 'TOTAL PENGELUARAN GAJI', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', (float)$total_bersih];
 
-        fclose($output);
+        $xlsx = \Shuchkin\SimpleXLSXGen::fromArray($rows);
+        $xlsx->downloadAs($filename);
+        exit;
+    }
+
+    public function cetak_payroll($id_periode)
+    {
+        $periode = $this->gaji_model->get_periode_by_id($id_periode);
+        if (!$periode) {
+            show_404();
+            return;
+        }
+
+        $slips        = $this->gaji_model->get_slip_list_by_periode($id_periode);
+        $kop          = $this->gaji_model->get_kop_yayasan();
+        $kota_lembaga = $this->gaji_model->get_kota_yayasan();
+
+        // Hitung rekapitulasi pembayaran payroll
+        $rekap = [
+            'total_ptk'        => count($slips),
+            'total_gaji'       => 0,
+            'total_transfer'   => 0,
+            'nominal_transfer' => 0,
+            'total_tunai'      => 0,
+            'nominal_tunai'    => 0,
+            'per_bank'         => []
+        ];
+
+        foreach ($slips as $s) {
+            $bersih = (float)$s->gaji_bersih;
+            $rekap['total_gaji'] += $bersih;
+
+            $bank_name = !empty($s->nama_bank) ? strtoupper(trim($s->nama_bank)) : 'BELUM DIISI / LAINNYA';
+            if ($s->metode_pembayaran === 'Transfer') {
+                $rekap['total_transfer']++;
+                $rekap['nominal_transfer'] += $bersih;
+                if (!isset($rekap['per_bank'][$bank_name])) {
+                    $rekap['per_bank'][$bank_name] = ['count' => 0, 'total' => 0];
+                }
+                $rekap['per_bank'][$bank_name]['count']++;
+                $rekap['per_bank'][$bank_name]['total'] += $bersih;
+            } else {
+                $rekap['total_tunai']++;
+                $rekap['nominal_tunai'] += $bersih;
+            }
+        }
+
+        $data['periode']            = $periode;
+        $data['slips']              = $slips;
+        $data['kop']                = $kop;
+        $data['kota_lembaga']       = $kota_lembaga;
+        $data['rekap']              = $rekap;
+        $data['terbilang']          = $this->gaji_model->terbilang($rekap['total_gaji']) . ' Rupiah';
+        $data['terbilang_transfer'] = $this->gaji_model->terbilang($rekap['nominal_transfer']) . ' Rupiah';
+
+        $this->load->view('penggajian/cetak_payroll', $data);
+    }
+
+    public function export_payroll_bank($id_periode)
+    {
+        $periode = $this->gaji_model->get_periode_by_id($id_periode);
+        if (!$periode) {
+            show_404();
+            return;
+        }
+
+        require_once APPPATH . 'libraries/SimpleXLSXGen.php';
+
+        $slips = $this->gaji_model->get_slip_list_by_periode($id_periode);
+
+        $filename = 'Payroll_Distribusi_Bank_' . preg_replace('/[^a-zA-Z0-9_-]/', '_', $periode->nama_periode) . '.xlsx';
+
+        $rows = [];
+        $rows[] = ['DAFTAR DISTRIBUSI PAYROLL GAJI & HONOR GURU / PEGAWAI'];
+        $rows[] = ['Periode:', $periode->nama_periode, 'Bulan:', (int)$periode->bulan, 'Tahun:', (int)$periode->tahun];
+        $rows[] = ['Rentang Hari Efektif:', date('d/m/Y', strtotime($periode->tanggal_mulai)) . ' s/d ' . date('d/m/Y', strtotime($periode->tanggal_selesai))];
+        $rows[] = ['Tanggal Pembayaran / Transfer:', $periode->tanggal_pembayaran ? date('d/m/Y', strtotime($periode->tanggal_pembayaran)) : '-'];
+        $rows[] = [];
+
+        $rows[] = [
+            'No', 'Nama PTK', 'NIY / NUPTK', 'Penugasan', 'Status Pegawai', 'Metode Pembayaran',
+            'Bank Tujuan', 'Nomor Rekening', 'Atas Nama Rekening',
+            'Honor & Tunjangan', 'Potongan', 'Gaji Bersih / Transfer', 'Keterangan / Status'
+        ];
+
+        $no = 1;
+        $total_bersih = 0;
+        $total_transfer = 0;
+        $total_tunai = 0;
+        $total_honor_tunjangan_all = 0;
+        $total_potongan_all = 0;
+
+        foreach ($slips as $s) {
+            $honor_kbm = (float)$s->honor_jam_hadir + (float)$s->honor_jam_titip_asli + (float)$s->honor_jam_pengganti_titip + (float)$s->honor_jam_pengganti_penuh;
+            $tunjangan = (float)$s->total_tunjangan_rutin + (float)$s->total_tunjangan_insidental;
+            $honor_dan_tunjangan = (float)$s->gaji_pokok + $honor_kbm + (float)$s->honor_transport + (float)$s->honor_literasi + $tunjangan;
+            $potongan  = (float)$s->total_potongan;
+            $bersih    = (float)$s->gaji_bersih;
+
+            $total_honor_tunjangan_all += $honor_dan_tunjangan;
+            $total_potongan_all        += $potongan;
+            $total_bersih              += $bersih;
+
+            if ($s->metode_pembayaran === 'Transfer') {
+                $total_transfer += $bersih;
+            } else {
+                $total_tunai += $bersih;
+            }
+
+            $rows[] = [
+                $no++,
+                $s->nama_ptk . ($s->gelar_belakang ? ', ' . $s->gelar_belakang : ''),
+                (string)($s->niy ?: ($s->nuptk ?: '-')),
+                $s->penugasan,
+                $s->status_pegawai,
+                $s->metode_pembayaran,
+                $s->nama_bank ?: '-',
+                (string)($s->nomor_rekening ?: '-'),
+                $s->atas_nama ?: $s->nama_ptk,
+                (float)$honor_dan_tunjangan,
+                (float)$potongan,
+                (float)$bersih,
+                $s->status_pembayaran
+            ];
+        }
+
+        $rows[] = [];
+        $rows[] = ['', 'TOTAL KESELURUHAN', '', '', '', '', '', '', '', (float)$total_honor_tunjangan_all, (float)$total_potongan_all, (float)$total_bersih];
+        $rows[] = ['', 'TOTAL NOMINAL TRANSFER (BANK)', '', '', '', '', '', '', '', '', '', (float)$total_transfer];
+        $rows[] = ['', 'TOTAL NOMINAL TUNAI', '', '', '', '', '', '', '', '', '', (float)$total_tunai];
+
+        $xlsx = \Shuchkin\SimpleXLSXGen::fromArray($rows);
+        $xlsx->downloadAs($filename);
         exit;
     }
 }
+
