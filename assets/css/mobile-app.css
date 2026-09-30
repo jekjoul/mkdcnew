@@ -24,6 +24,14 @@
     contain: layout style;
 }
 
+@media print {
+    .mobile-bottom-nav,
+    .mobile-bottom-nav * {
+        display: none !important;
+        visibility: hidden !important;
+    }
+}
+
 html[data-theme="dark"] .mobile-bottom-nav {
     background: rgb(35, 45, 61);
     border-top-color: #323d4e;
