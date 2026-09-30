@@ -303,6 +303,26 @@ if (empty($row->id_ptk)) {
                                                 </div>
                                             </div>
                                         </div>
+
+                                        <div class="col-md-6">
+                                            <div class="form-switch switch-primary py-12 px-16 border radius-8 mb-16">
+                                                <div class="align-items-center gap-3 d-flex justify-content-between">
+                                                    <div>
+                                                        <span class="form-check-label line-height-1 fw-medium text-secondary-light fst-italic">Rekening Bank :</span><br>
+                                                        <span class="form-check-label line-height-1 fw-semibold text-primary-light">
+                                                            <?php 
+                                                            if (!empty($row->nomor_rekening)) {
+                                                                echo html_escape(($row->nama_bank ?: 'Bank') . ' - ' . $row->nomor_rekening . (!empty($row->atas_nama) ? ' (a.n ' . $row->atas_nama . ')' : ''));
+                                                            } else {
+                                                                echo '<span class="text-muted fst-italic">Belum diisi</span>';
+                                                            }
+                                                            ?>
+                                                        </span>
+                                                    </div>
+                                                    <?php echo renderDapodikStatusIcon($row->nomor_rekening ?? ''); ?>
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
 
@@ -1187,6 +1207,9 @@ if (empty($row->id_ptk)) {
 
 <script>
     $(document).ready(function() {
+        if ($.fn.dataTable) {
+            $.fn.dataTable.ext.errMode = 'none';
+        }
         if ($('#dataTable').length) { $('#dataTable').DataTable(); }
         if ($('#skPengangkatan').length) { $('#skPengangkatan').DataTable(); }
         if ($('#skTugas').length) { $('#skTugas').DataTable(); }

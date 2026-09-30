@@ -232,7 +232,7 @@ class Penggajian extends MY_Controller
         $this->page_data['page']->subtitle = 'Ceklis KBM Rombel Harian, Guru Masuk, Status Mengajar, & Presensi Fingerprint';
         $this->page_data['page']->icon = 'solar:calendar-check-bold';
 
-        $rombel_list = $this->gaji_model->get_all_rombel_pembelajaran();
+        $rombel_list = $this->gaji_model->get_all_rombel_pembelajaran($tanggal);
         $id_pembelajaran = $this->input->get('id_pembelajaran');
         if ($id_pembelajaran === null) {
             $id_pembelajaran = !empty($rombel_list) ? (int)$rombel_list[0]->id_pembelajaran : 0;
@@ -241,16 +241,30 @@ class Penggajian extends MY_Controller
         }
 
         // Ambil Data Jadwal KBM pada Hari dan Tanggal tersebut untuk Rombel yang dipilih
-        $data['rombel_list']     = $rombel_list;
-        $data['id_pembelajaran'] = $id_pembelajaran;
-        $data['tanggal']         = $tanggal;
-        $data['hari']            = $this->gaji_model->get_nama_hari_indonesia($tanggal);
-        $data['jadwal_kbm']      = $this->gaji_model->get_jadwal_kbm_by_date($tanggal, $id_pembelajaran);
+        // Sesuai aturan: Versi jadwal terikat pada tanggal efektif, tanggal ke belakang tidak boleh berubah
+        $header_berlaku = $this->gaji_model->get_header_jadwal_by_date($tanggal);
+        $header_aktif   = $this->gaji_model->get_header_jadwal_aktif();
 
-        // Deteksi perbedaan jadwal aktif vs ceklis tersimpan
+        $is_tanggal_lampau = false;
+        if ($header_aktif && !empty($header_aktif->tanggal_mulai_efektif)) {
+            if ($tanggal < $header_aktif->tanggal_mulai_efektif) {
+                $is_tanggal_lampau = true;
+            }
+        }
+
+        $data['rombel_list']          = $rombel_list;
+        $data['id_pembelajaran']      = $id_pembelajaran;
+        $data['tanggal']              = $tanggal;
+        $data['hari']                 = $this->gaji_model->get_nama_hari_indonesia($tanggal);
+        $data['jadwal_header']        = $header_berlaku;
+        $data['jadwal_header_aktif']  = $header_aktif;
+        $data['is_tanggal_lampau']    = $is_tanggal_lampau;
+        $data['jadwal_kbm']           = $this->gaji_model->get_jadwal_kbm_by_date($tanggal, $id_pembelajaran);
+
+        // Deteksi perbedaan jadwal aktif vs ceklis tersimpan (hanya aktif jika bukan tanggal lampau historis)
         $total_perbedaan = 0;
         $items_perbedaan = [];
-        if (!empty($data['jadwal_kbm'])) {
+        if (!empty($data['jadwal_kbm']) && !$is_tanggal_lampau) {
             foreach ($data['jadwal_kbm'] as $kbm) {
                 if (!empty($kbm->has_difference)) {
                     $total_perbedaan++;
@@ -276,6 +290,17 @@ class Penggajian extends MY_Controller
         postAllowed();
         $id_pembelajaran = (int)$this->input->post('id_pembelajaran');
         $tanggal         = $this->input->post('tanggal');
+
+        // Validasi: Cek apakah tanggal berada sebelum tanggal awal efektif jadwal aktif
+        $header_aktif = $this->gaji_model->get_header_jadwal_aktif();
+        if ($header_aktif && !empty($header_aktif->tanggal_mulai_efektif)) {
+            if ($tanggal < $header_aktif->tanggal_mulai_efektif) {
+                $this->session->set_flashdata('alert_type', 'danger');
+                $this->session->set_flashdata('alert', 'Penyesuaian jadwal ditolak! Tanggal ' . date('d-m-Y', strtotime($tanggal)) . ' berada sebelum tanggal awal efektif jadwal baru (' . date('d-m-Y', strtotime($header_aktif->tanggal_mulai_efektif)) . '). Sesuai aturan pencatatan penggajian, data sebelum tanggal efektif jadwal baru tidak boleh diubah.');
+                redirect('penggajian/ceklis_harian?tab=kbm&id_pembelajaran=' . $id_pembelajaran . '&tanggal=' . $tanggal);
+                return;
+            }
+        }
 
         // Slot yang sudah dihitung tetap aman dipertahankan, slot yang belum dihitung diselaraskan dengan jadwal aktif
         $this->gaji_model->sync_ceklis_with_active_jadwal($tanggal, $id_pembelajaran);

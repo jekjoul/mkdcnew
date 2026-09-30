@@ -25,6 +25,14 @@ class Profile extends MY_Controller
 		$id_ptk = $this->page_data['user']->id_ptk;
 		if (!empty($id_ptk)) {
 			$row = $this->db->get_where('ptk', ['id_ptk' => $id_ptk])->row();
+			if ($row && (empty($row->nomor_rekening) || empty($row->nama_bank)) && $this->db->table_exists('gaji_ptk_setting')) {
+				$gaji_setting = $this->db->get_where('gaji_ptk_setting', ['id_ptk' => $id_ptk])->row();
+				if ($gaji_setting) {
+					if (empty($row->nomor_rekening)) $row->nomor_rekening = $gaji_setting->nomor_rekening;
+					if (empty($row->nama_bank)) $row->nama_bank = $gaji_setting->nama_bank;
+					if (empty($row->atas_nama)) $row->atas_nama = $gaji_setting->atas_nama;
+				}
+			}
 		}
 
 		if (!empty($row)) {
@@ -69,6 +77,9 @@ class Profile extends MY_Controller
 			$mock->provinsi = '-';
 			$mock->status_keaktifan = 'Aktif';
 			$mock->foto = '';
+			$mock->nama_bank = '';
+			$mock->nomor_rekening = '';
+			$mock->atas_nama = '';
 			
 			$this->page_data['row'] = $mock;
 			$this->page_data['riwayat_pendidikan'] = [];
@@ -134,6 +145,25 @@ class Profile extends MY_Controller
 		];
 
 		$this->users_model->update($id, $data);
+
+		$user = $this->users_model->getById($id);
+		if ($user && !empty($user->id_ptk)) {
+			$ptk_rekening = [
+				'nama_bank'      => post('nama_bank') !== null ? trim(post('nama_bank')) : null,
+				'nomor_rekening' => post('nomor_rekening') !== null ? trim(post('nomor_rekening')) : null,
+				'atas_nama'      => post('atas_nama') !== null ? trim(post('atas_nama')) : null,
+			];
+			$this->db->where('id_ptk', $user->id_ptk)->update('ptk', $ptk_rekening);
+			if ($this->db->table_exists('gaji_ptk_setting')) {
+				$gaji_setting = $this->db->get_where('gaji_ptk_setting', ['id_ptk' => $user->id_ptk])->row();
+				if ($gaji_setting) {
+					$this->db->where('id_ptk', $user->id_ptk)->update('gaji_ptk_setting', $ptk_rekening);
+				} else if (!empty($ptk_rekening['nomor_rekening']) || !empty($ptk_rekening['nama_bank'])) {
+					$ptk_rekening['id_ptk'] = $user->id_ptk;
+					$this->db->insert('gaji_ptk_setting', $ptk_rekening);
+				}
+			}
+		}
 
 		if (!empty($_FILES['foto']['name'])) {
 			$path = $_FILES['foto']['name'];

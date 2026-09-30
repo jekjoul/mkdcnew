@@ -488,7 +488,7 @@ class Kokurikuler extends MY_Controller
                     'id_kokurikuler' => (int)$id_kokurikuler,
                     'id_siswa' => $sid,
                     'nilai' => 'Baik',
-                    'catatan' => 'Menunjukkan partisipasi aktif dan pencapaian yang baik dalam kegiatan kokurikuler.',
+                    'catatan' => 'Aktif, menunjukkan perkembangan pemahaman dan partisipasi yang baik dalam kegiatan kokurikuler ' . $koku->nama_kokurikuler . '.',
                 ]);
                 $existing[$sid] = true;
             }

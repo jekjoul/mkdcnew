@@ -213,6 +213,34 @@ $action_url = !empty($row->id_ptk) ? url('ptk/ptkUpdate/' . $row->id_ptk) : url(
                 </select>
             </div>
         </div>
+
+        <!-- Informasi Rekening Bank (Opsional / Tidak Required) -->
+        <div class="col-12 mt-12 mb-16">
+            <div class="border-bottom pb-8 d-flex align-items-center gap-2">
+                <iconify-icon icon="solar:card-2-bold" class="text-primary-600 text-xl"></iconify-icon>
+                <h6 class="text-md mb-0 text-primary-light fw-bold">Informasi Rekening Bank (Opsional)</h6>
+            </div>
+            <span class="text-xs text-muted">Digunakan untuk pendistribusian honor / payroll bulanan melalui transfer bank. Boleh dikosongkan jika belum ada rekening.</span>
+        </div>
+
+        <div class="col-sm-4">
+            <div class="mb-20">
+                <label for="setting_nama_bank" class="form-label fw-semibold text-primary-light text-sm mb-8">Nama Bank</label>
+                <input type="text" class="form-control radius-8" id="setting_nama_bank" name="nama_bank" placeholder="Contoh: BRI, BCA, Mandiri, BSI" value="<?php echo htmlspecialchars($row->nama_bank ?? '', ENT_QUOTES, 'UTF-8') ?>">
+            </div>
+        </div>
+        <div class="col-sm-4">
+            <div class="mb-20">
+                <label for="setting_nomor_rekening" class="form-label fw-semibold text-primary-light text-sm mb-8">Nomor Rekening</label>
+                <input type="text" class="form-control radius-8" id="setting_nomor_rekening" name="nomor_rekening" placeholder="Nomor rekening" value="<?php echo htmlspecialchars($row->nomor_rekening ?? '', ENT_QUOTES, 'UTF-8') ?>">
+            </div>
+        </div>
+        <div class="col-sm-4">
+            <div class="mb-20">
+                <label for="setting_atas_nama" class="form-label fw-semibold text-primary-light text-sm mb-8">Atas Nama Rekening</label>
+                <input type="text" class="form-control radius-8" id="setting_atas_nama" name="atas_nama" placeholder="Nama pemilik rekening sesuai buku tabungan" value="<?php echo htmlspecialchars($row->atas_nama ?? '', ENT_QUOTES, 'UTF-8') ?>">
+            </div>
+        </div>
         
     </div>
 

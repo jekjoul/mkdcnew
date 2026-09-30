@@ -831,6 +831,58 @@ $token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
         <!-- ============================================================ -->
         <div class="tab-pane fade" id="tab-rangkuman" role="tabpanel">
 
+            <style>
+                /* Styling Kontras Tinggi Tab Rangkuman */
+                #tab-rangkuman {
+                    color: #1f2937;
+                }
+                #tab-rangkuman .text-secondary-light,
+                #tab-rangkuman .text-muted {
+                    color: #4b5563 !important; /* Abu tua jelas kontras tinggi */
+                }
+                #tab-rangkuman .text-secondary-dark {
+                    color: #374151 !important; /* Abu tua pekat */
+                }
+                #tab-rangkuman .rangkuman-ai-rendered {
+                    color: #1f2937;
+                    font-size: 14.5px;
+                    line-height: 1.65;
+                }
+                #tab-rangkuman .rangkuman-ai-rendered p {
+                    color: #374151 !important; /* Abu tua kontras dengan background putih */
+                    line-height: 1.65;
+                }
+                #tab-rangkuman .rangkuman-ai-rendered li,
+                #tab-rangkuman .rangkuman-ai-rendered span:not(.badge),
+                #tab-rangkuman .rangkuman-ai-rendered td,
+                #tab-rangkuman .rangkuman-ai-rendered div:not(.alert):not(.card):not(.badge) {
+                    color: #374151;
+                }
+                #tab-rangkuman .rangkuman-ai-rendered .text-muted,
+                #tab-rangkuman .rangkuman-ai-rendered .text-secondary,
+                #tab-rangkuman .rangkuman-ai-rendered .text-secondary-light,
+                #tab-rangkuman .rangkuman-ai-rendered .text-secondary-dark {
+                    color: #374151 !important;
+                }
+                #tab-rangkuman .rangkuman-ai-rendered strong,
+                #tab-rangkuman .rangkuman-ai-rendered b {
+                    color: #111827 !important; /* Hitam tegas untuk label/heading */
+                }
+                #tab-rangkuman .rangkuman-ai-rendered h1,
+                #tab-rangkuman .rangkuman-ai-rendered h2,
+                #tab-rangkuman .rangkuman-ai-rendered h3,
+                #tab-rangkuman .rangkuman-ai-rendered h4,
+                #tab-rangkuman .rangkuman-ai-rendered h5,
+                #tab-rangkuman .rangkuman-ai-rendered h6 {
+                    color: #111827;
+                    font-weight: 700;
+                }
+                #tab-rangkuman .rangkuman-ai-rendered .bg-neutral-50 {
+                    background-color: #f8fafc !important;
+                    border-color: #cbd5e1 !important;
+                }
+            </style>
+
             <!-- Hero Card / Pengantar -->
             <div class="card border-0 shadow-sm radius-12 mb-24 overflow-hidden">
                 <div class="card-body p-24 text-white" style="background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 50%, #9333ea 100%);">
@@ -977,7 +1029,7 @@ $token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
                                 <iconify-icon icon="solar:book-bookmark-bold" class="text-primary-600 text-lg"></iconify-icon>
                                 Rangkuman Pembelajaran untuk Murid & Orang Tua
                             </h6>
-                            <span class="text-secondary-light text-xs">
+                            <span class="text-xs fw-medium" style="color: #4b5563;">
                                 Bahasa sederhana hasil telaah AI dari CP, ATP, & KKTP mata pelajaran <?php echo html_escape($item->nama_mapel); ?>.
                             </span>
                         </div>
@@ -1011,7 +1063,7 @@ $token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
                         <iconify-icon icon="solar:stars-minimalistic-bold" class="text-4xl"></iconify-icon>
                     </div>
                     <h5 class="fw-bold text-primary-light mb-2">Rangkuman Pembelajaran Belum Disusun</h5>
-                    <p class="text-secondary-light text-sm max-w-600 mx-auto mb-20">
+                    <p class="text-sm max-w-600 mx-auto mb-20" style="color: #374151; line-height: 1.6;">
                         <?php if ($can_generate_rangkuman): ?>
                             Dokumen acuan <strong>CP</strong>, <strong>ATP</strong>, dan <strong>KKTP</strong> Anda sudah lengkap dan siap! Klik tombol di bawah ini untuk menyusun ringkasan alur dan tujuan pembelajaran dengan bahasa yang sederhana, mudah dipahami anak, dan dilengkapi batasan materi.
                         <?php else: ?>

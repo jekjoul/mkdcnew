@@ -1546,6 +1546,14 @@ class Guru extends MY_Controller
 
         $id_ptk = $ptk->id_ptk;
         $row = $this->db->get_where('ptk', ['id_ptk' => $id_ptk])->row();
+        if ($row && (empty($row->nomor_rekening) || empty($row->nama_bank)) && $this->db->table_exists('gaji_ptk_setting')) {
+            $gaji_setting = $this->db->get_where('gaji_ptk_setting', ['id_ptk' => $id_ptk])->row();
+            if ($gaji_setting) {
+                if (empty($row->nomor_rekening)) $row->nomor_rekening = $gaji_setting->nomor_rekening;
+                if (empty($row->nama_bank)) $row->nama_bank = $gaji_setting->nama_bank;
+                if (empty($row->atas_nama)) $row->atas_nama = $gaji_setting->atas_nama;
+            }
+        }
 
         $this->setPage('Portal Guru', 'Profil Saya', 'guru/profil', 'solar:user-circle-linear');
         $this->page_data['ptk'] = $ptk;
@@ -1608,6 +1616,9 @@ class Guru extends MY_Controller
             'kecamatan' => $this->wilayahName('reg_kecamatan', 'id_kec', post('kecamatan'), post('kecamatan')),
             'kelurahan_desa' => $this->wilayahName('reg_kelurahan', 'id_kel', post('kelurahan_desa'), post('kelurahan_desa')),
             'status_keaktifan' => $ptk->status_keaktifan,
+            'nama_bank' => post('nama_bank') !== null ? trim(post('nama_bank')) : null,
+            'nomor_rekening' => post('nomor_rekening') !== null ? trim(post('nomor_rekening')) : null,
+            'atas_nama' => post('atas_nama') !== null ? trim(post('atas_nama')) : null,
         ];
 
         $password = post('password');
@@ -1617,6 +1628,22 @@ class Guru extends MY_Controller
 
         $this->db->where('id_ptk', $ptk->id_ptk);
         $this->db->update('ptk', $data);
+
+        // Sinkronkan ke tabel gaji_ptk_setting jika ada
+        if ($this->db->table_exists('gaji_ptk_setting')) {
+            $gaji_setting = $this->db->get_where('gaji_ptk_setting', ['id_ptk' => $ptk->id_ptk])->row();
+            $rekening_data = [
+                'nama_bank'      => $data['nama_bank'],
+                'nomor_rekening' => $data['nomor_rekening'],
+                'atas_nama'      => $data['atas_nama'],
+            ];
+            if ($gaji_setting) {
+                $this->db->where('id_ptk', $ptk->id_ptk)->update('gaji_ptk_setting', $rekening_data);
+            } else if (!empty($data['nomor_rekening']) || !empty($data['nama_bank'])) {
+                $rekening_data['id_ptk'] = $ptk->id_ptk;
+                $this->db->insert('gaji_ptk_setting', $rekening_data);
+            }
+        }
 
         $this->session->set_flashdata('alert-type', 'success');
         $this->session->set_flashdata('alert', 'Profil PTK berhasil diperbarui');

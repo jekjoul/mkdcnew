@@ -1069,6 +1069,13 @@
                                                 <i class="ri-checkbox-blank-circle-line circle-icon"></i> Log Update
                                             </a>
                                         </li>
+                                        <?php if (hasPermissions('backup_db') || logged('role') == 1): ?>
+                                            <li>
+                                                <a href="<?php echo url('backup') ?>">
+                                                    <i class="ri-checkbox-blank-circle-line circle-icon"></i> Backup &amp; Restore
+                                                </a>
+                                            </li>
+                                        <?php endif; ?>
                                     </ul>
                                 </li>
                             <?php endif; ?>
