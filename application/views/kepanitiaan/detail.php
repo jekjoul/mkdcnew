@@ -251,6 +251,15 @@ $persen_dokumen = $total_target_dok > 0 ? round(($target_dok_terpenuhi / $total_
                             <span class="tab-badge text-purple-700 bg-purple-50"><?php echo $persen_lengkap; ?>%</span>
                         </button>
                     </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="tab-nilai-btn" data-bs-toggle="pill" data-bs-target="#tab-nilai" type="button" role="tab">
+                            <iconify-icon icon="solar:chart-square-linear" class="text-lg"></iconify-icon>
+                            <span>Rekap Nilai Asesmen</span>
+                            <span class="tab-badge <?php echo (!empty($rekap_nilai['summary']['persen_keterisian_ats']) && $rekap_nilai['summary']['persen_keterisian_ats'] >= 100) ? 'bg-success-100 text-success-700' : 'bg-primary-50 text-primary-700'; ?>">
+                                <?php echo !empty($rekap_nilai['summary']['persen_keterisian_ats']) ? $rekap_nilai['summary']['persen_keterisian_ats'] : 0; ?>% ATS
+                            </span>
+                        </button>
+                    </li>
                 <?php endif; ?>
                 <?php if (!empty($kegiatan_relasi) || $row->kategori === 'kokurikuler' || $row->kategori === 'ekstrakurikuler'): ?>
                     <li class="nav-item" role="presentation">
@@ -561,6 +570,280 @@ $persen_dokumen = $total_target_dok > 0 ? round(($target_dok_terpenuhi / $total_
                                         <?php endforeach; ?>
                                         <tr id="rowUjianEmptyFiltered" style="display: none;">
                                             <td colspan="7" class="text-center py-24 text-secondary-light">Tidak ada data mata pelajaran yang cocok dengan filter yang dipilih.</td>
+                                        </tr>
+                                    <?php endif; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                <?php endif; ?>
+
+                <!-- TAB KHUSUS ASESMEN: REKAP & MONITORING NILAI (ATS, HARIAN, UH & PERSENTASE KETERISIAN ATS) -->
+                <?php if ($row->kategori === 'ujian'): 
+                    $sub_ujian = $row->sub_jenis_ujian ?: 'sts';
+                    $is_sts = ($sub_ujian === 'sts');
+                    $summary_nilai = !empty($rekap_nilai['summary']) ? $rekap_nilai['summary'] : [
+                        'total_mapel' => 0,
+                        'total_target_siswa' => 0,
+                        'total_terisi_ats' => 0,
+                        'total_belum_ats' => 0,
+                        'persen_keterisian_ats' => 0
+                    ];
+                    $mapel_nilai_list = !empty($rekap_nilai['mapel_list']) ? $rekap_nilai['mapel_list'] : [];
+                ?>
+                    <div class="tab-pane fade" id="tab-nilai" role="tabpanel">
+                        <!-- Header Tab Nilai -->
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-20">
+                            <div>
+                                <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
+                                    <h6 class="text-base fw-bold mb-0">Monitoring &amp; Rekapitulasi Nilai Asesmen</h6>
+                                    <span class="badge bg-purple-100 text-purple-700 border border-purple-200 radius-6 px-10 py-5 text-xs fw-semibold d-inline-flex align-items-center gap-1">
+                                        <iconify-icon icon="solar:diploma-verified-bold" class="text-sm"></iconify-icon>
+                                        <?php echo $is_sts ? 'Asesmen Tengah Semester (STS / PTS)' : 'Asesmen Akhir Semester (SAS / PAS)'; ?>
+                                    </span>
+                                </div>
+                                <p class="text-xs text-secondary-light mb-0">
+                                    Pantau progres penginputan nilai oleh para guru mata pelajaran secara real-time.
+                                </p>
+                            </div>
+                            <?php if (empty($row->id_lembaga) && !empty($lembaga_list)): ?>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="text-xs text-secondary-light fw-medium">Lembaga:</span>
+                                    <div class="btn-group btn-group-sm" role="group">
+                                        <a href="<?php echo url('kepanitiaan/detail/' . $row->id_kepanitiaan . '?lembaga_ujian=1#tab-nilai'); ?>" class="btn <?php echo ($id_lembaga_filter == 1) ? 'btn-primary' : 'btn-outline-primary'; ?> radius-6 text-xs px-12">
+                                            SMP
+                                        </a>
+                                        <a href="<?php echo url('kepanitiaan/detail/' . $row->id_kepanitiaan . '?lembaga_ujian=2'); ?>" class="btn <?php echo ($id_lembaga_filter == 2) ? 'btn-primary' : 'btn-outline-primary'; ?> radius-6 text-xs px-12">
+                                            SMA
+                                        </a>
+                                        <a href="<?php echo url('kepanitiaan/detail/' . $row->id_kepanitiaan . '?lembaga_ujian=all#tab-nilai'); ?>" class="btn <?php echo (empty($id_lembaga_filter)) ? 'btn-primary' : 'btn-outline-primary'; ?> radius-6 text-xs px-12">
+                                            Semua
+                                        </a>
+                                    </div>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+
+                        <!-- Alert Penjelasan Aturan Penghitungan Persentase -->
+                        <div class="alert alert-primary bg-primary-50 text-primary-900 border-primary-200 radius-12 p-16 mb-24 d-flex align-items-start gap-3">
+                            <iconify-icon icon="solar:info-circle-bold" class="text-2xl flex-shrink-0 text-primary-600 mt-1"></iconify-icon>
+                            <div class="text-xs leading-relaxed">
+                                <strong class="fw-bold d-block mb-1 text-sm text-primary-800">
+                                    <iconify-icon icon="solar:check-circle-bold" class="align-middle text-primary-600 me-1"></iconify-icon>
+                                    Aturan Keterisian Nilai Asesmen Tengah Semester (ATS):
+                                </strong>
+                                <span>Persentase kelengkapan pengisian <strong>HANYA dihitung dari keterisian Nilai ATS</strong> (jumlah siswa yang sudah terisi nilai ATS dibanding total siswa). <strong>Nilai Harian (Tugas), Nilai Ujian Harian (UH), dan Rata-rata Nilai Harian</strong> ditampilkan sebagai data pendukung capaian belajar siswa dan <strong>tidak dihitung</strong> dalam persentase keterisian.</span>
+                            </div>
+                        </div>
+
+                        <!-- Kartu Statistik Ringkasan Nilai ATS -->
+                        <div class="row g-3 mb-24">
+                            <div class="col-sm-6 col-lg-3">
+                                <div class="card p-16 radius-12 border bg-white shadow-none h-100">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <div class="w-48-px h-48-px radius-10 bg-primary-50 text-primary-600 d-flex align-items-center justify-content-center flex-shrink-0">
+                                            <iconify-icon icon="solar:book-bookmark-minimalistic-bold" class="text-2xl"></iconify-icon>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs text-secondary-light fw-medium d-block">Total Rombel Mapel</span>
+                                            <h5 class="fw-bold mb-0 text-neutral-800"><?php echo number_format($summary_nilai['total_mapel']); ?></h5>
+                                            <span class="text-2xs text-secondary-light">Mata Pelajaran Aktif</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-sm-6 col-lg-3">
+                                <div class="card p-16 radius-12 border bg-white shadow-none h-100">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <div class="w-48-px h-48-px radius-10 bg-info-50 text-info-600 d-flex align-items-center justify-content-center flex-shrink-0">
+                                            <iconify-icon icon="solar:users-group-two-rounded-bold" class="text-2xl"></iconify-icon>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs text-secondary-light fw-medium d-block">Target Siswa</span>
+                                            <h5 class="fw-bold mb-0 text-neutral-800"><?php echo number_format($summary_nilai['total_target_siswa']); ?></h5>
+                                            <span class="text-2xs text-secondary-light">Siswa Keseluruhan</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-sm-6 col-lg-3">
+                                <div class="card p-16 radius-12 border bg-white shadow-none h-100">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <div class="w-48-px h-48-px radius-10 bg-success-50 text-success-600 d-flex align-items-center justify-content-center flex-shrink-0">
+                                            <iconify-icon icon="solar:check-circle-bold" class="text-2xl"></iconify-icon>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs text-secondary-light fw-medium d-block">Siswa Terisi ATS</span>
+                                            <h5 class="fw-bold mb-0 text-success-700"><?php echo number_format($summary_nilai['total_terisi_ats']); ?></h5>
+                                            <span class="text-2xs text-success-600 fw-semibold">Sudah Ada Nilai ATS</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-sm-6 col-lg-3">
+                                <div class="card p-16 radius-12 border bg-white shadow-none h-100">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <div class="w-48-px h-48-px radius-10 bg-warning-50 text-warning-600 d-flex align-items-center justify-content-center flex-shrink-0">
+                                            <iconify-icon icon="solar:clock-circle-bold" class="text-2xl"></iconify-icon>
+                                        </div>
+                                        <div>
+                                            <span class="text-xs text-secondary-light fw-medium d-block">Belum Terisi ATS</span>
+                                            <h5 class="fw-bold mb-0 text-warning-700"><?php echo number_format($summary_nilai['total_belum_ats']); ?></h5>
+                                            <span class="text-2xs text-warning-600">Menunggu Input Guru</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Progress Bar Keterisian Utama ATS -->
+                        <div class="card p-20 radius-12 border bg-neutral-50 shadow-none mb-24">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-8">
+                                <div class="d-flex align-items-center gap-2">
+                                    <iconify-icon icon="solar:chart-square-bold" class="text-primary-600 text-xl"></iconify-icon>
+                                    <span class="text-sm fw-bold text-neutral-800">Persentase Keterisian Nilai ATS Keseluruhan:</span>
+                                    <span class="badge <?php echo ($summary_nilai['persen_keterisian_ats'] >= 100) ? 'bg-success-100 text-success-700' : (($summary_nilai['persen_keterisian_ats'] >= 50) ? 'bg-warning-100 text-warning-700' : 'bg-danger-100 text-danger-700'); ?> radius-6 px-12 py-4 fw-bold text-xs">
+                                        <?php echo $summary_nilai['persen_keterisian_ats']; ?>% Selesai
+                                    </span>
+                                </div>
+                                <span class="text-xs text-secondary-light">
+                                    <strong><?php echo number_format($summary_nilai['total_terisi_ats']); ?></strong> dari <strong><?php echo number_format($summary_nilai['total_target_siswa']); ?></strong> siswa telah dinilai
+                                </span>
+                            </div>
+                            <div class="progress" style="height: 12px; border-radius: 6px;">
+                                <div class="progress-bar <?php echo ($summary_nilai['persen_keterisian_ats'] >= 100) ? 'bg-success-600' : (($summary_nilai['persen_keterisian_ats'] >= 50) ? 'bg-warning-600' : 'bg-primary-600'); ?> progress-bar-striped progress-bar-animated" role="progressbar" style="width: <?php echo $summary_nilai['persen_keterisian_ats']; ?>%" aria-valuenow="<?php echo $summary_nilai['persen_keterisian_ats']; ?>" aria-valuemin="0" aria-valuemax="100"></div>
+                            </div>
+                        </div>
+
+                        <!-- Toolbar Filter & Search Tabel Rekap Nilai -->
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-16">
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <span class="text-xs fw-semibold text-secondary-light">Filter Keterisian:</span>
+                                <div class="btn-group btn-group-sm" role="group">
+                                    <button type="button" class="btn btn-primary radius-6 px-12 py-6 btn-filter-status-nilai active" data-status-nilai="all">Semua</button>
+                                    <button type="button" class="btn btn-outline-neutral radius-6 px-12 py-6 btn-filter-status-nilai" data-status-nilai="lengkap">Lengkap (100%)</button>
+                                    <button type="button" class="btn btn-outline-neutral radius-6 px-12 py-6 btn-filter-status-nilai" data-status-nilai="sebagian">Sebagian (&lt;100%)</button>
+                                    <button type="button" class="btn btn-outline-neutral radius-6 px-12 py-6 btn-filter-status-nilai" data-status-nilai="kosong">Belum Diisi (0%)</button>
+                                </div>
+                            </div>
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <div class="input-group input-group-sm" style="width: 280px;">
+                                    <span class="input-group-text bg-white border-end-0"><iconify-icon icon="solar:magnifer-linear"></iconify-icon></span>
+                                    <input type="text" id="cariMapelNilai" class="form-control border-start-0 ps-0 radius-end-6" placeholder="Cari Mapel, Rombel, atau Guru...">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tabel Rekap Nilai Mata Pelajaran -->
+                        <div class="table-responsive">
+                            <table class="table bordered-table table-hover mb-0" id="tableRekapNilai">
+                                <thead>
+                                    <tr>
+                                        <th scope="col" class="text-center" style="width: 45px;">No</th>
+                                        <th scope="col" style="width: 140px;">Tingkat &amp; Rombel</th>
+                                        <th scope="col">Mata Pelajaran</th>
+                                        <th scope="col">Guru Pengampu</th>
+                                        <th scope="col" class="text-center" style="width: 130px;">Keterisian ATS</th>
+                                        <th scope="col" class="text-center" style="width: 140px;">% Keterisian ATS</th>
+                                        <th scope="col" class="text-center" style="width: 110px;">Rata-rata ATS</th>
+                                        <th scope="col" class="text-center" style="width: 110px;">Rata-rata Harian</th>
+                                        <th scope="col" class="text-center" style="width: 140px;">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php if (empty($mapel_nilai_list)): ?>
+                                        <tr>
+                                            <td colspan="9" class="text-center py-32 text-secondary-light">
+                                                <iconify-icon icon="solar:clipboard-list-linear" class="text-4xl d-block mb-2 text-neutral-300"></iconify-icon>
+                                                Tidak ada data mata pelajaran aktif pada tahun pelajaran ini.
+                                            </td>
+                                        </tr>
+                                    <?php else: ?>
+                                        <?php 
+                                        $no_n = 1;
+                                        foreach ($mapel_nilai_list as $mn): 
+                                            $tot_s = (int) $mn->total_siswa;
+                                            $ats_s = (int) $mn->terisi_ats;
+                                            $pct_ats = $mn->persen_keterisian_ats;
+
+                                            // Status tag untuk filter
+                                            $status_tag = 'sebagian';
+                                            if ($tot_s > 0 && $ats_s >= $tot_s) {
+                                                $status_tag = 'lengkap';
+                                            } elseif ($ats_s == 0) {
+                                                $status_tag = 'kosong';
+                                            }
+                                        ?>
+                                            <tr class="row-rekap-nilai" data-status-nilai="<?php echo $status_tag; ?>" data-tingkat="<?php echo htmlspecialchars($mn->nama_tingkat); ?>">
+                                                <td class="text-center cell-nomor-nilai"><?php echo $no_n++; ?></td>
+                                                <td>
+                                                    <span class="badge bg-neutral-100 text-neutral-800 radius-4 fw-semibold text-xs mb-1">
+                                                        Kelas <?php echo htmlspecialchars($mn->nama_tingkat); ?>
+                                                    </span>
+                                                    <span class="d-block text-xs fw-bold text-neutral-700">
+                                                        <?php echo htmlspecialchars($mn->nama_rombel); ?>
+                                                    </span>
+                                                    <span class="text-2xs text-secondary-light"><?php echo htmlspecialchars($mn->nama_lembaga_singkat ?: $mn->nama_lembaga); ?></span>
+                                                </td>
+                                                <td>
+                                                    <span class="fw-semibold text-sm text-neutral-800 d-block">
+                                                        <?php echo htmlspecialchars($mn->nama_mapel); ?>
+                                                    </span>
+                                                </td>
+                                                <td>
+                                                    <span class="text-xs fw-medium text-neutral-800 d-block">
+                                                        <?php echo htmlspecialchars($mn->nama_guru_lengkap); ?>
+                                                    </span>
+                                                </td>
+                                                <td class="text-center">
+                                                    <span class="fw-bold text-xs text-neutral-800">
+                                                        <?php echo $ats_s; ?> <span class="text-secondary-light fw-normal">/ <?php echo $tot_s; ?> Siswa</span>
+                                                    </span>
+                                                </td>
+                                                <td class="text-center">
+                                                    <div class="d-flex align-items-center gap-2 justify-content-center">
+                                                        <div class="progress flex-grow-1" style="height: 6px; min-width: 50px;">
+                                                            <div class="progress-bar <?php echo ($pct_ats >= 100) ? 'bg-success-600' : (($pct_ats > 0) ? 'bg-primary-600' : 'bg-neutral-300'); ?>" style="width: <?php echo $pct_ats; ?>%"></div>
+                                                        </div>
+                                                        <span class="badge <?php echo ($pct_ats >= 100) ? 'bg-success-100 text-success-700' : (($pct_ats > 0) ? 'bg-primary-50 text-primary-700' : 'bg-neutral-100 text-neutral-500'); ?> radius-4 text-xs fw-bold px-6 py-2">
+                                                            <?php echo $pct_ats; ?>%
+                                                        </span>
+                                                    </div>
+                                                </td>
+                                                <td class="text-center">
+                                                    <?php if ($mn->avg_ats !== null): ?>
+                                                        <span class="badge bg-purple-50 text-purple-700 radius-4 text-xs fw-bold px-8 py-4 border border-purple-200">
+                                                            <?php echo $mn->avg_ats_format; ?>
+                                                        </span>
+                                                    <?php else: ?>
+                                                        <span class="text-xs text-secondary-light">-</span>
+                                                    <?php endif; ?>
+                                                </td>
+                                                <td class="text-center">
+                                                    <?php if ($mn->avg_harian !== null): ?>
+                                                        <span class="badge bg-info-50 text-info-700 radius-4 text-xs fw-bold px-8 py-4 border border-info-200">
+                                                            <?php echo $mn->avg_harian_format; ?>
+                                                        </span>
+                                                    <?php else: ?>
+                                                        <span class="text-xs text-secondary-light">-</span>
+                                                    <?php endif; ?>
+                                                </td>
+                                                <td class="text-center">
+                                                    <button type="button" class="btn btn-sm btn-outline-primary radius-8 px-12 py-6 d-inline-flex align-items-center gap-1 btn-lihat-detail-nilai" 
+                                                            data-id-pm="<?php echo $mn->id_pembelajaran_mapel; ?>"
+                                                            data-mapel="<?php echo htmlspecialchars($mn->nama_mapel); ?>"
+                                                            data-rombel="<?php echo htmlspecialchars($mn->nama_rombel); ?>"
+                                                            data-tingkat="<?php echo htmlspecialchars($mn->nama_tingkat); ?>"
+                                                            data-guru="<?php echo htmlspecialchars($mn->nama_guru_lengkap); ?>"
+                                                            data-sub="<?php echo $sub_ujian; ?>">
+                                                        <iconify-icon icon="solar:eye-linear" class="text-base"></iconify-icon>
+                                                        <span>Lihat Nilai Siswa</span>
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                        <tr id="rowNilaiEmptyFiltered" style="display: none;">
+                                            <td colspan="9" class="text-center py-24 text-secondary-light">Tidak ada data mata pelajaran yang cocok dengan kriteria filter.</td>
                                         </tr>
                                     <?php endif; ?>
                                 </tbody>
@@ -1074,6 +1357,104 @@ $persen_dokumen = $total_target_dok > 0 ? round(($target_dok_terpenuhi / $total_
     </div>
 </div>
 
+<!-- MODAL DETAIL NILAI SISWA PER MATA PELAJARAN (ATS, HARIAN, UH & PERSENTASE ATS) -->
+<div class="modal fade" id="modalDetailNilaiMapel" tabindex="-1" aria-labelledby="modalDetailNilaiMapelLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content radius-16 border-0 shadow-lg">
+            <div class="modal-header py-16 px-24 border-bottom border-neutral-200 bg-base">
+                <div>
+                    <h6 class="modal-title fw-bold text-md text-neutral-800 d-flex align-items-center gap-2 mb-1" id="modalDetailNilaiMapelLabel">
+                        <iconify-icon icon="solar:chart-square-bold" class="text-primary text-xl"></iconify-icon>
+                        <span id="modalNilaiMapelTitle">Rincian Nilai Siswa</span>
+                    </h6>
+                    <div class="d-flex align-items-center gap-3 text-xs text-secondary-light flex-wrap">
+                        <span id="modalNilaiMapelRombel"><iconify-icon icon="solar:users-group-two-rounded-linear" class="align-middle"></iconify-icon> Kelas: -</span>
+                        <span id="modalNilaiMapelGuru"><iconify-icon icon="solar:user-rounded-linear" class="align-middle"></iconify-icon> Guru: -</span>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-neutral radius-8 px-12 py-6 d-flex align-items-center gap-1" id="btnCetakNilaiMapel">
+                        <iconify-icon icon="solar:printer-linear" class="text-base"></iconify-icon>
+                        <span>Cetak</span>
+                    </button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+            </div>
+
+            <div class="modal-body p-24">
+                <!-- Info Banner Keterisian ATS -->
+                <div class="p-16 radius-12 border bg-neutral-50 mb-20">
+                    <div class="row g-3 align-items-center">
+                        <div class="col-md-5">
+                            <div class="d-flex align-items-center gap-3">
+                                <div class="w-40-px h-40-px radius-8 bg-success-50 text-success-600 d-flex align-items-center justify-content-center flex-shrink-0">
+                                    <iconify-icon icon="solar:check-circle-bold" class="text-2xl"></iconify-icon>
+                                </div>
+                                <div>
+                                    <span class="text-2xs text-secondary-light fw-medium d-block">Keterisian Nilai ATS</span>
+                                    <h6 class="text-sm fw-bold mb-0 text-neutral-800" id="modalStatKeterisianAts">- / - Siswa (0%)</h6>
+                                    <span class="text-2xs text-secondary-light">Hanya dihitung dari nilai ATS</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-7">
+                            <div class="d-flex flex-wrap align-items-center justify-content-md-end gap-3 text-xs">
+                                <div class="px-12 py-6 radius-8 bg-white border">
+                                    <span class="text-secondary-light d-block text-2xs">Rerata Nilai ATS Kelas:</span>
+                                    <strong class="text-purple-700 text-sm fw-bold" id="modalStatAvgAts">-</strong>
+                                </div>
+                                <div class="px-12 py-6 radius-8 bg-white border">
+                                    <span class="text-secondary-light d-block text-2xs">Rerata Nilai Harian Kelas:</span>
+                                    <strong class="text-info-700 text-sm fw-bold" id="modalStatAvgHarian">-</strong>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Loading State -->
+                <div id="modalNilaiLoading" class="text-center py-40" style="display: none;">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="text-xs text-secondary-light mt-2 mb-0">Memuat rincian nilai siswa...</p>
+                </div>
+
+                <!-- Content State -->
+                <div id="modalNilaiContent">
+                    <div class="table-responsive" id="printAreaNilaiMapel">
+                        <table class="table bordered-table table-hover mb-0" id="tableSiswaNilaiDetail">
+                            <thead class="bg-neutral-50">
+                                <tr>
+                                    <th scope="col" class="text-center" style="width: 45px;">No</th>
+                                    <th scope="col">Nama Siswa</th>
+                                    <th scope="col" style="width: 130px;">NISN / NIPD</th>
+                                    <th scope="col" class="text-center" style="width: 130px;">Nilai Harian (Tugas)</th>
+                                    <th scope="col" class="text-center" style="width: 130px;">Nilai Ujian Harian (UH)</th>
+                                    <th scope="col" class="text-center" style="width: 140px;">Rata-rata Nilai Harian</th>
+                                    <th scope="col" class="text-center" style="width: 140px;">Nilai ATS (PSTS)</th>
+                                    <th scope="col" class="text-center" style="width: 120px;">Status Nilai ATS</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbodySiswaNilaiDetail">
+                                <!-- Baris siswa di-inject lewat JavaScript -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer py-12 px-24 border-top border-neutral-200">
+                <span class="text-xs text-secondary-light me-auto">
+                    <iconify-icon icon="solar:info-circle-linear" class="align-middle"></iconify-icon>
+                    Nilai otomatis tersinkronisasi dari input penilaian guru mata pelajaran.
+                </span>
+                <button type="button" class="btn btn-neutral-200 text-neutral-700 radius-8 px-20" data-bs-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     // Handling hash URL tabs
@@ -1198,7 +1579,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // Filter Tingkat & Pencarian Cepat Tab Ujian
+    // Filter Tingkat & Pencarian Cepat Tab Ujian (Kisi & Soal)
     const filterTingkatBtns = document.querySelectorAll('.btn-filter-tingkat');
     const inputCariMapel = document.getElementById('cariMapelUjian');
     const tableUjianRows = document.querySelectorAll('.row-instrumen-ujian');
@@ -1248,6 +1629,226 @@ document.addEventListener('DOMContentLoaded', function() {
 
     if (inputCariMapel) {
         inputCariMapel.addEventListener('input', applyUjianTableFilter);
+    }
+
+    // ==========================================
+    // TAB NILAI ASESMEN: FILTER & MODAL DETAIL
+    // ==========================================
+    const filterStatusNilaiBtns = document.querySelectorAll('.btn-filter-status-nilai');
+    const inputCariMapelNilai = document.getElementById('cariMapelNilai');
+    const tableNilaiRows = document.querySelectorAll('.row-rekap-nilai');
+    const emptyFilteredNilaiRow = document.getElementById('rowNilaiEmptyFiltered');
+
+    function applyNilaiTableFilter() {
+        const activeBtn = document.querySelector('.btn-filter-status-nilai.active');
+        const selectedStatus = activeBtn ? activeBtn.getAttribute('data-status-nilai') : 'all';
+        const searchKeyword = inputCariMapelNilai ? inputCariMapelNilai.value.toLowerCase().trim() : '';
+
+        let visibleCount = 0;
+        tableNilaiRows.forEach(row => {
+            const rowStatus = row.getAttribute('data-status-nilai') || '';
+            const rowText = row.innerText.toLowerCase();
+
+            const matchStatus = (selectedStatus === 'all' || rowStatus === selectedStatus);
+            const matchSearch = (searchKeyword === '' || rowText.includes(searchKeyword));
+
+            if (matchStatus && matchSearch) {
+                row.style.display = '';
+                visibleCount++;
+                const cellNo = row.querySelector('.cell-nomor-nilai');
+                if (cellNo) cellNo.textContent = visibleCount;
+            } else {
+                row.style.display = 'none';
+            }
+        });
+
+        if (emptyFilteredNilaiRow) {
+            emptyFilteredNilaiRow.style.display = (visibleCount === 0 && tableNilaiRows.length > 0) ? '' : 'none';
+        }
+    }
+
+    if (filterStatusNilaiBtns.length > 0) {
+        filterStatusNilaiBtns.forEach(btn => {
+            btn.addEventListener('click', function() {
+                filterStatusNilaiBtns.forEach(b => {
+                    b.classList.remove('active', 'btn-primary');
+                    b.classList.add('btn-outline-neutral');
+                });
+                this.classList.add('active', 'btn-primary');
+                this.classList.remove('btn-outline-neutral');
+                applyNilaiTableFilter();
+            });
+        });
+    }
+
+    if (inputCariMapelNilai) {
+        inputCariMapelNilai.addEventListener('input', applyNilaiTableFilter);
+    }
+
+    // Modal Detail Nilai Siswa Handler
+    const modalDetailNilaiEl = document.getElementById('modalDetailNilaiMapel');
+    const modalDetailNilaiObj = modalDetailNilaiEl ? new bootstrap.Modal(modalDetailNilaiEl) : null;
+    const modalNilaiLoading = document.getElementById('modalNilaiLoading');
+    const modalNilaiContent = document.getElementById('modalNilaiContent');
+    const tbodySiswaNilaiDetail = document.getElementById('tbodySiswaNilaiDetail');
+
+    document.querySelectorAll('.btn-lihat-detail-nilai').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const idPm = this.getAttribute('data-id-pm');
+            const mapel = this.getAttribute('data-mapel') || '';
+            const rombel = this.getAttribute('data-rombel') || '';
+            const tingkat = this.getAttribute('data-tingkat') || '';
+            const guru = this.getAttribute('data-guru') || '';
+            const sub = this.getAttribute('data-sub') || 'sts';
+
+            // Set Header Modal
+            document.getElementById('modalNilaiMapelTitle').textContent = `Rincian Nilai: ${mapel} (${rombel})`;
+            document.getElementById('modalNilaiMapelRombel').innerHTML = `<iconify-icon icon="solar:users-group-two-rounded-linear" class="align-middle"></iconify-icon> Kelas ${tingkat} - ${rombel}`;
+            document.getElementById('modalNilaiMapelGuru').innerHTML = `<iconify-icon icon="solar:user-rounded-linear" class="align-middle"></iconify-icon> Guru: ${guru}`;
+
+            // Reset view state
+            if (modalNilaiLoading) modalNilaiLoading.style.display = 'block';
+            if (modalNilaiContent) modalNilaiContent.style.display = 'none';
+            if (tbodySiswaNilaiDetail) tbodySiswaNilaiDetail.innerHTML = '';
+
+            if (modalDetailNilaiObj) {
+                modalDetailNilaiObj.show();
+            }
+
+            // AJAX Fetch data detail siswa
+            fetch(`<?php echo url('kepanitiaan/ajax_detail_nilai_mapel'); ?>/${idPm}?sub=${sub}`)
+                .then(res => res.json())
+                .then(res => {
+                    if (modalNilaiLoading) modalNilaiLoading.style.display = 'none';
+                    if (modalNilaiContent) modalNilaiContent.style.display = 'block';
+
+                    if (res && res.status && res.data) {
+                        const d = res.data;
+                        const sm = d.summary;
+                        const siswaList = d.siswa_list || [];
+
+                        // Update Stat Banner Modal
+                        const statKeterisian = document.getElementById('modalStatKeterisianAts');
+                        if (statKeterisian) {
+                            statKeterisian.textContent = `${sm.terisi_ats} / ${sm.total_siswa} Siswa (${sm.persen_ats}%)`;
+                        }
+                        const statAvgAts = document.getElementById('modalStatAvgAts');
+                        if (statAvgAts) statAvgAts.textContent = sm.avg_ats_kelas || '-';
+                        const statAvgHarian = document.getElementById('modalStatAvgHarian');
+                        if (statAvgHarian) statAvgHarian.textContent = sm.avg_harian_kelas || '-';
+
+                        // Render Baris Siswa
+                        if (siswaList.length === 0) {
+                            tbodySiswaNilaiDetail.innerHTML = `<tr><td colspan="8" class="text-center py-24 text-secondary-light">Belum ada peserta didik di rombel pembelajaran ini.</td></tr>`;
+                            return;
+                        }
+
+                        let html = '';
+                        siswaList.forEach((s, idx) => {
+                            const badgeAts = s.has_ats 
+                                ? `<span class="badge bg-success-100 text-success-700 radius-4 px-10 py-4 fw-bold text-xs"><iconify-icon icon="solar:check-circle-bold" class="align-middle me-1"></iconify-icon> Sudah Terisi</span>`
+                                : `<span class="badge bg-neutral-100 text-secondary-light radius-4 px-10 py-4 fw-medium text-xs"><iconify-icon icon="solar:clock-circle-linear" class="align-middle me-1"></iconify-icon> Belum Diisi</span>`;
+
+                            const atsValDisplay = s.has_ats 
+                                ? `<strong class="text-purple-700 text-sm fw-bold">${s.ats_format}</strong>`
+                                : `<span class="text-neutral-400 text-sm">-</span>`;
+
+                            const harianValDisplay = (s.harian_format !== '-')
+                                ? `<span class="fw-semibold text-neutral-800">${s.harian_format}</span>`
+                                : `<span class="text-secondary-light">-</span>`;
+
+                            const tugasValDisplay = (s.avg_tugas_format !== '-')
+                                ? `<span class="text-xs text-neutral-700">${s.avg_tugas_format}</span>`
+                                : `<span class="text-secondary-light text-xs">-</span>`;
+
+                            const uhValDisplay = (s.avg_uh_format !== '-')
+                                ? `<span class="text-xs text-neutral-700">${s.avg_uh_format}</span>`
+                                : `<span class="text-secondary-light text-xs">-</span>`;
+
+                            html += `
+                                <tr>
+                                    <td class="text-center">${idx + 1}</td>
+                                    <td>
+                                        <span class="fw-semibold text-neutral-800 text-sm d-block">${escapeHtml(s.nama_siswa)}</span>
+                                        <span class="text-2xs text-secondary-light">${s.jenis_kelamin === 'L' ? 'Laki-laki' : (s.jenis_kelamin === 'P' ? 'Perempuan' : '')}</span>
+                                    </td>
+                                    <td>
+                                        <span class="text-xs font-monospace d-block text-neutral-700">${escapeHtml(s.nisn || '-')}</span>
+                                        <span class="text-2xs text-secondary-light">${escapeHtml(s.nipd || '-')}</span>
+                                    </td>
+                                    <td class="text-center">${tugasValDisplay}</td>
+                                    <td class="text-center">${uhValDisplay}</td>
+                                    <td class="text-center bg-neutral-50">${harianValDisplay}</td>
+                                    <td class="text-center bg-purple-50">${atsValDisplay}</td>
+                                    <td class="text-center">${badgeAts}</td>
+                                </tr>
+                            `;
+                        });
+                        tbodySiswaNilaiDetail.innerHTML = html;
+                    } else {
+                        tbodySiswaNilaiDetail.innerHTML = `<tr><td colspan="8" class="text-center py-24 text-danger-600">Gagal memuat rincian data nilai siswa.</td></tr>`;
+                    }
+                })
+                .catch(err => {
+                    if (modalNilaiLoading) modalNilaiLoading.style.display = 'none';
+                    if (modalNilaiContent) modalNilaiContent.style.display = 'block';
+                    tbodySiswaNilaiDetail.innerHTML = `<tr><td colspan="8" class="text-center py-24 text-danger-600">Terjadi kesalahan koneksi saat memuat data.</td></tr>`;
+                });
+        });
+    });
+
+    // Helper escape html
+    function escapeHtml(text) {
+        if (!text) return '';
+        return String(text)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+
+    // Cetak Tabel Nilai Mapel Modal
+    const btnCetakNilaiMapel = document.getElementById('btnCetakNilaiMapel');
+    if (btnCetakNilaiMapel) {
+        btnCetakNilaiMapel.addEventListener('click', function() {
+            const printContent = document.getElementById('printAreaNilaiMapel');
+            const title = document.getElementById('modalNilaiMapelTitle').textContent;
+            const rombel = document.getElementById('modalNilaiMapelRombel').textContent;
+            const guru = document.getElementById('modalNilaiMapelGuru').textContent;
+            const stat = document.getElementById('modalStatKeterisianAts').textContent;
+
+            if (!printContent) return;
+
+            const printWindow = window.open('', '_blank', 'width=900,height=650');
+            printWindow.document.write(`
+                <html>
+                <head>
+                    <title>${title}</title>
+                    <style>
+                        body { font-family: Arial, sans-serif; font-size: 12px; margin: 20px; }
+                        h3 { margin-bottom: 4px; }
+                        p { margin-top: 0; color: #555; }
+                        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+                        th, td { border: 1px solid #ddd; padding: 6px 8px; text-align: left; }
+                        th { background-color: #f4f4f4; text-align: center; }
+                        .text-center { text-align: center; }
+                        .fw-bold { font-weight: bold; }
+                    </style>
+                </head>
+                <body>
+                    <h3>${title}</h3>
+                    <p>${rombel} | ${guru}<br><strong>Keterisian ATS:</strong> ${stat}</p>
+                    ${printContent.innerHTML}
+                </body>
+                </html>
+            `);
+            printWindow.document.close();
+            printWindow.focus();
+            setTimeout(() => {
+                printWindow.print();
+            }, 300);
+        });
     }
 });
 </script>

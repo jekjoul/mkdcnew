@@ -255,30 +255,30 @@ if ($setting) {
                                     <!-- Input Tugas -->
                                     <?php foreach ($labels_tugas as $idx => $lbl): ?>
                                         <td class="td-tugas" data-index="<?php echo $idx ?>">
-                                            <input type="number" min="0" max="100" step="0.01" class="form-control text-center nilai-input sub-tugas" name="nilai[<?php echo (int) $s->id_siswa ?>][extra_tugas][<?php echo $idx ?>]" value="<?php echo isset($extra_tugas_data[$idx]) && $extra_tugas_data[$idx] !== '' ? (float) $extra_tugas_data[$idx] : '' ?>">
+                                            <input type="number" min="0" max="100" step="0.01" class="form-control text-center nilai-input sub-tugas" name="nilai[<?php echo (int) $s->id_siswa ?>][extra_tugas][<?php echo $idx ?>]" value="<?php echo isset($extra_tugas_data[$idx]) && $extra_tugas_data[$idx] !== '' && $extra_tugas_data[$idx] !== null ? (float) $extra_tugas_data[$idx] : 0 ?>">
                                         </td>
                                     <?php endforeach; ?>
                                     <!-- Input UH -->
                                     <?php foreach ($labels_uh as $idx => $lbl): ?>
                                         <td class="td-uh" data-index="<?php echo $idx ?>">
-                                            <input type="number" min="0" max="100" step="0.01" class="form-control text-center nilai-input sub-uh" name="nilai[<?php echo (int) $s->id_siswa ?>][extra_uh][<?php echo $idx ?>]" value="<?php echo isset($extra_uh_data[$idx]) && $extra_uh_data[$idx] !== '' ? (float) $extra_uh_data[$idx] : '' ?>">
+                                            <input type="number" min="0" max="100" step="0.01" class="form-control text-center nilai-input sub-uh" name="nilai[<?php echo (int) $s->id_siswa ?>][extra_uh][<?php echo $idx ?>]" value="<?php echo isset($extra_uh_data[$idx]) && $extra_uh_data[$idx] !== '' && $extra_uh_data[$idx] !== null ? (float) $extra_uh_data[$idx] : 0 ?>">
                                         </td>
                                     <?php endforeach; ?>
                                     <!-- Rata2 Harian -->
                                     <td>
-                                        <input type="text" class="form-control text-center nilai-harian bg-neutral-100" name="nilai[<?php echo (int) $s->id_siswa ?>][harian]" value="<?php echo $row && $row->nilai_harian !== null ? (float) $row->nilai_harian : '' ?>" readonly>
+                                        <input type="text" class="form-control text-center nilai-harian bg-neutral-100" name="nilai[<?php echo (int) $s->id_siswa ?>][harian]" value="<?php echo $row && $row->nilai_harian !== null && $row->nilai_harian !== '' ? (float) $row->nilai_harian : 0 ?>" readonly>
                                     </td>
                                     <!-- ATS -->
                                     <td>
-                                        <input type="number" min="0" max="100" step="0.01" class="form-control text-center nilai-input nilai-psts" name="nilai[<?php echo (int) $s->id_siswa ?>][psts]" value="<?php echo $row && $row->nilai_psts !== null ? (float) $row->nilai_psts : '' ?>">
+                                        <input type="number" min="0" max="100" step="0.01" class="form-control text-center nilai-input nilai-psts" name="nilai[<?php echo (int) $s->id_siswa ?>][psts]" value="<?php echo $row && $row->nilai_psts !== null && $row->nilai_psts !== '' ? (float) $row->nilai_psts : 0 ?>">
                                     </td>
                                     <!-- AAS -->
                                     <td>
-                                        <input type="number" min="0" max="100" step="0.01" class="form-control text-center nilai-input nilai-psas" name="nilai[<?php echo (int) $s->id_siswa ?>][psas]" value="<?php echo $row && $row->nilai_psas !== null ? (float) $row->nilai_psas : '' ?>">
+                                        <input type="number" min="0" max="100" step="0.01" class="form-control text-center nilai-input nilai-psas" name="nilai[<?php echo (int) $s->id_siswa ?>][psas]" value="<?php echo $row && $row->nilai_psas !== null && $row->nilai_psas !== '' ? (float) $row->nilai_psas : 0 ?>">
                                     </td>
                                     <!-- Rapor -->
                                     <td>
-                                        <input type="text" class="form-control text-center nilai-rapor bg-neutral-100 fw-bold" value="<?php echo $row && $row->nilai_rapor !== null ? (float) $row->nilai_rapor : '' ?>" readonly>
+                                        <input type="text" class="form-control text-center nilai-rapor bg-neutral-100 fw-bold" value="<?php echo $row && $row->nilai_rapor !== null && $row->nilai_rapor !== '' ? (float) $row->nilai_rapor : 0 ?>" readonly>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
@@ -342,7 +342,7 @@ if ($setting) {
                                                     <?php foreach ($labels_tugas as $idx => $lbl): ?>
                                                         <div class="col-6 td-tugas" data-index="<?php echo $idx ?>">
                                                             <label class="form-label text-xs mb-2 text-secondary-light"><?php echo html_escape($lbl) ?></label>
-                                                            <input type="number" min="0" max="100" step="0.01" class="form-control text-center nilai-input sub-tugas text-sm" name="nilai[<?php echo (int) $s->id_siswa ?>][extra_tugas][<?php echo $idx ?>]" value="<?php echo isset($extra_tugas_data[$idx]) && $extra_tugas_data[$idx] !== '' ? (float) $extra_tugas_data[$idx] : '' ?>">
+                                                            <input type="number" min="0" max="100" step="0.01" class="form-control text-center nilai-input sub-tugas text-sm" name="nilai[<?php echo (int) $s->id_siswa ?>][extra_tugas][<?php echo $idx ?>]" value="<?php echo isset($extra_tugas_data[$idx]) && $extra_tugas_data[$idx] !== '' && $extra_tugas_data[$idx] !== null ? (float) $extra_tugas_data[$idx] : 0 ?>">
                                                         </div>
                                                     <?php endforeach; ?>
                                                 </div>
@@ -355,7 +355,7 @@ if ($setting) {
                                                     <?php foreach ($labels_uh as $idx => $lbl): ?>
                                                         <div class="col-6 td-uh" data-index="<?php echo $idx ?>">
                                                             <label class="form-label text-xs mb-2 text-secondary-light"><?php echo html_escape($lbl) ?></label>
-                                                            <input type="number" min="0" max="100" step="0.01" class="form-control text-center nilai-input sub-uh text-sm" name="nilai[<?php echo (int) $s->id_siswa ?>][extra_uh][<?php echo $idx ?>]" value="<?php echo isset($extra_uh_data[$idx]) && $extra_uh_data[$idx] !== '' ? (float) $extra_uh_data[$idx] : '' ?>">
+                                                            <input type="number" min="0" max="100" step="0.01" class="form-control text-center nilai-input sub-uh text-sm" name="nilai[<?php echo (int) $s->id_siswa ?>][extra_uh][<?php echo $idx ?>]" value="<?php echo isset($extra_uh_data[$idx]) && $extra_uh_data[$idx] !== '' && $extra_uh_data[$idx] !== null ? (float) $extra_uh_data[$idx] : 0 ?>">
                                                         </div>
                                                     <?php endforeach; ?>
                                                 </div>
@@ -365,19 +365,19 @@ if ($setting) {
                                             <div class="row gy-2 pt-12 border-top">
                                                 <div class="col-6">
                                                     <label class="form-label text-xs mb-2 text-secondary-light">Rata2 Harian</label>
-                                                    <input type="text" class="form-control text-center nilai-harian bg-neutral-100 text-sm" name="nilai[<?php echo (int) $s->id_siswa ?>][harian]" value="<?php echo $row && $row->nilai_harian !== null ? (float) $row->nilai_harian : '' ?>" readonly>
+                                                    <input type="text" class="form-control text-center nilai-harian bg-neutral-100 text-sm" name="nilai[<?php echo (int) $s->id_siswa ?>][harian]" value="<?php echo $row && $row->nilai_harian !== null && $row->nilai_harian !== '' ? (float) $row->nilai_harian : 0 ?>" readonly>
                                                 </div>
                                                 <div class="col-6">
                                                     <label class="form-label text-xs mb-2 text-warning-800 fw-semibold">ATS</label>
-                                                    <input type="number" min="0" max="100" step="0.01" class="form-control text-center nilai-input nilai-psts text-sm" name="nilai[<?php echo (int) $s->id_siswa ?>][psts]" value="<?php echo $row && $row->nilai_psts !== null ? (float) $row->nilai_psts : '' ?>">
+                                                    <input type="number" min="0" max="100" step="0.01" class="form-control text-center nilai-input nilai-psts text-sm" name="nilai[<?php echo (int) $s->id_siswa ?>][psts]" value="<?php echo $row && $row->nilai_psts !== null && $row->nilai_psts !== '' ? (float) $row->nilai_psts : 0 ?>">
                                                 </div>
                                                 <div class="col-6 mt-8">
                                                     <label class="form-label text-xs mb-2 text-success-800 fw-semibold">AAS</label>
-                                                    <input type="number" min="0" max="100" step="0.01" class="form-control text-center nilai-input nilai-psas text-sm" name="nilai[<?php echo (int) $s->id_siswa ?>][psas]" value="<?php echo $row && $row->nilai_psas !== null ? (float) $row->nilai_psas : '' ?>">
+                                                    <input type="number" min="0" max="100" step="0.01" class="form-control text-center nilai-input nilai-psas text-sm" name="nilai[<?php echo (int) $s->id_siswa ?>][psas]" value="<?php echo $row && $row->nilai_psas !== null && $row->nilai_psas !== '' ? (float) $row->nilai_psas : 0 ?>">
                                                 </div>
                                                 <div class="col-6 mt-8">
                                                     <label class="form-label text-xs mb-2 text-primary-900 fw-bold">Nilai Rapor</label>
-                                                    <input type="text" class="form-control text-center nilai-rapor bg-neutral-200 fw-bold text-sm" value="<?php echo $row && $row->nilai_rapor !== null ? (float) $row->nilai_rapor : '' ?>" readonly>
+                                                    <input type="text" class="form-control text-center nilai-rapor bg-neutral-200 fw-bold text-sm" value="<?php echo $row && $row->nilai_rapor !== null && $row->nilai_rapor !== '' ? (float) $row->nilai_rapor : 0 ?>" readonly>
                                                 </div>
                                             </div>
                                         </div>
@@ -444,70 +444,53 @@ if ($setting) {
     const persenPsas = <?php echo (float) $setting->persen_psas ?>;
 
     function nilaiNumber(value) {
-        if (value === '') return null;
+        if (value === '' || value === null || typeof value === 'undefined') return 0;
         const parsed = parseFloat(value);
-        return Number.isNaN(parsed) ? null : Math.min(100, Math.max(0, parsed));
+        return Number.isNaN(parsed) ? 0 : Math.min(100, Math.max(0, parsed));
     }
 
     function hitungRow(row) {
-        // Hitung Rata-rata Tugas
+        // Hitung Rata-rata Tugas (Default 0 untuk tugas yang belum dikerjakan agar pembagi adil)
         let sumTugas = 0;
         let countTugas = 0;
         row.find('.sub-tugas').each(function() {
             const val = nilaiNumber($(this).val());
-            if (val !== null) {
-                sumTugas += val;
-                countTugas++;
-            }
+            sumTugas += val;
+            countTugas++;
         });
-        const avgTugas = countTugas > 0 ? (sumTugas / countTugas) : null;
+        const avgTugas = countTugas > 0 ? (sumTugas / countTugas) : 0;
 
-        // Hitung Rata-rata UH
+        // Hitung Rata-rata UH (Default 0 untuk UH yang belum dikerjakan agar pembagi adil)
         let sumUh = 0;
         let countUh = 0;
         row.find('.sub-uh').each(function() {
             const val = nilaiNumber($(this).val());
-            if (val !== null) {
-                sumUh += val;
-                countUh++;
-            }
+            sumUh += val;
+            countUh++;
         });
-        const avgUh = countUh > 0 ? (sumUh / countUh) : null;
+        const avgUh = countUh > 0 ? (sumUh / countUh) : 0;
 
         // Rata2 Harian
-        let harian = null;
-        if (avgTugas !== null && avgUh !== null) {
+        let harian = 0;
+        if (countTugas > 0 && countUh > 0) {
             harian = (avgTugas + avgUh) / 2;
-        } else if (avgTugas !== null) {
+        } else if (countTugas > 0) {
             harian = avgTugas;
-        } else if (avgUh !== null) {
+        } else if (countUh > 0) {
             harian = avgUh;
         }
 
-        row.find('.nilai-harian').val(harian !== null ? harian.toFixed(2).replace(/\.00$/, '') : '');
+        row.find('.nilai-harian').val(harian.toFixed(2).replace(/\.00$/, ''));
 
         // Hitung Rapor
         const psts = nilaiNumber(row.find('.nilai-psts').val());
         const psas = nilaiNumber(row.find('.nilai-psas').val());
-        let hasValue = false;
-        let rapor = 0;
 
-        if (harian !== null) {
-            hasValue = true;
-            rapor += harian * persenHarian / 100;
-        }
-        if (psts !== null) {
-            hasValue = true;
-            rapor += psts * persenPsts / 100;
-        }
-        if (psas !== null) {
-            hasValue = true;
-            rapor += psas * persenPsas / 100;
-        }
+        let rapor = (harian * persenHarian / 100) + (psts * persenPsts / 100) + (psas * persenPsas / 100);
 
-        const fnRaporVal = hasValue ? rapor.toFixed(2).replace(/\.00$/, '') : '';
+        const fnRaporVal = rapor.toFixed(2).replace(/\.00$/, '');
         row.find('.nilai-rapor').val(fnRaporVal);
-        row.find('.mobile-badge-rapor-val').text(fnRaporVal !== '' ? fnRaporVal : '-');
+        row.find('.mobile-badge-rapor-val').text(fnRaporVal !== '' ? fnRaporVal : '0');
     }
 
     $(document).on('input', '.nilai-input', function() {
@@ -652,13 +635,14 @@ if ($setting) {
         $('.nilai-row').each(function() {
             const siswaId = $(this).data('siswa-id');
             const newTd = `<td class="td-tugas" data-index="${newIdx}">
-                <input type="number" min="0" max="100" step="0.01" class="form-control text-center nilai-input sub-tugas" name="nilai[${siswaId}][extra_tugas][${newIdx}]" value="">
+                <input type="number" min="0" max="100" step="0.01" class="form-control text-center nilai-input sub-tugas" name="nilai[${siswaId}][extra_tugas][${newIdx}]" value="0">
             </td>`;
             if ($(this).find('.td-tugas').length > 0) {
                 $(this).find('.td-tugas').last().after(newTd);
             } else {
                 $(this).prepend(newTd);
             }
+            hitungRow($(this));
         });
 
         reindexCols('tugas');
@@ -686,7 +670,7 @@ if ($setting) {
         $('.nilai-row').each(function() {
             const siswaId = $(this).data('siswa-id');
             const newTd = `<td class="td-uh" data-index="${newIdx}">
-                <input type="number" min="0" max="100" step="0.01" class="form-control text-center nilai-input sub-uh" name="nilai[${siswaId}][extra_uh][${newIdx}]" value="">
+                <input type="number" min="0" max="100" step="0.01" class="form-control text-center nilai-input sub-uh" name="nilai[${siswaId}][extra_uh][${newIdx}]" value="0">
             </td>`;
             if ($(this).find('.td-uh').length > 0) {
                 $(this).find('.td-uh').last().after(newTd);
@@ -695,6 +679,7 @@ if ($setting) {
             } else {
                 $(this).prepend(newTd);
             }
+            hitungRow($(this));
         });
 
         reindexCols('uh');

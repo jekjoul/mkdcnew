@@ -53,7 +53,7 @@
                         </select>
                         <span class="text-xs text-info-600 d-block mt-1">
                             <iconify-icon icon="solar:info-circle-linear" class="align-middle"></iconify-icon>
-                            Otomatis memeriksa kisi-kisi dan naskah soal yang ada di Perangkat Pembelajaran semester aktif tanpa re-upload!
+                            Otomatis menyediakan <strong>Tab Rekap Nilai Asesmen</strong> (Nilai ATS, Nilai Harian, Nilai UH &amp; % Keterisian ATS) serta Tab Kisi-Kisi &amp; Soal Ujian terintegrasi.
                         </span>
                     </div>
 

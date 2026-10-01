@@ -1932,7 +1932,7 @@ class Guru extends MY_Controller
     private function normalizeNilai($value)
     {
         if ($value === null || $value === '') {
-            return null;
+            return 0;
         }
         $value = (float) str_replace(',', '.', (string) $value);
         return min(100, max(0, $value));
@@ -1940,15 +1940,15 @@ class Guru extends MY_Controller
 
     private function hitungRapor($harian, $psts, $psas, $setting)
     {
-        $total = 0;
-        $has_value = false;
-        foreach ([[$harian, $setting->persen_harian], [$psts, $setting->persen_psts], [$psas, $setting->persen_psas]] as $component) {
-            if ($component[0] !== null) {
-                $has_value = true;
-                $total += ((float) $component[0] * (float) $component[1]) / 100;
-            }
-        }
-        return $has_value ? round($total, 2) : null;
+        $harian = $harian !== null && $harian !== '' ? (float) $harian : 0;
+        $psts   = $psts !== null && $psts !== '' ? (float) $psts : 0;
+        $psas   = $psas !== null && $psas !== '' ? (float) $psas : 0;
+
+        $total = ($harian * (float) $setting->persen_harian) / 100
+               + ($psts * (float) $setting->persen_psts) / 100
+               + ($psas * (float) $setting->persen_psas) / 100;
+
+        return round($total, 2);
     }
 
     private function isSiswaInPembelajaran($id_pembelajaran, $id_siswa)

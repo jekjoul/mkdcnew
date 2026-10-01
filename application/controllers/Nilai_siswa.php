@@ -306,7 +306,7 @@ class Nilai_siswa extends MY_Controller
     private function normalizeNilai($value)
     {
         if ($value === null || $value === '') {
-            return null;
+            return 0;
         }
 
         $value = (float) str_replace(',', '.', (string) $value);
@@ -329,25 +329,18 @@ class Nilai_siswa extends MY_Controller
     private function hitungRapor($nilai_harian, $nilai_psts, $nilai_psas, $setting)
     {
         if (!$setting) {
-            return null;
+            return 0;
         }
 
-        $components = [
-            ['nilai' => $nilai_harian, 'persen' => (float) $setting->persen_harian],
-            ['nilai' => $nilai_psts, 'persen' => (float) $setting->persen_psts],
-            ['nilai' => $nilai_psas, 'persen' => (float) $setting->persen_psas],
-        ];
+        $harian = $nilai_harian !== null && $nilai_harian !== '' ? (float) $nilai_harian : 0;
+        $psts   = $nilai_psts !== null && $nilai_psts !== '' ? (float) $nilai_psts : 0;
+        $psas   = $nilai_psas !== null && $nilai_psas !== '' ? (float) $nilai_psas : 0;
 
-        $total = 0;
-        $has_value = false;
-        foreach ($components as $component) {
-            if ($component['nilai'] !== null) {
-                $has_value = true;
-                $total += ((float) $component['nilai'] * $component['persen']) / 100;
-            }
-        }
+        $total = ($harian * (float) $setting->persen_harian) / 100
+               + ($psts * (float) $setting->persen_psts) / 100
+               + ($psas * (float) $setting->persen_psas) / 100;
 
-        return $has_value ? round($total, 2) : null;
+        return round($total, 2);
     }
 
     private function isSiswaInPembelajaran($id_pembelajaran, $id_siswa)
