@@ -928,6 +928,51 @@ class Guru extends MY_Controller
         $this->load->view('guru/rapor_wali_kelas', $this->page_data);
     }
 
+    public function persentase_rapor_pts($id_pembelajaran = null)
+    {
+        $ptk = $this->currentPtk();
+        if (!$ptk) {
+            return $this->notLinked();
+        }
+
+        $daftar_wali = $this->getPembelajaranWaliList($ptk->id_ptk);
+        if (empty($daftar_wali) && !in_array((int)logged('role'), [1, 2])) {
+            $this->setPage('Portal Guru', 'Persentase Nilai Rapor PTS', 'guru/persentase_rapor_pts', 'solar:chart-2-bold');
+            $this->page_data['ptk'] = $ptk;
+            $this->page_data['daftar_wali'] = [];
+            $this->page_data['is_wali'] = false;
+            $this->load->view('guru/persentase_rapor_pts_empty', $this->page_data);
+            return;
+        }
+
+        if (empty($id_pembelajaran)) {
+            $id_pembelajaran = !empty($daftar_wali) ? $daftar_wali[0]->id_pembelajaran : 0;
+        } else {
+            $id_pembelajaran = (int) $id_pembelajaran;
+            if (!$this->isWaliKelasOf($ptk->id_ptk, $id_pembelajaran) && !in_array((int)logged('role'), [1, 2])) {
+                $id_pembelajaran = !empty($daftar_wali) ? $daftar_wali[0]->id_pembelajaran : 0;
+            }
+        }
+
+        $this->load->model('Nilai_siswa_model', 'nilai_model');
+        $progress = $this->nilai_model->getProgressRaporPTSByPembelajaran($id_pembelajaran);
+        if (!$progress) {
+            show_404();
+        }
+
+        $this->setPage('Portal Guru', 'Persentase Nilai Rapor PTS', 'guru/persentase_rapor_pts/' . $id_pembelajaran, 'solar:chart-2-bold');
+        $this->page_data['ptk'] = $ptk;
+        $this->page_data['daftar_wali'] = $daftar_wali;
+        $this->page_data['id_pembelajaran'] = $id_pembelajaran;
+        $this->page_data['pembelajaran'] = $progress['pembelajaran'];
+        $this->page_data['summary'] = $progress['summary'];
+        $this->page_data['rekap_mapel'] = $progress['rekap_mapel'];
+        $this->page_data['rekap_siswa'] = $progress['rekap_siswa'];
+        $this->page_data['is_wali'] = true;
+
+        $this->load->view('guru/persentase_rapor_pts', $this->page_data);
+    }
+
     public function simpan_rapor_wali_kelas($id_pembelajaran)
     {
         postAllowed();

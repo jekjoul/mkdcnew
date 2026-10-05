@@ -226,11 +226,25 @@
 
                 <?php if ($is_wali_kelas_aside): ?>
                     <li class="sidebar-menu-group-title">Menu Wali Kelas</li>
-                    <li class="menu-theme-teal">
-                        <a href="<?php echo url('guru/rapor_wali_kelas') ?>">
+                    <li class="dropdown menu-theme-teal">
+                        <a href="javascript:void(0)">
                             <span class="menu-icon-box"><iconify-icon icon="solar:diploma-verified-bold"></iconify-icon></span>
                             <span>Rapor Tengah Semester</span>
                         </a>
+                        <ul class="sidebar-submenu">
+                            <li>
+                                <a href="<?php echo url('guru/rapor_wali_kelas') ?>">
+                                    <i class="ri-circle-fill circle-icon"></i>
+                                    Data Rapor
+                                </a>
+                            </li>
+                            <li>
+                                <a href="<?php echo url('guru/persentase_rapor_pts') ?>">
+                                    <i class="ri-circle-fill circle-icon"></i>
+                                    Persentase Pengisian Nilai
+                                </a>
+                            </li>
+                        </ul>
                     </li>
                 <?php endif; ?>
 
@@ -595,6 +609,11 @@
                                         <li>
                                             <a href="<?php echo url('nilai_siswa/rapor_tengah_semester') ?>">
                                                 <i class="ri-checkbox-blank-circle-line circle-icon"></i> Rapor Tengah Semester
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a href="<?php echo url('nilai_siswa/persentase_rapor_pts') ?>">
+                                                <i class="ri-checkbox-blank-circle-line circle-icon"></i> Persentase Nilai PTS
                                             </a>
                                         </li>
                                         <li>
