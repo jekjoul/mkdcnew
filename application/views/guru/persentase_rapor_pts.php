@@ -1,5 +1,234 @@
 <?php include viewPath('includes/header'); ?>
 
+<style>
+    /* Styling Header & Nav Tabs Persentase */
+    .persentase-card-header {
+        background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%) !important;
+        border-top-left-radius: 12px !important;
+        border-top-right-radius: 12px !important;
+        padding: 16px 20px 0 20px !important;
+        border-bottom: 2px solid rgba(255, 255, 255, 0.2) !important;
+    }
+
+    .persentase-card-header .nav-tabs,
+    .persentase-tabs,
+    .persentase-nav-tabs {
+        border-bottom: none !important;
+        gap: 8px !important;
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
+        align-items: flex-end !important;
+    }
+
+    .persentase-card-header .nav-tabs .nav-item,
+    .persentase-tabs .nav-item,
+    .persentase-nav-tabs .nav-item {
+        display: inline-flex !important;
+    }
+
+    /* Base Styling Tab Button (Selalu 1 Baris Sejajar Horizontal) */
+    .dashboard-main-body .card > .card-header .nav-tabs .nav-link,
+    .persentase-card-header .nav-link,
+    .persentase-tabs .nav-link,
+    .persentase-nav-tabs .nav-link {
+        display: inline-flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 8px !important;
+        padding: 10px 18px !important;
+        border: none !important;
+        border-radius: 8px 8px 0 0 !important;
+        font-size: 13px !important;
+        white-space: nowrap !important;
+        line-height: 1.4 !important;
+        transition: all 0.2s ease !important;
+        cursor: pointer !important;
+    }
+
+    /* Inner Wrapper Tab */
+    .dashboard-main-body .card > .card-header .nav-tabs .nav-link .tab-inner,
+    .persentase-card-header .nav-link .tab-inner,
+    .persentase-tabs .nav-link .tab-inner,
+    .persentase-nav-tabs .nav-link .tab-inner {
+        display: inline-flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        gap: 8px !important;
+        white-space: nowrap !important;
+    }
+
+    /* Icon di Tab (Sejajar dan Vertikal Tengah) */
+    .dashboard-main-body .card > .card-header .nav-tabs .nav-link iconify-icon,
+    .persentase-card-header .nav-link iconify-icon,
+    .persentase-tabs .nav-link iconify-icon,
+    .persentase-nav-tabs .nav-link iconify-icon {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        font-size: 18px !important;
+        vertical-align: middle !important;
+        flex-shrink: 0 !important;
+        line-height: 1 !important;
+    }
+
+    /* Label Teks Tab */
+    .dashboard-main-body .card > .card-header .nav-tabs .nav-link .text-tab-label,
+    .persentase-card-header .nav-link .text-tab-label,
+    .persentase-tabs .nav-link .text-tab-label,
+    .persentase-nav-tabs .nav-link .text-tab-label {
+        display: inline-block !important;
+        white-space: nowrap !important;
+        line-height: 1.2 !important;
+    }
+
+    /* Badge Counter */
+    .dashboard-main-body .card > .card-header .nav-tabs .nav-link .badge,
+    .persentase-card-header .nav-link .badge,
+    .persentase-tabs .nav-link .badge,
+    .persentase-nav-tabs .nav-link .badge {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        flex-shrink: 0 !important;
+        border-radius: 4px !important;
+        padding: 2px 8px !important;
+    }
+
+    /* ========================================================= */
+    /* 1. TAB NON-AKTIF: LATAR SEMI-TRANSPARAN, FONT PUTIH       */
+    /* ========================================================= */
+    .dashboard-main-body .card > .card-header .nav-tabs .nav-link:not(.active),
+    .persentase-card-header .nav-link:not(.active),
+    .persentase-tabs .nav-link:not(.active),
+    .persentase-nav-tabs .nav-link:not(.active) {
+        background-color: rgba(255, 255, 255, 0.15) !important;
+        color: #ffffff !important;
+    }
+
+    .dashboard-main-body .card > .card-header .nav-tabs .nav-link:not(.active):hover,
+    .persentase-card-header .nav-link:not(.active):hover,
+    .persentase-tabs .nav-link:not(.active):hover,
+    .persentase-nav-tabs .nav-link:not(.active):hover {
+        background-color: rgba(255, 255, 255, 0.25) !important;
+        color: #ffffff !important;
+    }
+
+    /* Teks dan Span di Tab Non-Aktif (Semua Putih) */
+    .dashboard-main-body .card > .card-header .nav-tabs .nav-link:not(.active) span,
+    .dashboard-main-body .card > .card-header .nav-tabs .nav-link:not(.active) span:not(.badge),
+    .dashboard-main-body .card > .card-header .nav-tabs .nav-link:not(.active) .text-tab-label,
+    .persentase-card-header .nav-link:not(.active) span,
+    .persentase-card-header .nav-link:not(.active) span:not(.badge),
+    .persentase-card-header .nav-link:not(.active) .text-tab-label,
+    .persentase-tabs .nav-link:not(.active) span,
+    .persentase-tabs .nav-link:not(.active) span:not(.badge),
+    .persentase-tabs .nav-link:not(.active) .text-tab-label,
+    .persentase-nav-tabs .nav-link:not(.active) span,
+    .persentase-nav-tabs .nav-link:not(.active) span:not(.badge),
+    .persentase-nav-tabs .nav-link:not(.active) .text-tab-label {
+        color: #ffffff !important;
+        font-weight: 600 !important;
+    }
+
+    /* Icon di Tab Non-Aktif (Putih) */
+    .dashboard-main-body .card > .card-header .nav-tabs .nav-link:not(.active) iconify-icon,
+    .persentase-card-header .nav-link:not(.active) iconify-icon,
+    .persentase-tabs .nav-link:not(.active) iconify-icon,
+    .persentase-nav-tabs .nav-link:not(.active) iconify-icon {
+        color: #ffffff !important;
+    }
+
+    /* Badge di Tab Non-Aktif (Putih Lembut) */
+    .dashboard-main-body .card > .card-header .nav-tabs .nav-link:not(.active) .badge,
+    .persentase-card-header .nav-link:not(.active) .badge,
+    .persentase-tabs .nav-link:not(.active) .badge,
+    .persentase-nav-tabs .nav-link:not(.active) .badge {
+        background-color: rgba(255, 255, 255, 0.22) !important;
+        color: #ffffff !important;
+        border: 1px solid rgba(255, 255, 255, 0.35) !important;
+        font-weight: 700 !important;
+    }
+
+    /* ========================================================= */
+    /* 2. TAB AKTIF: LATAR PUTIH, FONT HITAM                     */
+    /* (Wajib menimpa .card-header span:not(.badge) di header.php) */
+    /* ========================================================= */
+    .dashboard-main-body .card > .card-header .nav-tabs .nav-link.active,
+    .dashboard-main-body .card > .card-header .persentase-tabs .nav-link.active,
+    .dashboard-main-body .card > .card-header .persentase-nav-tabs .nav-link.active,
+    .persentase-card-header .nav-link.active,
+    .persentase-tabs .nav-link.active,
+    .persentase-nav-tabs .nav-link.active {
+        background-color: #ffffff !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+        box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.08) !important;
+    }
+
+    /* TEKS & SPAN TAB AKTIF: HITAM MUTLAK */
+    .dashboard-main-body .card > .card-header .nav-tabs .nav-link.active span,
+    .dashboard-main-body .card > .card-header .nav-tabs .nav-link.active span:not(.badge),
+    .dashboard-main-body .card > .card-header .nav-tabs .nav-link.active .tab-inner,
+    .dashboard-main-body .card > .card-header .nav-tabs .nav-link.active .text-tab-label,
+    .dashboard-main-body .card > .card-header .nav-tabs .nav-link.active strong,
+    .dashboard-main-body .card > .card-header .persentase-tabs .nav-link.active span,
+    .dashboard-main-body .card > .card-header .persentase-tabs .nav-link.active span:not(.badge),
+    .dashboard-main-body .card > .card-header .persentase-tabs .nav-link.active .tab-inner,
+    .dashboard-main-body .card > .card-header .persentase-tabs .nav-link.active .text-tab-label,
+    .dashboard-main-body .card > .card-header .persentase-nav-tabs .nav-link.active span,
+    .dashboard-main-body .card > .card-header .persentase-nav-tabs .nav-link.active span:not(.badge),
+    .dashboard-main-body .card > .card-header .persentase-nav-tabs .nav-link.active .tab-inner,
+    .dashboard-main-body .card > .card-header .persentase-nav-tabs .nav-link.active .text-tab-label,
+    .persentase-card-header .nav-link.active span,
+    .persentase-card-header .nav-link.active span:not(.badge),
+    .persentase-card-header .nav-link.active .tab-inner,
+    .persentase-card-header .nav-link.active .text-tab-label,
+    .persentase-tabs .nav-link.active span,
+    .persentase-tabs .nav-link.active span:not(.badge),
+    .persentase-tabs .nav-link.active .tab-inner,
+    .persentase-tabs .nav-link.active .text-tab-label,
+    .persentase-nav-tabs .nav-link.active span,
+    .persentase-nav-tabs .nav-link.active span:not(.badge),
+    .persentase-nav-tabs .nav-link.active .tab-inner,
+    .persentase-nav-tabs .nav-link.active .text-tab-label {
+        color: #000000 !important;
+        font-weight: 700 !important;
+    }
+
+    /* Icon di Tab Aktif (Biru) */
+    .dashboard-main-body .card > .card-header .nav-tabs .nav-link.active iconify-icon,
+    .dashboard-main-body .card > .card-header .persentase-tabs .nav-link.active iconify-icon,
+    .dashboard-main-body .card > .card-header .persentase-nav-tabs .nav-link.active iconify-icon,
+    .persentase-card-header .nav-link.active iconify-icon,
+    .persentase-tabs .nav-link.active iconify-icon,
+    .persentase-nav-tabs .nav-link.active iconify-icon {
+        color: #2563eb !important;
+    }
+
+    /* Badge di Tab Aktif (Biru Muda) */
+    .dashboard-main-body .card > .card-header .nav-tabs .nav-link.active .badge,
+    .dashboard-main-body .card > .card-header .persentase-tabs .nav-link.active .badge,
+    .dashboard-main-body .card > .card-header .persentase-nav-tabs .nav-link.active .badge,
+    .persentase-card-header .nav-link.active .badge,
+    .persentase-tabs .nav-link.active .badge,
+    .persentase-nav-tabs .nav-link.active .badge {
+        background-color: #eff6ff !important;
+        color: #2563eb !important;
+        border: 1px solid #bfdbfe !important;
+        font-weight: 700 !important;
+    }
+
+    .persentase-header-info {
+        color: rgba(255, 255, 255, 0.9) !important;
+        font-size: 13px !important;
+    }
+    .persentase-header-info strong {
+        color: #ffffff !important;
+    }
+</style>
+
 <div class="dashboard-main-body">
 
     <!-- Header & Switcher Kelas -->
@@ -133,26 +362,30 @@
 
     <!-- Main Card Tabs Data -->
     <div class="card border-0 radius-12 shadow-xs">
-        <div class="card-header bg-white border-bottom p-20 d-flex align-items-center justify-content-between flex-wrap gap-3">
-            <ul class="nav nav-tabs style-three mb-0" role="tablist">
+        <div class="card-header persentase-card-header d-flex align-items-center justify-content-between flex-wrap gap-3">
+            <ul class="nav nav-tabs persentase-tabs persentase-nav-tabs mb-0" role="tablist">
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link active px-20 py-10 fw-semibold" id="tab-mapel-btn" data-bs-toggle="tab" data-bs-target="#tab-mapel-pane" type="button" role="tab">
-                        <iconify-icon icon="solar:book-bookmark-minimalistic-bold" class="me-1 text-primary-600"></iconify-icon>
-                        Progress per Mata Pelajaran
-                        <span class="badge bg-primary-50 text-primary-600 radius-4 ms-2 px-8 py-2"><?php echo count($rekap_mapel); ?></span>
+                    <button class="nav-link active" id="tab-mapel-btn" data-bs-toggle="tab" data-bs-target="#tab-mapel-pane" type="button" role="tab">
+                        <span class="tab-inner">
+                            <iconify-icon icon="solar:book-bookmark-minimalistic-bold"></iconify-icon>
+                            <span class="text-tab-label">Progress per Mata Pelajaran</span>
+                            <span class="badge"><?php echo count($rekap_mapel); ?></span>
+                        </span>
                     </button>
                 </li>
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link px-20 py-10 fw-semibold" id="tab-siswa-btn" data-bs-toggle="tab" data-bs-target="#tab-siswa-pane" type="button" role="tab">
-                        <iconify-icon icon="solar:users-group-two-rounded-bold" class="me-1 text-info-600"></iconify-icon>
-                        Rekap Kesiapan per Siswa
-                        <span class="badge bg-info-50 text-info-600 radius-4 ms-2 px-8 py-2"><?php echo count($rekap_siswa); ?></span>
+                    <button class="nav-link" id="tab-siswa-btn" data-bs-toggle="tab" data-bs-target="#tab-siswa-pane" type="button" role="tab">
+                        <span class="tab-inner">
+                            <iconify-icon icon="solar:users-group-two-rounded-bold"></iconify-icon>
+                            <span class="text-tab-label">Rekap Kesiapan per Siswa</span>
+                            <span class="badge"><?php echo count($rekap_siswa); ?></span>
+                        </span>
                     </button>
                 </li>
             </ul>
 
-            <div class="d-flex align-items-center gap-2">
-                <span class="text-xs text-secondary-light">Tahun Pelajaran: <strong><?php echo html_escape($pembelajaran->tahun_pelajaran . ' ' . $pembelajaran->semester); ?></strong></span>
+            <div class="d-flex align-items-center gap-2 mb-2 mb-md-0">
+                <span class="persentase-header-info">Tahun Pelajaran: <strong><?php echo html_escape($pembelajaran->tahun_pelajaran . ' ' . $pembelajaran->semester); ?></strong></span>
             </div>
         </div>
 
@@ -172,7 +405,7 @@
                             <thead>
                                 <tr>
                                     <th style="width: 40px;" class="text-center">No</th>
-                                    <th>Mata Pelajaran</th>
+                                    <th style="width: 140px;">Mapel</th>
                                     <th>Guru Pengampu</th>
                                     <th class="text-center" style="width: 110px;">Formatif</th>
                                     <th class="text-center" style="width: 110px;">STS / PTS</th>
@@ -188,7 +421,10 @@
                                         <tr>
                                             <td class="text-center fw-semibold text-secondary-light"><?php echo $idx + 1; ?></td>
                                             <td>
-                                                <div class="fw-bold text-neutral-800 text-sm"><?php echo html_escape($m->nama_mapel); ?></div>
+                                                <?php $display_mapel = !empty($m->mapel_singkat) ? $m->mapel_singkat : $m->nama_mapel; ?>
+                                                <div class="fw-bold text-neutral-800 text-sm" title="<?php echo html_escape($m->nama_mapel); ?>" data-bs-toggle="tooltip">
+                                                    <?php echo html_escape($display_mapel); ?>
+                                                </div>
                                                 <span class="badge bg-neutral-100 text-neutral-600 radius-4 text-2xs"><?php echo $m->total_siswa; ?> Murid</span>
                                             </td>
                                             <td>
@@ -374,6 +610,65 @@
 
 <script>
 $(document).ready(function() {
+    // Dynamic tab styling synchronizer
+    function syncTabVisual() {
+        var $btnMapel = $('#tab-mapel-btn');
+        var $btnSiswa = $('#tab-siswa-btn');
+
+        [$btnMapel, $btnSiswa].forEach(function($btn) {
+            if (!$btn || $btn.length === 0) return;
+            var isAct = $btn.hasClass('active');
+            var $inner = $btn.find('.tab-inner');
+            var $label = $btn.find('.text-tab-label');
+            var $icon  = $btn.find('iconify-icon');
+            var $badge = $btn.find('.badge');
+
+            $btn.css({
+                'display': 'inline-flex',
+                'flex-direction': 'row',
+                'align-items': 'center',
+                'gap': '8px'
+            });
+
+            $inner.css({
+                'display': 'inline-flex',
+                'flex-direction': 'row',
+                'align-items': 'center',
+                'gap': '8px',
+                'white-space': 'nowrap'
+            });
+
+            if (isAct) {
+                $btn[0].style.setProperty('background-color', '#ffffff', 'important');
+                if ($label.length) $label[0].style.setProperty('color', '#000000', 'important');
+                if ($icon.length)  $icon[0].style.setProperty('color', '#2563eb', 'important');
+                if ($badge.length) {
+                    $badge[0].style.setProperty('background-color', '#eff6ff', 'important');
+                    $badge[0].style.setProperty('color', '#2563eb', 'important');
+                }
+            } else {
+                $btn[0].style.setProperty('background-color', 'rgba(255, 255, 255, 0.12)', 'important');
+                if ($label.length) $label[0].style.setProperty('color', '#ffffff', 'important');
+                if ($icon.length)  $icon[0].style.setProperty('color', '#ffffff', 'important');
+                if ($badge.length) {
+                    $badge[0].style.setProperty('background-color', 'rgba(255, 255, 255, 0.22)', 'important');
+                    $badge[0].style.setProperty('color', '#ffffff', 'important');
+                }
+            }
+        });
+    }
+
+    $('button[data-bs-toggle="tab"], .persentase-tabs .nav-link').on('shown.bs.tab', function () {
+        syncTabVisual();
+    });
+    document.querySelectorAll('.persentase-tabs [data-bs-toggle="tab"]').forEach(function(el) {
+        el.addEventListener('shown.bs.tab', syncTabVisual);
+        el.addEventListener('click', function() {
+            setTimeout(syncTabVisual, 50);
+        });
+    });
+    syncTabVisual();
+
     if ($('#tableProgressMapel').length > 0) {
         $('#tableProgressMapel').DataTable({
             pageLength: 25,
