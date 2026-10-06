@@ -410,14 +410,59 @@ class Kepanitiaan extends MY_Controller
 
             $this->page_data['id_lembaga_filter'] = $id_lembaga_ujian;
             $this->page_data['instrumen_ujian'] = $this->kepanitiaan_model->get_instrumen_ujian($row->id_tahun_pelajaran, $sub, $id_lembaga_ujian);
+            $this->page_data['rekap_nilai'] = $this->kepanitiaan_model->get_rekap_nilai_asesmen($row->id_tahun_pelajaran, $sub, $id_lembaga_ujian);
             $this->page_data['lembaga_list'] = $this->db->where_in('id_lembaga', [1, 2])->order_by('id_lembaga', 'ASC')->get('lembaga')->result();
         } else {
             $this->page_data['instrumen_ujian'] = [];
+            $this->page_data['rekap_nilai'] = [
+                'summary' => [
+                    'total_mapel' => 0,
+                    'total_target_siswa' => 0,
+                    'total_terisi_ats' => 0,
+                    'total_belum_ats' => 0,
+                    'persen_keterisian_ats' => 0,
+                    'total_terisi_sas' => 0,
+                    'total_belum_sas' => 0,
+                    'persen_keterisian_sas' => 0
+                ],
+                'mapel_list' => []
+            ];
             $this->page_data['id_lembaga_filter'] = null;
             $this->page_data['lembaga_list'] = [];
         }
 
         $this->load->view('kepanitiaan/detail', $this->page_data);
+    }
+
+    /**
+     * Endpoint AJAX untuk memuat modal rincian nilai siswa per mata pelajaran
+     */
+    public function ajax_detail_nilai_mapel($id_pembelajaran_mapel)
+    {
+        $id_pembelajaran_mapel = (int) $id_pembelajaran_mapel;
+        if ($id_pembelajaran_mapel <= 0) {
+            $this->output->set_content_type('application/json')->set_output(json_encode([
+                'status' => false,
+                'message' => 'ID Pembelajaran Mapel tidak valid'
+            ]));
+            return;
+        }
+
+        $sub = $this->input->get('sub') ?: 'sts';
+        $data = $this->kepanitiaan_model->get_detail_nilai_siswa_mapel($id_pembelajaran_mapel, $sub);
+
+        if (!$data) {
+            $this->output->set_content_type('application/json')->set_output(json_encode([
+                'status' => false,
+                'message' => 'Data pembelajaran mapel tidak ditemukan'
+            ]));
+            return;
+        }
+
+        $this->output->set_content_type('application/json')->set_output(json_encode([
+            'status' => true,
+            'data' => $data
+        ]));
     }
 
     public function simpan_sk()

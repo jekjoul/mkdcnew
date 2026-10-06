@@ -110,8 +110,21 @@ $active_tab = $this->input->get('tab') ?: 'kbm';
                     $active_lem_kode = $this->gaji_model->resolve_kode_lembaga($active_id_lem);
                     $active_rate_kbm = $this->gaji_model->get_rate_kbm_by_lembaga($active_id_lem, $tarif);
                     ?>
-                    <div class="d-flex flex-wrap gap-2 text-xs">
+                    <div class="d-flex flex-wrap align-items-center gap-2 text-xs">
                         <span class="badge bg-light text-dark border py-6 px-10">Lembaga: <strong><?php echo strtoupper($active_lem_kode); ?></strong></span>
+                        <span class="badge bg-primary-50 text-primary-700 border border-primary-200 py-6 px-10">
+                            <iconify-icon icon="solar:calendar-date-bold" class="align-middle text-primary-600"></iconify-icon>
+                            Versi Jadwal: <strong><?php echo html_escape($jadwal_header->nama_jadwal ?? 'Jadwal Utama'); ?></strong>
+                            <?php if (!empty($jadwal_header->tanggal_mulai_efektif)): ?>
+                                (Efektif: <?php echo date('d/m/Y', strtotime($jadwal_header->tanggal_mulai_efektif)); ?><?php echo !empty($jadwal_header->tanggal_akhir_efektif) ? ' s.d ' . date('d/m/Y', strtotime($jadwal_header->tanggal_akhir_efektif)) : ' s.d Seterusnya'; ?>)
+                            <?php endif; ?>
+                        </span>
+                        <?php if (!empty($is_tanggal_lampau)): ?>
+                            <span class="badge bg-success-50 text-success-700 border border-success-200 py-6 px-10" title="Tanggal ini berada sebelum tanggal mulai efektif jadwal aktif terbaru, sehingga terkunci memakai versi jadwal yang sah saat itu.">
+                                <iconify-icon icon="solar:shield-check-bold" class="align-middle text-success-600"></iconify-icon>
+                                Pencatatan Historis Terkunci
+                            </span>
+                        <?php endif; ?>
                         <span class="badge bg-success-100 text-success-700 border border-success-200 py-6 px-10">FULL: Masuk (Rp <?php echo number_format($active_rate_kbm['rate_jam_hadir'], 0, ',', '.'); ?>)</span>
                         <span class="badge bg-warning-100 text-warning-700 border border-warning-200 py-6 px-10">TUGAS: Bagi 2 (Rp <?php echo number_format($active_rate_kbm['rate_jam_titip_guru'], 0, ',', '.'); ?>)</span>
                         <span class="badge bg-info-100 text-info-700 border border-info-200 py-6 px-10">INVAL: Diganti Penuh (Rp <?php echo number_format($active_rate_kbm['rate_jam_inval_penuh'], 0, ',', '.'); ?>)</span>

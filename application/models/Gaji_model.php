@@ -386,16 +386,74 @@ class Gaji_model extends CI_Model
         return $days[$day_number] ?? 'Senin';
     }
 
-    public function get_jadwal_kbm_by_date($tanggal, $id_pembelajaran = null)
+    /**
+     * Mengambil versi header jadwal pelajaran yang berlaku efektif pada suatu tanggal.
+     * Aturan: Tanggal ke belakang dari tanggal awal efektif jadwal baru tidak boleh berubah
+     * dan harus tetap merujuk pada versi jadwal yang sah pada tanggal tersebut.
+     */
+    public function get_header_jadwal_by_date($tanggal)
     {
-        $hari = $this->get_nama_hari_indonesia($tanggal);
+        // 1. Cari header yang rentang tanggal efektifnya mencakup tanggal tersebut:
+        //    tanggal_mulai_efektif <= $tanggal AND (tanggal_akhir_efektif IS NULL OR tanggal_akhir_efektif >= $tanggal)
+        $this->db->where('tanggal_mulai_efektif <=', $tanggal);
+        $this->db->group_start();
+            $this->db->where('tanggal_akhir_efektif >=', $tanggal);
+            $this->db->or_where('tanggal_akhir_efektif IS NULL');
+            $this->db->or_where("tanggal_akhir_efektif = '0000-00-00'");
+            $this->db->or_where("tanggal_akhir_efektif = ''");
+        $this->db->group_end();
+        $this->db->order_by("CASE WHEN status = 'Aktif' THEN 1 ELSE 2 END", 'ASC', false);
+        $this->db->order_by('tanggal_mulai_efektif', 'DESC');
+        $this->db->order_by('id_jadwal_header', 'DESC');
+        $header = $this->db->get('jadwal_pelajaran_header')->row();
 
-        // 1. Cari Header Jadwal Aktif
+        if ($header) {
+            return $header;
+        }
+
+        // 2. Jika tanggal berada sebelum jadwal pertama mulai berlaku, gunakan jadwal paling awal
+        $header = $this->db->order_by('tanggal_mulai_efektif', 'ASC')
+                           ->order_by('id_jadwal_header', 'ASC')
+                           ->get('jadwal_pelajaran_header')
+                           ->row();
+        if ($header) {
+            return $header;
+        }
+
+        // 3. Fallback: Jadwal berstatus Aktif
         $header = $this->db->get_where('jadwal_pelajaran_header', ['status' => 'Aktif'])->row();
         if (!$header) {
             $header = $this->db->order_by('id_jadwal_header', 'DESC')->get('jadwal_pelajaran_header')->row();
         }
+        return $header;
+    }
+
+    public function get_header_jadwal_aktif()
+    {
+        $header = $this->db->get_where('jadwal_pelajaran_header', ['status' => 'Aktif'])->row();
+        if (!$header) {
+            $header = $this->db->order_by('id_jadwal_header', 'DESC')->get('jadwal_pelajaran_header')->row();
+        }
+        return $header;
+    }
+
+    public function get_jadwal_kbm_by_date($tanggal, $id_pembelajaran = null)
+    {
+        $hari = $this->get_nama_hari_indonesia($tanggal);
+
+        // 1. Cari Header Jadwal yang BERLAKU EFEKTIF pada tanggal tersebut
+        // Tanggal ke belakang dari tanggal awal efektif jadwal baru tidak berubah
+        $header = $this->get_header_jadwal_by_date($tanggal);
         $id_header = $header ? (int)$header->id_jadwal_header : 0;
+
+        // Cek apakah tanggal ini adalah tanggal lampau sebelum tanggal efektif jadwal aktif saat ini
+        $header_aktif = $this->get_header_jadwal_aktif();
+        $is_tanggal_lampau_dari_jadwal_aktif = false;
+        if ($header_aktif && !empty($header_aktif->tanggal_mulai_efektif) && $header && (int)$header->id_jadwal_header !== (int)$header_aktif->id_jadwal_header) {
+            if ($tanggal < $header_aktif->tanggal_mulai_efektif) {
+                $is_tanggal_lampau_dari_jadwal_aktif = true;
+            }
+        }
 
         // 2. Tarik semua slot jadwal di hari tersebut (filter rombel jika ada)
         $this->db->select('j.id_jadwal, j.id_jadwal_header, j.id_pembelajaran, j.hari, j.slot_ke, j.id_mapel,
@@ -524,17 +582,20 @@ class Gaji_model extends CI_Model
                     $row->id_ptk_masuk  = (int)$saved->id_ptk_asli;
                 }
 
-                // Cek Perbedaan dengan Jadwal Aktif Saat Ini
+                // Cek Perbedaan dengan Jadwal: Hanya dicek jika BUKAN tanggal lampau yang terkunci
                 $diff_reasons = [];
-                if ((int)$saved->id_ptk_asli !== (int)$item->id_ptk_pemilik) {
-                    $diff_reasons[] = 'Pengampu di jadwal baru: ' . ($item->nama_ptk_asli ?: 'Lainnya');
-                }
-                if ((int)$saved->id_mapel !== (int)$item->id_mapel) {
-                    $diff_reasons[] = 'Mapel di jadwal baru: ' . ($item->kode_mapel ?: 'Lainnya');
+                if (!$is_tanggal_lampau_dari_jadwal_aktif) {
+                    if ((int)$saved->id_ptk_asli !== (int)$item->id_ptk_pemilik) {
+                        $diff_reasons[] = 'Pengampu di jadwal baru: ' . ($item->nama_ptk_asli ?: 'Lainnya');
+                    }
+                    if ((int)$saved->id_mapel !== (int)$item->id_mapel) {
+                        $diff_reasons[] = 'Mapel di jadwal baru: ' . ($item->kode_mapel ?: 'Lainnya');
+                    }
                 }
 
                 $row->has_difference    = !empty($diff_reasons);
                 $row->diff_text         = implode(' | ', $diff_reasons);
+                $row->is_locked_history = $is_tanggal_lampau_dari_jadwal_aktif;
                 $row->active_ptk_id     = (int)$item->id_ptk_pemilik;
                 $row->active_ptk_nama   = $item->nama_ptk_asli;
                 $row->active_mapel_id   = (int)$item->id_mapel;
@@ -717,9 +778,12 @@ class Gaji_model extends CI_Model
                 'honor_ptk_pengganti' => $honor_pengganti,
             ];
 
-            // Cek apakah sudah ada
+            // Cek apakah sudah ada (kunci unik: tanggal + id_pembelajaran + slot_ke)
             $where = ['tanggal' => $tanggal];
-            if ($id_jadwal) {
+            if ($id_pembelajaran > 0 && $slot_ke > 0) {
+                $where['id_pembelajaran'] = $id_pembelajaran;
+                $where['slot_ke']         = $slot_ke;
+            } elseif ($id_jadwal) {
                 $where['id_jadwal'] = $id_jadwal;
             } else {
                 $where['id_ptk_asli'] = $id_ptk_asli;
@@ -740,11 +804,12 @@ class Gaji_model extends CI_Model
     // =========================================================================
     // 4B. MATRIKS MINGGUAN CEKLIS KBM PER ROMBEL (SESUAI FORMAT TABEL EXCEL/BUKU KBM)
     // =========================================================================
-    public function get_all_rombel_pembelajaran()
+    public function get_all_rombel_pembelajaran($tanggal = null)
     {
-        $header = $this->db->get_where('jadwal_pelajaran_header', ['status' => 'Aktif'])->row();
-        if (!$header) {
-            $header = $this->db->order_by('id_jadwal_header', 'DESC')->get('jadwal_pelajaran_header')->row();
+        if (!empty($tanggal)) {
+            $header = $this->get_header_jadwal_by_date($tanggal);
+        } else {
+            $header = $this->get_header_jadwal_aktif();
         }
         $id_header = $header ? (int)$header->id_jadwal_header : 1;
 
@@ -793,7 +858,15 @@ class Gaji_model extends CI_Model
 
     public function get_kbm_matrix_by_rombel($id_pembelajaran, $tanggal_awal_minggu_list)
     {
-        $header = $this->db->get_where('jadwal_pelajaran_header', ['status' => 'Aktif'])->row();
+        // Cari tanggal referensi dari minggu pertama yang tersedia untuk menentukan versi jadwal yang efektif
+        $ref_date = date('Y-m-d');
+        foreach ($tanggal_awal_minggu_list as $senin) {
+            if (!empty($senin)) {
+                $ref_date = $senin;
+                break;
+            }
+        }
+        $header = $this->get_header_jadwal_by_date($ref_date);
         $id_header = $header ? (int)$header->id_jadwal_header : 1;
 
         // 1. Tarik semua slot jadwal rombel urut Hari lalu Jam Ke

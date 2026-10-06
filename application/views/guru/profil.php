@@ -155,6 +155,20 @@ $foto_ptk = (!empty($row->foto) && $row->foto !== 'default.png') ? url('uploads/
                                                 <strong class="text-primary-light"><?php echo $row->alamat . ' RT ' . ($row->rt ?: '0') . ' RW ' . ($row->rw ?: '0') . ', Kel/Desa. ' . ($row->kelurahan_desa ?: '-') . ', Kec. ' . ($row->kecamatan ?: '-') . ', Kab/Kota. ' . ($row->kabupaten ?: '-') . ', Prov. ' . ($row->provinsi ?: '-') ?></strong>
                                             </div>
                                         </div>
+                                        <div class="col-md-12 mb-16">
+                                            <div class="border rounded p-12 bg-light">
+                                                <small class="text-muted d-block fst-italic">Rekening Bank :</small>
+                                                <strong class="text-primary-light">
+                                                    <?php 
+                                                    if (!empty($row->nomor_rekening)) {
+                                                        echo html_escape(($row->nama_bank ?: 'Bank') . ' - ' . $row->nomor_rekening . (!empty($row->atas_nama) ? ' (a.n ' . $row->atas_nama . ')' : ''));
+                                                    } else {
+                                                        echo '<span class="text-muted fst-italic">Belum diisi</span>';
+                                                    }
+                                                    ?>
+                                                </strong>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -488,6 +502,28 @@ $foto_ptk = (!empty($row->foto) && $row->foto !== 'default.png') ? url('uploads/
                                                     <option value="<?php echo html_escape($row->kelurahan_desa) ?>"><?php echo html_escape($row->kelurahan_desa ?: 'Pilih Kelurahan') ?></option>
                                                 </select>
                                             </div>
+
+                                            <!-- Informasi Rekening Bank (Opsional / Tidak Required) -->
+                                            <div class="col-12 mt-12 mb-16">
+                                                <div class="border-bottom pb-8 d-flex align-items-center gap-2">
+                                                    <iconify-icon icon="solar:card-2-bold" class="text-primary-600 text-xl"></iconify-icon>
+                                                    <h6 class="text-md mb-0 fw-bold">Informasi Rekening Bank (Opsional)</h6>
+                                                </div>
+                                                <span class="text-xs text-muted">Digunakan untuk transfer honor/payroll penggajian bulanan. Boleh dikosongkan.</span>
+                                            </div>
+                                            <div class="col-md-4 mb-20">
+                                                <label class="form-label fw-semibold text-sm">Nama Bank</label>
+                                                <input type="text" class="form-control" name="nama_bank" placeholder="Contoh: BRI, BCA, Mandiri, BSI" value="<?php echo html_escape($row->nama_bank ?? '') ?>">
+                                            </div>
+                                            <div class="col-md-4 mb-20">
+                                                <label class="form-label fw-semibold text-sm">Nomor Rekening</label>
+                                                <input type="text" class="form-control" name="nomor_rekening" placeholder="Nomor rekening" value="<?php echo html_escape($row->nomor_rekening ?? '') ?>">
+                                            </div>
+                                            <div class="col-md-4 mb-20">
+                                                <label class="form-label fw-semibold text-sm">Atas Nama Rekening</label>
+                                                <input type="text" class="form-control" name="atas_nama" placeholder="Nama pemilik rekening sesuai buku tabungan" value="<?php echo html_escape($row->atas_nama ?? '') ?>">
+                                            </div>
+
                                             <div class="col-md-4 mb-20">
                                                 <label class="form-label fw-semibold text-sm">Password Baru</label>
                                                 <input type="password" class="form-control" name="password" placeholder="Kosongkan jika tidak diganti">

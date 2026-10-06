@@ -1,5 +1,23 @@
 [
   {
+    "version": "2.0.5",
+    "date": "2026-09-30",
+    "type": "Modul Kepanitiaan Terpadu & Pencadangan/Pemulihan Sistem",
+    "details": [
+      "Modul Manajemen Kepanitiaan Kegiatan: Peluncuran modul baru kepanitiaan terpadu untuk kategori Ujian/Asesmen, Kokurikuler, Ekstrakurikuler, dan Acara/Event Umum dengan pemisahan tab Kepanitiaan Aktif dan Arsip Kepanitiaan berdasarkan tahun pelajaran.",
+      "Susunan Struktur Panitia & Hak Akses PTK: Pengelolaan formasi panitia (Ketua, Sekretaris, Bendahara, Seksi, Anggota) dari master PTK, pengaturan honorarium, serta pembatasan hak akses mandiri guru untuk melihat kepanitiaan yang diikutinya.",
+      "Instrumen Ujian & Monitoring Dokumen Asesmen: Pemantauan kelengkapan pengumpulan kisi-kisi dan naskah soal per mata pelajaran serta per tingkat kelas dengan visualisasi persentase progres pemenuhan instrumen.",
+      "Target Dokumen & Pengarsipan Berkas Kegiatan: Manajemen unggah dan pemenuhan dokumen kegiatan (SK Kepanitiaan integrasi nomor Surat Keluar, Proposal, LPJ, Notula Rapat, dan Dokumentasi).",
+      "Riwayat Kepanitiaan pada Profil PTK: Integrasi rekam jejak kepanitiaan aktif maupun riwayat lampau ke halaman profil guru dan detail data PTK.",
+      "Pemulihan (Restore) Aset Uploads: Penambahan modul restore berkas /uploads langsung dari arsip ZIP, baik melalui pengunggahan berkas baru maupun dari riwayat cadangan lokal di server.",
+      "Peningkatan Batas Upload Hingga 5 GB: Penyesuaian konfigurasi server (php.ini, .htaccess, dan .user.ini) dengan batas upload_max_filesize dan post_max_size hingga 5.120 MB (5 GB), memori 2.048 MB, serta timeout 3.600 detik.",
+      "Progress Bar Real-time Unggah Restore: Antarmuka modal interaktif saat proses unggah berkas restore uploads dengan progress bar animasi, metrik realtime (Terkirim, Kecepatan, dan Estimasi Sisa Waktu/ETA), serta tombol batalkan upload.",
+      "Progress Bar Real-time Kompresi Uploads: Visualisasi streaming proses kompresi folder /uploads menjadi ZIP cadangan, menampilkan rasio jumlah berkas, kecepatan kompresi (berkas/detik), estimasi sisa waktu, nama berkas aktif, dan opsi pembatalan kompresi dengan penanganan proses OS yang aman.",
+      "Progress Bar Real-time Backup Database: Visualisasi ekspor struktur dan data MySQL tabel demi tabel (108 tabel) dengan progress bar animasi, metrik kecepatan (tabel/detik), estimasi sisa waktu, nama tabel aktif, serta integrasi kompresi ZIP otomatis.",
+      "Perbaikan Penanganan Hapus Berkas Cadangan: Penyelesaian kendala gagal hapus berkas cadangan pada riwayat server dengan normalisasi path aman, penanganan izin penulisan (chmod), retry mechanism, pelepasan process handle (file lock), serta responsivitas AJAX terintegrasi dengan DataTable."
+    ]
+  },
+  {
     "version": "2.0.4",
     "date": "2026-09-23",
     "type": "Rapor Penilaian Tengah Semester (PTS/STS) & Menu Wali Kelas",

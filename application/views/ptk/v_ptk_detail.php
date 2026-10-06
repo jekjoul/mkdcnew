@@ -303,6 +303,26 @@ if (empty($row->id_ptk)) {
                                                 </div>
                                             </div>
                                         </div>
+
+                                        <div class="col-md-6">
+                                            <div class="form-switch switch-primary py-12 px-16 border radius-8 mb-16">
+                                                <div class="align-items-center gap-3 d-flex justify-content-between">
+                                                    <div>
+                                                        <span class="form-check-label line-height-1 fw-medium text-secondary-light fst-italic">Rekening Bank :</span><br>
+                                                        <span class="form-check-label line-height-1 fw-semibold text-primary-light">
+                                                            <?php 
+                                                            if (!empty($row->nomor_rekening)) {
+                                                                echo html_escape(($row->nama_bank ?: 'Bank') . ' - ' . $row->nomor_rekening . (!empty($row->atas_nama) ? ' (a.n ' . $row->atas_nama . ')' : ''));
+                                                            } else {
+                                                                echo '<span class="text-muted fst-italic">Belum diisi</span>';
+                                                            }
+                                                            ?>
+                                                        </span>
+                                                    </div>
+                                                    <?php echo renderDapodikStatusIcon($row->nomor_rekening ?? ''); ?>
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
 
@@ -622,14 +642,7 @@ if (empty($row->id_ptk)) {
                                                         </tr>
                                                     </thead>
                                                     <tbody>
-                                                        <?php if (empty($tugas_tambahan_riwayat)): ?>
-                                                            <tr>
-                                                                <td colspan="7" class="text-center py-20 text-secondary-light">
-                                                                    <iconify-icon icon="solar:user-id-broken" class="text-2xl text-neutral-300 mb-2"></iconify-icon>
-                                                                    <p class="mb-0 text-xs">Belum ada riwayat tugas tambahan atau kepanitiaan untuk PTK ini.</p>
-                                                                </td>
-                                                            </tr>
-                                                        <?php else: ?>
+                                                        <?php if (!empty($tugas_tambahan_riwayat)): ?>
                                                             <?php $no_tt = 1; foreach ($tugas_tambahan_riwayat as $tt): ?>
                                                                 <tr>
                                                                     <td class="text-center"><?php echo $no_tt++; ?></td>
@@ -1299,6 +1312,9 @@ if (empty($row->id_ptk)) {
 
 <script>
     $(document).ready(function() {
+        if ($.fn.dataTable) {
+            $.fn.dataTable.ext.errMode = 'none'; // Mencegah munculnya alert popup DataTables warning ke pengguna
+        }
         if ($('#dataTable').length) { $('#dataTable').DataTable(); }
         if ($('#skPengangkatan').length) { $('#skPengangkatan').DataTable(); }
         if ($('#skTugas').length) { $('#skTugas').DataTable(); }
@@ -1306,7 +1322,13 @@ if (empty($row->id_ptk)) {
         if ($('#riwayatPendidikanTable').length) { $('#riwayatPendidikanTable').DataTable(); }
         if ($('#tableTugasTambahan').length) { 
             $('#tableTugasTambahan').DataTable({
-                order: [] // Pertahankan urutan tahun pelajaran terbaru ke terlama dari server
+                order: [], // Pertahankan urutan tahun pelajaran terbaru ke terlama dari server
+                columnDefs: [
+                    { targets: '_all', defaultContent: '' } // Fallback aman untuk semua kolom
+                ],
+                language: {
+                    emptyTable: "Belum ada riwayat tugas tambahan atau kepanitiaan untuk PTK ini."
+                }
             }); 
         }
     });

@@ -271,11 +271,14 @@ class Ekstrakurikuler extends MY_Controller
             foreach ($siswa_ids as $sid) {
                 // Ambil nilai lama jika sudah ada
                 $old_val = $this->db->get_where('ekstrakurikuler_siswa', ['id_ekskul' => $id, 'id_siswa' => $sid])->row();
+                $default_nilai = 'Baik';
+                $default_catatan = 'Aktif dan menunjukkan perkembangan minat serta keterampilan yang baik dalam kegiatan ekstrakurikuler ' . $ekskul->nama_ekskul . '.';
+
                 $this->db->insert('ekstrakurikuler_siswa', [
                     'id_ekskul' => $id,
                     'id_siswa' => (int) $sid,
-                    'nilai' => $old_val ? $old_val->nilai : 'B',
-                    'catatan' => $old_val ? $old_val->catatan : 'Aktif mengikuti kegiatan',
+                    'nilai' => $old_val ? $old_val->nilai : $default_nilai,
+                    'catatan' => ($old_val && !empty($old_val->catatan)) ? $old_val->catatan : $default_catatan,
                 ]);
             }
         }

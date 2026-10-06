@@ -822,4 +822,204 @@ class Kepanitiaan_model extends MY_Model
 
         return $items;
     }
+
+    /**
+     * Mengambil rekapitulasi nilai asesmen per mata pelajaran untuk tahun pelajaran kepanitiaan
+     * Persentase keterisian HANYA menghitung nilai ATS (nilai_psts) sesuai instruksi.
+     */
+    public function get_rekap_nilai_asesmen($id_tahun_pelajaran, $sub_jenis_ujian = 'sts', $id_lembaga = null)
+    {
+        $id_tahun_pelajaran = (int) $id_tahun_pelajaran;
+
+        $this->db->select("pm.id_pembelajaran_mapel, pm.id_pembelajaran, pm.id_mapel, pm.id_ptk,
+            m.nama_mapel,
+            r.nama_rombel,
+            t.nama_tingkat, t.tingkat_angka,
+            l.id_lembaga, l.nama_lembaga, l.nama_lembaga_singkat,
+            ptk.nama_ptk, ptk.gelar_depan, ptk.gelar_belakang,
+            COUNT(DISTINCT ps.peserta_didik_id) as total_siswa,
+            COUNT(DISTINCT CASE WHEN ns.nilai_psts IS NOT NULL AND TRIM(ns.nilai_psts) != '' THEN ns.id_siswa END) as terisi_ats,
+            COUNT(DISTINCT CASE WHEN ns.nilai_psas IS NOT NULL AND TRIM(ns.nilai_psas) != '' THEN ns.id_siswa END) as terisi_sas,
+            AVG(CASE WHEN ns.nilai_psts IS NOT NULL AND TRIM(ns.nilai_psts) != '' THEN CAST(ns.nilai_psts AS DECIMAL(5,2)) END) as avg_ats,
+            AVG(CASE WHEN ns.nilai_psas IS NOT NULL AND TRIM(ns.nilai_psas) != '' THEN CAST(ns.nilai_psas AS DECIMAL(5,2)) END) as avg_sas,
+            AVG(CASE WHEN ns.nilai_harian IS NOT NULL AND TRIM(ns.nilai_harian) != '' THEN CAST(ns.nilai_harian AS DECIMAL(5,2)) END) as avg_harian");
+        $this->db->from('pembelajaran_mapel pm');
+        $this->db->join('pembelajaran p', 'p.id_pembelajaran = pm.id_pembelajaran');
+        $this->db->join('mapel m', 'm.id_mapel = pm.id_mapel');
+        $this->db->join('rombel r', 'r.id_rombel = p.id_rombel');
+        $this->db->join('master_tingkat_sekolah t', 't.id_tingkat_sekolah = p.id_tingkat_sekolah');
+        $this->db->join('lembaga l', 'l.id_lembaga = p.id_lembaga');
+        $this->db->join('ptk', 'ptk.id_ptk = pm.id_ptk', 'left');
+        $this->db->join('pembelajaran_siswa ps', 'ps.id_pembelajaran = p.id_pembelajaran', 'left');
+        $this->db->join('nilai_siswa ns', 'ns.id_pembelajaran_mapel = pm.id_pembelajaran_mapel AND ns.id_siswa = ps.peserta_didik_id', 'left');
+        $this->db->where('p.id_tahun_pelajaran', $id_tahun_pelajaran);
+        $this->db->where('p.status', 'Aktif');
+
+        if (!empty($id_lembaga)) {
+            $this->db->where('p.id_lembaga', (int) $id_lembaga);
+        }
+
+        $this->db->group_by('pm.id_pembelajaran_mapel');
+        $this->db->order_by('t.tingkat_angka', 'ASC');
+        $this->db->order_by('r.nama_rombel', 'ASC');
+        $this->db->order_by('m.nama_mapel', 'ASC');
+
+        $rows = $this->db->get()->result();
+
+        $total_target_siswa = 0;
+        $total_terisi_ats = 0;
+        $total_terisi_sas = 0;
+
+        foreach ($rows as $row) {
+            $tot = (int) $row->total_siswa;
+            $ats = (int) $row->terisi_ats;
+            $sas = (int) $row->terisi_sas;
+
+            $total_target_siswa += $tot;
+            $total_terisi_ats += $ats;
+            $total_terisi_sas += $sas;
+
+            // Persentase HANYA menghitung nilai ATS
+            $row->persen_keterisian_ats = ($tot > 0) ? round(($ats / $tot) * 100, 1) : 0;
+            $row->persen_keterisian_sas = ($tot > 0) ? round(($sas / $tot) * 100, 1) : 0;
+            $row->avg_ats_format = ($row->avg_ats !== null) ? number_format((float)$row->avg_ats, 2) : '-';
+            $row->avg_sas_format = ($row->avg_sas !== null) ? number_format((float)$row->avg_sas, 2) : '-';
+            $row->avg_harian_format = ($row->avg_harian !== null) ? number_format((float)$row->avg_harian, 2) : '-';
+
+            // Nama lengkap guru
+            $gelar_dpn = !empty($row->gelar_depan) ? trim($row->gelar_depan) . ' ' : '';
+            $gelar_blk = !empty($row->gelar_belakang) ? ', ' . trim($row->gelar_belakang) : '';
+            $row->nama_guru_lengkap = $row->nama_ptk ? ($gelar_dpn . $row->nama_ptk . $gelar_blk) : 'Belum Ditentukan';
+        }
+
+        $persen_keterisian_overall_ats = ($total_target_siswa > 0) ? round(($total_terisi_ats / $total_target_siswa) * 100, 1) : 0;
+        $persen_keterisian_overall_sas = ($total_target_siswa > 0) ? round(($total_terisi_sas / $total_target_siswa) * 100, 1) : 0;
+
+        return [
+            'summary' => [
+                'total_mapel' => count($rows),
+                'total_target_siswa' => $total_target_siswa,
+                'total_terisi_ats' => $total_terisi_ats,
+                'total_belum_ats' => max(0, $total_target_siswa - $total_terisi_ats),
+                'persen_keterisian_ats' => $persen_keterisian_overall_ats,
+                'total_terisi_sas' => $total_terisi_sas,
+                'total_belum_sas' => max(0, $total_target_siswa - $total_terisi_sas),
+                'persen_keterisian_sas' => $persen_keterisian_overall_sas,
+            ],
+            'mapel_list' => $rows
+        ];
+    }
+
+    /**
+     * Mengambil rincian nilai seluruh siswa pada satu mapel pembelajaran tertentu
+     * Menampilkan: Nilai Harian (Tugas), Nilai UH, Rata-rata Nilai Harian, dan Nilai ATS
+     */
+    public function get_detail_nilai_siswa_mapel($id_pembelajaran_mapel, $sub_jenis_ujian = 'sts')
+    {
+        $id_pembelajaran_mapel = (int) $id_pembelajaran_mapel;
+
+        // Ambil info mapel dan kelas
+        $info = $this->db->select('pm.id_pembelajaran_mapel, pm.id_pembelajaran, pm.id_mapel, pm.id_ptk,
+            m.nama_mapel, r.nama_rombel, t.nama_tingkat, l.nama_lembaga, l.nama_lembaga_singkat,
+            ptk.nama_ptk, ptk.gelar_depan, ptk.gelar_belakang')
+            ->from('pembelajaran_mapel pm')
+            ->join('pembelajaran p', 'p.id_pembelajaran = pm.id_pembelajaran')
+            ->join('mapel m', 'm.id_mapel = pm.id_mapel')
+            ->join('rombel r', 'r.id_rombel = p.id_rombel')
+            ->join('master_tingkat_sekolah t', 't.id_tingkat_sekolah = p.id_tingkat_sekolah')
+            ->join('lembaga l', 'l.id_lembaga = p.id_lembaga')
+            ->join('ptk', 'ptk.id_ptk = pm.id_ptk', 'left')
+            ->where('pm.id_pembelajaran_mapel', $id_pembelajaran_mapel)
+            ->get()->row();
+
+        if (!$info) {
+            return null;
+        }
+
+        $gelar_dpn = !empty($info->gelar_depan) ? trim($info->gelar_depan) . ' ' : '';
+        $gelar_blk = !empty($info->gelar_belakang) ? ', ' . trim($info->gelar_belakang) : '';
+        $info->nama_guru_lengkap = $info->nama_ptk ? ($gelar_dpn . $info->nama_ptk . $gelar_blk) : 'Belum Ditentukan';
+
+        // Ambil seluruh siswa di rombel pembelajaran tersebut
+        $this->db->select('s.id_siswa, s.nama_siswa, s.nisn, s.nipd, s.jenis_kelamin,
+            ns.nilai_harian, ns.nilai_psts, ns.nilai_psas, ns.nilai_rapor, ns.extra_tugas, ns.extra_uh');
+        $this->db->from('pembelajaran_siswa ps');
+        $this->db->join('siswa s', 's.id_siswa = ps.peserta_didik_id');
+        $this->db->join('nilai_siswa ns', 'ns.id_pembelajaran_mapel = ' . $id_pembelajaran_mapel . ' AND ns.id_siswa = s.id_siswa', 'left');
+        $this->db->where('ps.id_pembelajaran', $info->id_pembelajaran);
+        $this->db->where('s.status_keaktifan', 'Aktif');
+        $this->db->order_by('s.nama_siswa', 'ASC');
+
+        $siswa_rows = $this->db->get()->result();
+
+        $terisi_ats = 0;
+        $sum_ats = 0;
+        $count_ats = 0;
+        $sum_harian = 0;
+        $count_harian = 0;
+
+        foreach ($siswa_rows as $s) {
+            $tugas_arr = !empty($s->extra_tugas) ? json_decode($s->extra_tugas, true) : [];
+            $uh_arr = !empty($s->extra_uh) ? json_decode($s->extra_uh, true) : [];
+
+            // Rata-rata tugas
+            $valid_tugas = is_array($tugas_arr) ? array_filter($tugas_arr, function($v) { return $v !== null && $v !== ''; }) : [];
+            $avg_tugas = count($valid_tugas) > 0 ? (array_sum($valid_tugas) / count($valid_tugas)) : null;
+
+            // Rata-rata UH
+            $valid_uh = is_array($uh_arr) ? array_filter($uh_arr, function($v) { return $v !== null && $v !== ''; }) : [];
+            $avg_uh = count($valid_uh) > 0 ? (array_sum($valid_uh) / count($valid_uh)) : null;
+
+            // Rata-rata Harian
+            $harian = null;
+            if ($s->nilai_harian !== null && $s->nilai_harian !== '') {
+                $harian = (float)$s->nilai_harian;
+            } elseif ($avg_tugas !== null && $avg_uh !== null) {
+                $harian = ($avg_tugas + $avg_uh) / 2;
+            } elseif ($avg_tugas !== null) {
+                $harian = $avg_tugas;
+            } elseif ($avg_uh !== null) {
+                $harian = $avg_uh;
+            }
+
+            // Keterisian ATS
+            $has_ats = ($s->nilai_psts !== null && trim((string)$s->nilai_psts) !== '');
+            if ($has_ats) {
+                $terisi_ats++;
+                $sum_ats += (float)$s->nilai_psts;
+                $count_ats++;
+            }
+
+            if ($harian !== null) {
+                $sum_harian += $harian;
+                $count_harian++;
+            }
+
+            $s->avg_tugas_format = ($avg_tugas !== null) ? number_format($avg_tugas, 2) : '-';
+            $s->avg_uh_format = ($avg_uh !== null) ? number_format($avg_uh, 2) : '-';
+            $s->harian_format = ($harian !== null) ? number_format($harian, 2) : '-';
+            $s->ats_format = $has_ats ? number_format((float)$s->nilai_psts, 2) : '-';
+            $s->has_ats = $has_ats;
+            $s->tugas_detail = is_array($tugas_arr) ? array_values($tugas_arr) : [];
+            $s->uh_detail = is_array($uh_arr) ? array_values($uh_arr) : [];
+        }
+
+        $total_siswa = count($siswa_rows);
+        $persen_ats = ($total_siswa > 0) ? round(($terisi_ats / $total_siswa) * 100, 1) : 0;
+        $avg_ats_kelas = ($count_ats > 0) ? round($sum_ats / $count_ats, 2) : null;
+        $avg_harian_kelas = ($count_harian > 0) ? round($sum_harian / $count_harian, 2) : null;
+
+        return [
+            'info' => $info,
+            'summary' => [
+                'total_siswa' => $total_siswa,
+                'terisi_ats' => $terisi_ats,
+                'belum_ats' => max(0, $total_siswa - $terisi_ats),
+                'persen_ats' => $persen_ats,
+                'avg_ats_kelas' => $avg_ats_kelas !== null ? number_format($avg_ats_kelas, 2) : '-',
+                'avg_harian_kelas' => $avg_harian_kelas !== null ? number_format($avg_harian_kelas, 2) : '-'
+            ],
+            'siswa_list' => $siswa_rows
+        ];
+    }
 }

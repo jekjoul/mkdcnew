@@ -306,7 +306,7 @@ class Nilai_siswa extends MY_Controller
     private function normalizeNilai($value)
     {
         if ($value === null || $value === '') {
-            return null;
+            return 0;
         }
 
         $value = (float) str_replace(',', '.', (string) $value);
@@ -329,25 +329,18 @@ class Nilai_siswa extends MY_Controller
     private function hitungRapor($nilai_harian, $nilai_psts, $nilai_psas, $setting)
     {
         if (!$setting) {
-            return null;
+            return 0;
         }
 
-        $components = [
-            ['nilai' => $nilai_harian, 'persen' => (float) $setting->persen_harian],
-            ['nilai' => $nilai_psts, 'persen' => (float) $setting->persen_psts],
-            ['nilai' => $nilai_psas, 'persen' => (float) $setting->persen_psas],
-        ];
+        $harian = $nilai_harian !== null && $nilai_harian !== '' ? (float) $nilai_harian : 0;
+        $psts   = $nilai_psts !== null && $nilai_psts !== '' ? (float) $nilai_psts : 0;
+        $psas   = $nilai_psas !== null && $nilai_psas !== '' ? (float) $nilai_psas : 0;
 
-        $total = 0;
-        $has_value = false;
-        foreach ($components as $component) {
-            if ($component['nilai'] !== null) {
-                $has_value = true;
-                $total += ((float) $component['nilai'] * $component['persen']) / 100;
-            }
-        }
+        $total = ($harian * (float) $setting->persen_harian) / 100
+               + ($psts * (float) $setting->persen_psts) / 100
+               + ($psas * (float) $setting->persen_psas) / 100;
 
-        return $has_value ? round($total, 2) : null;
+        return round($total, 2);
     }
 
     private function isSiswaInPembelajaran($id_pembelajaran, $id_siswa)
@@ -549,6 +542,46 @@ class Nilai_siswa extends MY_Controller
         $this->page_data['rekap_input']          = $rekap_input;
 
         $this->load->view('nilai_siswa/rapor_tengah_semester', $this->page_data);
+    }
+
+    public function persentase_rapor_pts($id_pembelajaran = null)
+    {
+        ifPermissions('nilai_siswa_list');
+
+        $this->load->model('Nilai_siswa_model', 'nilai_model');
+        $daftar_pembelajaran = $this->getPembelajaranListAktif();
+
+        $this->page_data['page']->title = 'Nilai Siswa';
+        $this->page_data['page']->titleUrl = 'nilai_siswa';
+        $this->page_data['page']->subtitle = 'Persentase Pengisian Nilai Rapor PTS';
+        $this->page_data['page']->subtitleUrl = 'nilai_siswa/persentase_rapor_pts' . ($id_pembelajaran ? '/' . $id_pembelajaran : '');
+        $this->page_data['page']->icon = 'solar:chart-2-bold';
+
+        $this->page_data['daftar_pembelajaran'] = $daftar_pembelajaran;
+        $this->page_data['id_pembelajaran'] = $id_pembelajaran;
+
+        if (!empty($id_pembelajaran) && $id_pembelajaran !== 'all') {
+            $progress = $this->nilai_model->getProgressRaporPTSByPembelajaran((int)$id_pembelajaran);
+            if (!$progress) {
+                show_404();
+            }
+            $this->page_data['mode'] = 'detail_rombel';
+            $this->page_data['pembelajaran'] = $progress['pembelajaran'];
+            $this->page_data['summary'] = $progress['summary'];
+            $this->page_data['rekap_mapel'] = $progress['rekap_mapel'];
+            $this->page_data['rekap_siswa'] = $progress['rekap_siswa'];
+        } else {
+            // Mode Semua Rombel
+            $id_lembaga_filter = $this->input->get('id_lembaga');
+            $rekap_semua = $this->nilai_model->getRekapSemuaRombelPTS(null, $id_lembaga_filter);
+            $this->page_data['mode'] = 'semua_rombel';
+            $this->page_data['summary'] = $rekap_semua['summary'];
+            $this->page_data['rekap_rombel'] = $rekap_semua['rekap_rombel'];
+            $this->page_data['id_lembaga_filter'] = $id_lembaga_filter;
+            $this->page_data['lembaga_list'] = $this->db->get('lembaga')->result();
+        }
+
+        $this->load->view('nilai_siswa/persentase_rapor_pts', $this->page_data);
     }
 
     public function simpan_setting_rapor($id_pembelajaran)

@@ -928,6 +928,51 @@ class Guru extends MY_Controller
         $this->load->view('guru/rapor_wali_kelas', $this->page_data);
     }
 
+    public function persentase_rapor_pts($id_pembelajaran = null)
+    {
+        $ptk = $this->currentPtk();
+        if (!$ptk) {
+            return $this->notLinked();
+        }
+
+        $daftar_wali = $this->getPembelajaranWaliList($ptk->id_ptk);
+        if (empty($daftar_wali) && !in_array((int)logged('role'), [1, 2])) {
+            $this->setPage('Portal Guru', 'Persentase Nilai Rapor PTS', 'guru/persentase_rapor_pts', 'solar:chart-2-bold');
+            $this->page_data['ptk'] = $ptk;
+            $this->page_data['daftar_wali'] = [];
+            $this->page_data['is_wali'] = false;
+            $this->load->view('guru/persentase_rapor_pts_empty', $this->page_data);
+            return;
+        }
+
+        if (empty($id_pembelajaran)) {
+            $id_pembelajaran = !empty($daftar_wali) ? $daftar_wali[0]->id_pembelajaran : 0;
+        } else {
+            $id_pembelajaran = (int) $id_pembelajaran;
+            if (!$this->isWaliKelasOf($ptk->id_ptk, $id_pembelajaran) && !in_array((int)logged('role'), [1, 2])) {
+                $id_pembelajaran = !empty($daftar_wali) ? $daftar_wali[0]->id_pembelajaran : 0;
+            }
+        }
+
+        $this->load->model('Nilai_siswa_model', 'nilai_model');
+        $progress = $this->nilai_model->getProgressRaporPTSByPembelajaran($id_pembelajaran);
+        if (!$progress) {
+            show_404();
+        }
+
+        $this->setPage('Portal Guru', 'Persentase Nilai Rapor PTS', 'guru/persentase_rapor_pts/' . $id_pembelajaran, 'solar:chart-2-bold');
+        $this->page_data['ptk'] = $ptk;
+        $this->page_data['daftar_wali'] = $daftar_wali;
+        $this->page_data['id_pembelajaran'] = $id_pembelajaran;
+        $this->page_data['pembelajaran'] = $progress['pembelajaran'];
+        $this->page_data['summary'] = $progress['summary'];
+        $this->page_data['rekap_mapel'] = $progress['rekap_mapel'];
+        $this->page_data['rekap_siswa'] = $progress['rekap_siswa'];
+        $this->page_data['is_wali'] = true;
+
+        $this->load->view('guru/persentase_rapor_pts', $this->page_data);
+    }
+
     public function simpan_rapor_wali_kelas($id_pembelajaran)
     {
         postAllowed();
@@ -1546,6 +1591,14 @@ class Guru extends MY_Controller
 
         $id_ptk = $ptk->id_ptk;
         $row = $this->db->get_where('ptk', ['id_ptk' => $id_ptk])->row();
+        if ($row && (empty($row->nomor_rekening) || empty($row->nama_bank)) && $this->db->table_exists('gaji_ptk_setting')) {
+            $gaji_setting = $this->db->get_where('gaji_ptk_setting', ['id_ptk' => $id_ptk])->row();
+            if ($gaji_setting) {
+                if (empty($row->nomor_rekening)) $row->nomor_rekening = $gaji_setting->nomor_rekening;
+                if (empty($row->nama_bank)) $row->nama_bank = $gaji_setting->nama_bank;
+                if (empty($row->atas_nama)) $row->atas_nama = $gaji_setting->atas_nama;
+            }
+        }
 
         $this->setPage('Portal Guru', 'Profil Saya', 'guru/profil', 'solar:user-circle-linear');
         $this->page_data['ptk'] = $ptk;
@@ -1608,6 +1661,9 @@ class Guru extends MY_Controller
             'kecamatan' => $this->wilayahName('reg_kecamatan', 'id_kec', post('kecamatan'), post('kecamatan')),
             'kelurahan_desa' => $this->wilayahName('reg_kelurahan', 'id_kel', post('kelurahan_desa'), post('kelurahan_desa')),
             'status_keaktifan' => $ptk->status_keaktifan,
+            'nama_bank' => post('nama_bank') !== null ? trim(post('nama_bank')) : null,
+            'nomor_rekening' => post('nomor_rekening') !== null ? trim(post('nomor_rekening')) : null,
+            'atas_nama' => post('atas_nama') !== null ? trim(post('atas_nama')) : null,
         ];
 
         $password = post('password');
@@ -1617,6 +1673,22 @@ class Guru extends MY_Controller
 
         $this->db->where('id_ptk', $ptk->id_ptk);
         $this->db->update('ptk', $data);
+
+        // Sinkronkan ke tabel gaji_ptk_setting jika ada
+        if ($this->db->table_exists('gaji_ptk_setting')) {
+            $gaji_setting = $this->db->get_where('gaji_ptk_setting', ['id_ptk' => $ptk->id_ptk])->row();
+            $rekening_data = [
+                'nama_bank'      => $data['nama_bank'],
+                'nomor_rekening' => $data['nomor_rekening'],
+                'atas_nama'      => $data['atas_nama'],
+            ];
+            if ($gaji_setting) {
+                $this->db->where('id_ptk', $ptk->id_ptk)->update('gaji_ptk_setting', $rekening_data);
+            } else if (!empty($data['nomor_rekening']) || !empty($data['nama_bank'])) {
+                $rekening_data['id_ptk'] = $ptk->id_ptk;
+                $this->db->insert('gaji_ptk_setting', $rekening_data);
+            }
+        }
 
         $this->session->set_flashdata('alert-type', 'success');
         $this->session->set_flashdata('alert', 'Profil PTK berhasil diperbarui');
@@ -1905,7 +1977,7 @@ class Guru extends MY_Controller
     private function normalizeNilai($value)
     {
         if ($value === null || $value === '') {
-            return null;
+            return 0;
         }
         $value = (float) str_replace(',', '.', (string) $value);
         return min(100, max(0, $value));
@@ -1913,15 +1985,15 @@ class Guru extends MY_Controller
 
     private function hitungRapor($harian, $psts, $psas, $setting)
     {
-        $total = 0;
-        $has_value = false;
-        foreach ([[$harian, $setting->persen_harian], [$psts, $setting->persen_psts], [$psas, $setting->persen_psas]] as $component) {
-            if ($component[0] !== null) {
-                $has_value = true;
-                $total += ((float) $component[0] * (float) $component[1]) / 100;
-            }
-        }
-        return $has_value ? round($total, 2) : null;
+        $harian = $harian !== null && $harian !== '' ? (float) $harian : 0;
+        $psts   = $psts !== null && $psts !== '' ? (float) $psts : 0;
+        $psas   = $psas !== null && $psas !== '' ? (float) $psas : 0;
+
+        $total = ($harian * (float) $setting->persen_harian) / 100
+               + ($psts * (float) $setting->persen_psts) / 100
+               + ($psas * (float) $setting->persen_psas) / 100;
+
+        return round($total, 2);
     }
 
     private function isSiswaInPembelajaran($id_pembelajaran, $id_siswa)

@@ -96,6 +96,15 @@ class Ptk extends MY_Controller
 		if (!$row) {
 			show_404();
 		}
+		// Fallback data rekening dari gaji_ptk_setting jika di tabel ptk belum terisi
+		if ((empty($row->nomor_rekening) || empty($row->nama_bank)) && $this->db->table_exists('gaji_ptk_setting')) {
+			$gaji_setting = $this->db->get_where('gaji_ptk_setting', ['id_ptk' => $id])->row();
+			if ($gaji_setting) {
+				if (empty($row->nomor_rekening)) $row->nomor_rekening = $gaji_setting->nomor_rekening;
+				if (empty($row->nama_bank)) $row->nama_bank = $gaji_setting->nama_bank;
+				if (empty($row->atas_nama)) $row->atas_nama = $gaji_setting->atas_nama;
+			}
+		}
 		$this->page_data['page']->title = 'PTK';
 		$this->page_data['page']->titleUrl = 'ptk/ptk';
 		$this->page_data['page']->subtitle = $row->nama_ptk;
@@ -698,6 +707,9 @@ class Ptk extends MY_Controller
 			'kecamatan' => ($kc = $this->db->get_where('reg_kecamatan', ['id_kec' => post('kecamatan')])->row()) ? $kc->nama : post('kecamatan'),
 			'kelurahan_desa' => ($kl = $this->db->get_where('reg_kelurahan', ['id_kel' => post('kelurahan_desa')])->row()) ? $kl->nama : post('kelurahan_desa'),
 			'status_keaktifan' => post('status_keaktifan'),
+			'nama_bank' => post('nama_bank') !== null ? trim(post('nama_bank')) : null,
+			'nomor_rekening' => post('nomor_rekening') !== null ? trim(post('nomor_rekening')) : null,
+			'atas_nama' => post('atas_nama') !== null ? trim(post('atas_nama')) : null,
 		];
 
 		if (!empty($_FILES['foto']['name'])) {
@@ -731,6 +743,22 @@ class Ptk extends MY_Controller
 
 		$this->db->where('id_ptk', $id);
 		if ($this->db->update($this->table, $data)) {
+			// Sinkronkan informasi rekening ke tabel gaji_ptk_setting jika ada
+			if ($this->db->table_exists('gaji_ptk_setting')) {
+				$gaji_setting = $this->db->get_where('gaji_ptk_setting', ['id_ptk' => $id])->row();
+				$rekening_data = [
+					'nama_bank'      => $data['nama_bank'],
+					'nomor_rekening' => $data['nomor_rekening'],
+					'atas_nama'      => $data['atas_nama'],
+				];
+				if ($gaji_setting) {
+					$this->db->where('id_ptk', $id)->update('gaji_ptk_setting', $rekening_data);
+				} else if (!empty($data['nomor_rekening']) || !empty($data['nama_bank'])) {
+					$rekening_data['id_ptk'] = $id;
+					$this->db->insert('gaji_ptk_setting', $rekening_data);
+				}
+			}
+
 			$old_pin = !empty($ptk->pin_fingerprint) ? intval($ptk->pin_fingerprint) : intval($ptk->niy);
 			$new_pin = !empty($data['pin_fingerprint']) ? intval($data['pin_fingerprint']) : intval($data['niy']);
 

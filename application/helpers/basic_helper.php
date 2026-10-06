@@ -11,7 +11,7 @@ if (! function_exists('get_app_version')) {
                 return 'MKDC V ' . $logs[0]['version'];
             }
         }
-        return 'MKDC V 2.0.4'; // Default Fallback
+        return 'MKDC V 2.0.5'; // Default Fallback
     }
 }
 

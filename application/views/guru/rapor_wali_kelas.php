@@ -80,9 +80,14 @@
                             <button type="submit" form="formRaporMassal" class="btn btn-sm btn-primary-600 d-inline-flex align-items-center gap-2">
                                 <iconify-icon icon="solar:diskette-bold" class="text-lg"></iconify-icon> Simpan Semua Perubahan
                             </button>
-                            <a href="<?php echo url('guru/cetak_rapor_pts/' . $id_pembelajaran . '/all'); ?>" target="_blank" class="btn btn-sm btn-success-600 d-inline-flex align-items-center gap-2 shadow-sm">
-                                <iconify-icon icon="solar:printer-bold" class="text-lg"></iconify-icon> Cetak Rapor 1 Kelas (Semua Siswa)
-                            </a>
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <a href="<?php echo url('guru/persentase_rapor_pts/' . $id_pembelajaran); ?>" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1">
+                                    <iconify-icon icon="solar:chart-2-bold" class="text-base"></iconify-icon> Persentase Pengisian Nilai
+                                </a>
+                                <a href="<?php echo url('guru/cetak_rapor_pts/' . $id_pembelajaran . '/all'); ?>" target="_blank" class="btn btn-sm btn-success-600 d-inline-flex align-items-center gap-2 shadow-sm">
+                                    <iconify-icon icon="solar:printer-bold" class="text-lg"></iconify-icon> Cetak Rapor 1 Kelas (Semua Siswa)
+                                </a>
+                            </div>
                         </div>
                     </div>
                     <div class="alert alert-info py-2 px-3 mt-3 mb-0 text-xs d-flex align-items-center gap-2">
