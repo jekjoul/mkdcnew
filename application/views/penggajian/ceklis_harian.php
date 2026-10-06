@@ -1,15 +1,11 @@
 <?php include viewPath('includes/header'); ?>
 
-<?php
-$active_tab = $this->input->get('tab') ?: 'kbm';
-?>
-
 <div class="dashboard-main-body">
     <!-- Breadcrumb & Flash Message -->
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-24">
         <div>
-            <h6 class="fw-semibold mb-0">Ceklis Jam Mengajar KBM</h6>
-            <span class="text-secondary-light text-sm">Ceklis Harian KBM Per Rombel, Guru Masuk, Status Mengajar, & Presensi Fingerprint</span>
+            <h6 class="fw-semibold mb-0">Ceklis Harian KBM</h6>
+            <span class="text-secondary-light text-sm">Ceklis KBM Rombel Harian, Guru Masuk, Status Mengajar, dan Inval</span>
         </div>
         <ul class="d-flex align-items-center gap-2">
             <li class="fw-medium">
@@ -19,7 +15,7 @@ $active_tab = $this->input->get('tab') ?: 'kbm';
                 </a>
             </li>
             <li>-</li>
-            <li class="fw-medium text-secondary-light">Ceklis KBM Harian</li>
+            <li class="fw-medium text-secondary-light">Ceklis Harian KBM</li>
         </ul>
     </div>
 
@@ -30,36 +26,10 @@ $active_tab = $this->input->get('tab') ?: 'kbm';
         </div>
     <?php endif; ?>
 
-    <!-- Navigasi Tab Utama -->
-    <div class="card border mb-20">
-        <div class="card-body p-2">
-            <ul class="nav nav-pills gap-2" id="ceklisTab" role="tablist">
-                <li class="nav-item" role="presentation">
-                    <a class="nav-link px-20 py-10 radius-8 <?php echo ($active_tab === 'kbm') ? 'active' : ''; ?>" href="<?php echo url('penggajian/ceklis_harian?tab=kbm&id_pembelajaran=' . $id_pembelajaran . '&tanggal=' . $tanggal); ?>">
-                        <iconify-icon icon="solar:book-bookmark-bold" class="me-1 text-lg"></iconify-icon>
-                        1. Ceklis Jam Mengajar KBM (Format Hari & Tanggal)
-                    </a>
-                </li>
-                <li class="nav-item" role="presentation">
-                    <a class="nav-link px-20 py-10 radius-8 <?php echo ($active_tab === 'kehadiran') ? 'active' : ''; ?>" href="<?php echo url('penggajian/ceklis_harian?tab=kehadiran&tanggal=' . $tanggal); ?>">
-                        <iconify-icon icon="solar:fingerprint-bold" class="me-1 text-lg"></iconify-icon>
-                        2. Kehadiran Fingerprint (Transport) & Literasi
-                    </a>
-                </li>
-            </ul>
-        </div>
-    </div>
-
-    <?php if ($active_tab === 'kbm'): ?>
-        <!-- ===================================================================
-             TAB 1: CEKLIS KBM PER ROMBEL DENGAN KOLOM HARI DAN TANGGAL
-             =================================================================== -->
-
-        <!-- Filter Rombel & Tanggal -->
-        <div class="card border mb-20 bg-neutral-100">
-            <div class="card-body p-3">
-                <form action="<?php echo url('penggajian/ceklis_harian'); ?>" method="GET" class="d-flex flex-wrap align-items-center justify-content-between gap-3">
-                    <input type="hidden" name="tab" value="kbm">
+    <!-- Filter Rombel & Tanggal -->
+    <div class="card border mb-20 bg-neutral-100">
+        <div class="card-body p-3">
+            <form action="<?php echo url('penggajian/ceklis_harian'); ?>" method="GET" class="d-flex flex-wrap align-items-center justify-content-between gap-3">
                     
                     <div class="d-flex flex-wrap align-items-center gap-3">
                         <div>
@@ -543,140 +513,6 @@ $active_tab = $this->input->get('tab') ?: 'kbm';
 
         <?php endif; ?>
 
-    <?php else: ?>
-        <!-- ===================================================================
-             TAB 2: KEHADIRAN FINGERPRINT (TRANSPORT) & LITERASI HARIAN
-             =================================================================== -->
-        <div class="card border mb-24 bg-neutral-100">
-            <div class="card-body p-3">
-                <form action="<?php echo url('penggajian/ceklis_harian'); ?>" method="GET" class="d-flex flex-wrap align-items-center justify-content-between gap-3">
-                    <input type="hidden" name="tab" value="kehadiran">
-                    <input type="hidden" name="id_pembelajaran" value="<?php echo $id_pembelajaran; ?>">
-                    <div class="d-flex flex-wrap align-items-center gap-3">
-                        <label class="fw-bold text-dark mb-0 d-flex align-items-center gap-2">
-                            <iconify-icon icon="solar:calendar-bold" class="text-primary-600 text-xl"></iconify-icon>
-                            Pilih Tanggal Presensi:
-                        </label>
-                        <input type="date" name="tanggal" class="form-control form-control-sm w-auto" value="<?php echo $tanggal; ?>" onchange="this.form.submit()">
-                        <button type="submit" class="btn btn-sm btn-primary-600 radius-4 px-16">
-                            Tampilkan
-                        </button>
-                        <span class="badge bg-primary-100 text-primary-600 fs-13 px-12 py-6 radius-4">
-                            Hari: <strong><?php echo $hari; ?></strong> (<?php echo date('d M Y', strtotime($tanggal)); ?>)
-                        </span>
-                    </div>
-                </form>
-            </div>
-        </div>
-
-        <div class="card basic-data-table border">
-            <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-3 bg-neutral-100">
-                <div>
-                    <h6 class="text-dark mb-0">Kehadiran Fingerprint & Ceklis Literasi Hari <?php echo $hari; ?>, <?php echo date('d-m-Y', strtotime($tanggal)); ?></h6>
-                    <span class="text-xs text-muted">Honor transport guru & pegawai otomatis ditarik dari hasil scan mesin fingerprint.</span>
-                </div>
-                <div class="d-flex gap-2">
-                    <button type="button" class="btn btn-sm btn-outline-primary radius-4 px-12" onclick="setAllLiterasi(true)">
-                        <iconify-icon icon="solar:check-circle-bold"></iconify-icon> Centang Semua Literasi
-                    </button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary radius-4 px-12" onclick="setAllLiterasi(false)">
-                        <iconify-icon icon="solar:close-circle-bold"></iconify-icon> Hapus Semua Literasi
-                    </button>
-                </div>
-            </div>
-            <div class="card-body">
-                <form action="<?php echo url('penggajian/ceklis_harian_simpan'); ?>" method="POST">
-                    <input type="hidden" name="tanggal" value="<?php echo $tanggal; ?>">
-                    <input type="hidden" name="id_pembelajaran" value="<?php echo $id_pembelajaran; ?>">
-                    <input type="hidden" name="tab_type" value="kehadiran">
-
-                    <div class="table-responsive mb-4">
-                        <table class="table bordered-table align-middle mb-0">
-                            <thead class="bg-neutral-200">
-                                <tr>
-                                    <th width="50" class="text-center">No</th>
-                                    <th>Nama PTK</th>
-                                    <th>Penugasan</th>
-                                    <th>Status Fingerprint Hari Ini</th>
-                                    <th width="180" class="text-center">Honor Transport</th>
-                                    <th width="180" class="text-center">Honor Literasi</th>
-                                    <th>Catatan Kehadiran</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php $no = 1; foreach ($kehadiran_ptk as $idx => $p): ?>
-                                    <tr>
-                                        <td class="text-center"><?php echo $no++; ?></td>
-                                        <td>
-                                            <input type="hidden" name="kehadiran[<?php echo $idx; ?>][id_ptk]" value="<?php echo $p->id_ptk; ?>">
-                                            <strong class="text-dark"><?php echo html_escape($p->nama_ptk); ?></strong>
-                                            <div class="text-xs text-muted">NIY: <?php echo html_escape($p->niy ?: '-'); ?></div>
-                                        </td>
-                                        <td>
-                                            <span class="badge bg-<?php echo ($p->penugasan === 'TAS') ? 'warning' : 'info'; ?>-100 text-<?php echo ($p->penugasan === 'TAS') ? 'warning' : 'info'; ?>-600">
-                                                <?php echo html_escape($p->penugasan); ?>
-                                            </span>
-                                        </td>
-                                        <td>
-                                            <?php if ($p->has_fingerprint && $p->info_fingerprint): ?>
-                                                <div class="d-flex align-items-center gap-2">
-                                                    <span class="badge bg-success-100 text-success-600 px-8 py-4">
-                                                        <iconify-icon icon="solar:check-circle-bold" class="me-1"></iconify-icon>
-                                                        Terdeteksi Scan (<?php echo $p->info_fingerprint['total_tap']; ?>x Tap)
-                                                    </span>
-                                                    <span class="text-xs text-muted">
-                                                        Masuk: <?php echo $p->info_fingerprint['jam_masuk']; ?> | Keluar: <?php echo $p->info_fingerprint['jam_keluar']; ?>
-                                                    </span>
-                                                </div>
-                                            <?php else: ?>
-                                                <span class="badge bg-neutral-200 text-secondary-light px-8 py-4">
-                                                    <iconify-icon icon="solar:close-circle-bold" class="me-1"></iconify-icon>
-                                                    Tidak Ada Rekaman Scan
-                                                </span>
-                                            <?php endif; ?>
-                                        </td>
-                                        <td class="text-center">
-                                            <div class="form-check d-inline-block text-start">
-                                                <input class="form-check-input transport-check" type="checkbox" name="kehadiran[<?php echo $idx; ?>][hadir_transport]" value="1" id="tr_<?php echo $idx; ?>" <?php echo ($p->hadir_transport == 1) ? 'checked' : ''; ?>>
-                                                <label class="form-check-label fw-semibold text-sm" for="tr_<?php echo $idx; ?>">
-                                                    Dapat Transport
-                                                </label>
-                                            </div>
-                                        </td>
-                                        <td class="text-center">
-                                            <div class="form-check d-inline-block text-start">
-                                                <input class="form-check-input literasi-check" type="checkbox" name="kehadiran[<?php echo $idx; ?>][hadir_literasi]" value="1" id="lit_<?php echo $idx; ?>" <?php echo ($p->hadir_literasi == 1) ? 'checked' : ''; ?>>
-                                                <label class="form-check-label fw-semibold text-sm" for="lit_<?php echo $idx; ?>">
-                                                    Ikut Literasi (Rp <?php echo number_format($tarif['rate_literasi_default'], 0, ',', '.'); ?>)
-                                                </label>
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <input type="text" name="kehadiran[<?php echo $idx; ?>][catatan]" class="form-control form-control-sm" placeholder="Catatan opsional" value="<?php echo html_escape($p->catatan); ?>">
-                                        </td>
-                                    </tr>
-                                <?php endforeach; ?>
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <div class="d-flex align-items-center justify-content-between p-3 bg-neutral-100 radius-8 border">
-                        <div>
-                            <span class="text-secondary-light text-sm">
-                                <iconify-icon icon="solar:info-circle-bold" class="me-1"></iconify-icon>
-                                Data kehadiran ini akan langsung terakumulasi pada penggajian bulanan dan laporan realtime guru & pegawai.
-                            </span>
-                        </div>
-                        <button type="submit" class="btn btn-primary-600 px-24 py-10 radius-8 d-flex align-items-center gap-2">
-                            <iconify-icon icon="solar:diskette-bold" class="text-lg"></iconify-icon>
-                            Simpan Kehadiran Transport & Literasi
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    <?php endif; ?>
-
 </div>
 
 <!-- CSS Khusus Tabel Desktop & Card Mobile Ceklis KBM -->
@@ -835,12 +671,6 @@ function prepareKbmSubmit() {
         });
     }
     return true;
-}
-
-function setAllLiterasi(checked) {
-    document.querySelectorAll('.literasi-check').forEach(function(chk) {
-        chk.checked = checked;
-    });
 }
 </script>
 

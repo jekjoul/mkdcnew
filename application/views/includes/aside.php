@@ -851,7 +851,15 @@
                                 <li>
                                     <a href="<?php echo url('penggajian/ceklis_harian') ?>">
                                         <i class="ri-circle-fill circle-icon"></i>
-                                        Ceklis Harian KBM & Presensi
+                                        Ceklis Harian KBM
+                                    </a>
+                                </li>
+                            <?php endif; ?>
+                            <?php if (hasPermissions('penggajian_transport_piket_literasi') || hasPermissions('penggajian_ceklis')): ?>
+                                <li>
+                                    <a href="<?php echo url('penggajian/transport_piket_literasi') ?>">
+                                        <i class="ri-circle-fill circle-icon"></i>
+                                        Transport, Piket & Literasi
                                     </a>
                                 </li>
                             <?php endif; ?>

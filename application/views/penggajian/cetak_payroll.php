@@ -438,7 +438,7 @@
                         foreach ($slips_transfer as $s): 
                             $honor_kbm = (float)$s->honor_jam_hadir + (float)$s->honor_jam_titip_asli + (float)$s->honor_jam_pengganti_titip + (float)$s->honor_jam_pengganti_penuh;
                             $tunjangan = (float)$s->total_tunjangan_rutin + (float)$s->total_tunjangan_insidental;
-                            $honor_dan_tunjangan = (float)$s->gaji_pokok + $honor_kbm + (float)$s->honor_transport + (float)$s->honor_literasi + $tunjangan;
+                            $honor_dan_tunjangan = (float)$s->gaji_pokok + $honor_kbm + (float)$s->honor_transport + (float)($s->honor_piket ?? 0) + (float)$s->honor_literasi + $tunjangan;
                             $bersih    = (float)$s->gaji_bersih;
 
                             $sum_tf_honor_tunjangan += $honor_dan_tunjangan;
@@ -611,7 +611,7 @@
                         foreach ($slips_tunai as $s): 
                             $honor_kbm = (float)$s->honor_jam_hadir + (float)$s->honor_jam_titip_asli + (float)$s->honor_jam_pengganti_titip + (float)$s->honor_jam_pengganti_penuh;
                             $tunjangan = (float)$s->total_tunjangan_rutin + (float)$s->total_tunjangan_insidental;
-                            $honor_dan_tunjangan = (float)$s->gaji_pokok + $honor_kbm + (float)$s->honor_transport + (float)$s->honor_literasi + $tunjangan;
+                            $honor_dan_tunjangan = (float)$s->gaji_pokok + $honor_kbm + (float)$s->honor_transport + (float)($s->honor_piket ?? 0) + (float)$s->honor_literasi + $tunjangan;
                             $bersih    = (float)$s->gaji_bersih;
 
                             $sum_tn_honor_tunjangan += $honor_dan_tunjangan;

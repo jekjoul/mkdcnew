@@ -204,6 +204,22 @@ class Penggajian extends MY_Controller
         redirect('penggajian/periode_detail/' . $id_periode);
     }
 
+    public function update_piket_slip()
+    {
+        $id_periode       = (int)$this->input->post('id_periode');
+        $id_slip          = (int)$this->input->post('id_slip');
+        $total_hari_piket = (int)$this->input->post('total_hari_piket');
+
+        if ($id_slip > 0) {
+            $this->gaji_model->update_piket_slip($id_slip, $total_hari_piket);
+            $this->session->set_flashdata('alert_type', 'success');
+            $this->session->set_flashdata('alert', 'Jumlah hari piket berhasil diperbarui!');
+            $this->session->set_flashdata('open_slip_id', $id_slip);
+        }
+
+        redirect('penggajian/periode_detail/' . $id_periode);
+    }
+
     public function update_literasi_slip()
     {
         $id_periode          = (int)$this->input->post('id_periode');
@@ -221,15 +237,14 @@ class Penggajian extends MY_Controller
     }
 
     // =========================================================================
-    // 2. CEKLIS MANUAL HARIAN KBM PER ROMBEL & KEHADIRAN (FINGERPRINT + LITERASI)
+    // 2. CEKLIS MANUAL HARIAN KBM PER ROMBEL
     // =========================================================================
     public function ceklis_harian()
     {
-        $tab = $this->input->get('tab') ?: 'kbm';
         $tanggal = $this->input->get('tanggal') ?: date('Y-m-d');
 
-        $this->page_data['page']->title = 'Ceklis Jam Mengajar KBM';
-        $this->page_data['page']->subtitle = 'Ceklis KBM Rombel Harian, Guru Masuk, Status Mengajar, & Presensi Fingerprint';
+        $this->page_data['page']->title = 'Ceklis Harian KBM';
+        $this->page_data['page']->subtitle = 'Ceklis KBM Rombel Harian, Guru Masuk, Status Mengajar, dan Inval';
         $this->page_data['page']->icon = 'solar:calendar-check-bold';
 
         $rombel_list = $this->gaji_model->get_all_rombel_pembelajaran($tanggal);
@@ -279,9 +294,6 @@ class Penggajian extends MY_Controller
         $data['all_ptk']         = $this->gaji_model->get_all_ptk_active();
         $data['tarif']           = $this->gaji_model->get_pengaturan();
 
-        // Data Kehadiran Fingerprint & Literasi Harian (Tab 2)
-        $data['kehadiran_ptk']   = $this->gaji_model->get_ceklis_kehadiran_by_date($tanggal);
-
         $this->load->view('penggajian/ceklis_harian', $data);
     }
 
@@ -319,25 +331,61 @@ class Penggajian extends MY_Controller
         $tanggal         = $this->input->post('tanggal');
         $user_id         = logged('id');
 
-        if ($tab_type === 'kbm') {
-            $kbm_rows = $this->input->post('kbm') ?: [];
-            $this->gaji_model->save_ceklis_kbm_batch($tanggal, $kbm_rows, $user_id);
-
-            $this->session->set_flashdata('alert_type', 'success');
-            $this->session->set_flashdata('alert', 'Ceklis KBM tanggal ' . date('d-m-Y', strtotime($tanggal)) . ' berhasil disimpan!');
-            
-            redirect('penggajian/ceklis_harian?tab=kbm&id_pembelajaran=' . $id_pembelajaran . '&tanggal=' . $tanggal);
-            return;
-        } elseif ($tab_type === 'kehadiran') {
+        if ($tab_type === 'kehadiran') {
             $items = $this->input->post('kehadiran') ?: [];
             $this->gaji_model->save_ceklis_kehadiran_batch($tanggal, $items);
             $this->session->set_flashdata('alert_type', 'success');
-            $this->session->set_flashdata('alert', 'Ceklis kehadiran transport & literasi tanggal ' . date('d-m-Y', strtotime($tanggal)) . ' berhasil disimpan!');
-            redirect('penggajian/ceklis_harian?tanggal=' . $tanggal . '&tab=kehadiran');
+            $this->session->set_flashdata('alert', 'Ceklis Transport, Piket & Literasi tanggal ' . date('d-m-Y', strtotime($tanggal)) . ' berhasil disimpan!');
+            redirect('penggajian/transport_piket_literasi?tanggal=' . $tanggal);
             return;
         }
 
-        redirect('penggajian/ceklis_harian');
+        $kbm_rows = $this->input->post('kbm') ?: [];
+        $this->gaji_model->save_ceklis_kbm_batch($tanggal, $kbm_rows, $user_id);
+
+        $this->session->set_flashdata('alert_type', 'success');
+        $this->session->set_flashdata('alert', 'Ceklis KBM tanggal ' . date('d-m-Y', strtotime($tanggal)) . ' berhasil disimpan!');
+        
+        redirect('penggajian/ceklis_harian?id_pembelajaran=' . $id_pembelajaran . '&tanggal=' . $tanggal);
+    }
+
+    // =========================================================================
+    // 2b. CEKLIS TRANSPORT, PIKET & LITERASI HARIAN PTK
+    // =========================================================================
+    public function transport_piket_literasi()
+    {
+        if (!hasPermissions('penggajian_transport_piket_literasi') && !hasPermissions('penggajian_ceklis')) {
+            $this->session->set_flashdata('alert_type', 'danger');
+            $this->session->set_flashdata('alert', 'Anda tidak memiliki hak akses ke halaman Transport, Piket & Literasi.');
+            redirect('penggajian');
+            return;
+        }
+
+        $tanggal = $this->input->get('tanggal') ?: date('Y-m-d');
+
+        $this->page_data['page']->title = 'Transport, Piket & Literasi';
+        $this->page_data['page']->subtitle = 'Ceklis Harian Kehadiran Transport Fingerprint, Petugas Piket, & Literasi PTK';
+        $this->page_data['page']->icon = 'solar:calendar-check-bold';
+
+        $data['tanggal']       = $tanggal;
+        $data['hari']          = $this->gaji_model->get_nama_hari_indonesia($tanggal);
+        $data['tarif']         = $this->gaji_model->get_pengaturan();
+        $data['kehadiran_ptk'] = $this->gaji_model->get_ceklis_kehadiran_by_date($tanggal);
+
+        $this->load->view('penggajian/transport_piket_literasi', $data);
+    }
+
+    public function transport_piket_literasi_simpan()
+    {
+        postAllowed();
+        $tanggal = $this->input->post('tanggal');
+        $items   = $this->input->post('kehadiran') ?: [];
+
+        $this->gaji_model->save_ceklis_kehadiran_batch($tanggal, $items);
+
+        $this->session->set_flashdata('alert_type', 'success');
+        $this->session->set_flashdata('alert', 'Ceklis Transport, Piket & Literasi tanggal ' . date('d-m-Y', strtotime($tanggal)) . ' berhasil disimpan!');
+        redirect('penggajian/transport_piket_literasi?tanggal=' . $tanggal);
     }
 
     // =========================================================================
@@ -437,8 +485,9 @@ class Penggajian extends MY_Controller
             'rate_jam_titip_pengganti_ponpes' => $this->input->post('rate_jam_titip_pengganti_ponpes') ?: ($rate_hadir_ponpes / 2),
             'rate_jam_inval_penuh_ponpes'     => $this->input->post('rate_jam_inval_penuh_ponpes') ?: $rate_hadir_ponpes,
 
-            // Transport & Literasi
+            // Transport, Piket & Literasi
             'rate_transport_default'          => $this->input->post('rate_transport_default'),
+            'rate_piket_default'              => $this->input->post('rate_piket_default') ?: 7000,
             'rate_literasi_default'           => $this->input->post('rate_literasi_default'),
         ];
 

@@ -183,9 +183,9 @@
 
                         <!-- Pengaturan Transport & Literasi -->
                         <div class="border radius-8 p-16 mb-4">
-                            <h6 class="text-sm fw-bold text-dark mb-3 border-bottom pb-2">Tarif Kehadiran Transport & Literasi</h6>
+                            <h6 class="text-sm fw-bold text-dark mb-3 border-bottom pb-2">Tarif Kehadiran Transport, Piket & Literasi</h6>
                             <div class="row">
-                                <div class="col-md-6 mb-3">
+                                <div class="col-md-4 mb-3">
                                     <label class="form-label fw-semibold text-xs">
                                         Honor Transport Kehadiran Default (Rp / Hari)
                                     </label>
@@ -196,7 +196,18 @@
                                     <span class="text-xs text-muted">Dihitung otomatis dari presensi fingerprint.</span>
                                 </div>
 
-                                <div class="col-md-6 mb-3">
+                                <div class="col-md-4 mb-3">
+                                    <label class="form-label fw-semibold text-xs">
+                                        Honor Petugas Piket (Rp / Hari)
+                                    </label>
+                                    <div class="input-group input-group-sm">
+                                        <span class="input-group-text">Rp</span>
+                                        <input type="number" name="rate_piket_default" class="form-control" value="<?php echo (float)($tarif['rate_piket_default'] ?? 7000); ?>" required min="0">
+                                    </div>
+                                    <span class="text-xs text-muted">Honor ceklis piket harian seluruh guru & TAS.</span>
+                                </div>
+
+                                <div class="col-md-4 mb-3">
                                     <label class="form-label fw-semibold text-xs">
                                         Honor Kegiatan Literasi (Rp / Sesi)
                                     </label>

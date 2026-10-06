@@ -348,7 +348,7 @@
                         <?php endif; ?>
                     <?php endif; ?>
 
-                    <!-- 7. Honor Transport Kehadiran (hanya jika > 0) -->
+                    <!-- Honor Transport Kehadiran (hanya jika > 0) -->
                     <?php if ((int)$slip->total_hari_transport > 0 && (float)$slip->honor_transport > 0): ?>
                         <tr>
                             <td class="text-center"><?php echo $no++; ?></td>
@@ -356,6 +356,17 @@
                             <td class="text-center"><?php echo $slip->total_hari_transport; ?> Hari</td>
                             <td class="text-end">Rp <?php echo number_format((float)$slip->rate_transport, 0, ',', '.'); ?></td>
                             <td class="text-end fw-semibold">Rp <?php echo number_format((float)$slip->honor_transport, 0, ',', '.'); ?></td>
+                        </tr>
+                    <?php endif; ?>
+
+                    <!-- Honor Petugas Piket (hanya jika > 0) -->
+                    <?php if (!empty($slip->total_hari_piket) && (int)$slip->total_hari_piket > 0 && (float)$slip->honor_piket > 0): ?>
+                        <tr>
+                            <td class="text-center"><?php echo $no++; ?></td>
+                            <td><strong>Honor Petugas Piket</strong></td>
+                            <td class="text-center"><?php echo $slip->total_hari_piket; ?> Hari</td>
+                            <td class="text-end">Rp <?php echo number_format((float)$slip->rate_piket, 0, ',', '.'); ?></td>
+                            <td class="text-end fw-semibold">Rp <?php echo number_format((float)$slip->honor_piket, 0, ',', '.'); ?></td>
                         </tr>
                     <?php endif; ?>
 

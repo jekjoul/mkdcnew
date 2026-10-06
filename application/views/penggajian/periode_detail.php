@@ -113,7 +113,7 @@
                         <?php $no = 1; foreach ($slip_list as $s): ?>
                             <?php
                             $total_honor_kbm = (float)$s->honor_jam_hadir + (float)$s->honor_jam_titip_asli + (float)$s->honor_jam_pengganti_titip + (float)$s->honor_jam_pengganti_penuh;
-                            $total_penerimaan = (float)$s->gaji_pokok + $total_honor_kbm + (float)$s->honor_transport + (float)$s->honor_literasi + (float)$s->total_tunjangan_rutin + (float)$s->total_tunjangan_insidental;
+                            $total_penerimaan = (float)$s->gaji_pokok + $total_honor_kbm + (float)$s->honor_transport + (float)($s->honor_piket ?? 0) + (float)$s->honor_literasi + (float)$s->total_tunjangan_rutin + (float)$s->total_tunjangan_insidental;
                             ?>
                             <tr>
                                 <td><?php echo $no++; ?></td>
@@ -172,7 +172,7 @@
                 <?php $idx = 1; foreach ($slip_list as $s): ?>
                     <?php
                     $total_honor_kbm = (float)$s->honor_jam_hadir + (float)$s->honor_jam_titip_asli + (float)$s->honor_jam_pengganti_titip + (float)$s->honor_jam_pengganti_penuh;
-                    $total_penerimaan = (float)$s->gaji_pokok + $total_honor_kbm + (float)$s->honor_transport + (float)$s->honor_literasi + (float)$s->total_tunjangan_rutin + (float)$s->total_tunjangan_insidental;
+                    $total_penerimaan = (float)$s->gaji_pokok + $total_honor_kbm + (float)$s->honor_transport + (float)($s->honor_piket ?? 0) + (float)$s->honor_literasi + (float)$s->total_tunjangan_rutin + (float)$s->total_tunjangan_insidental;
                     ?>
                     <div class="accordion-item border radius-8 mb-12 overflow-hidden shadow-xs">
                         <h2 class="accordion-header" id="headingSlip<?php echo $s->id_slip; ?>">
@@ -461,36 +461,62 @@
                     </div>
                 </div>
 
-                <!-- 2. KEGIATAN LITERASI -->
+                <!-- 2. PENYESUAIAN PETUGAS PIKET & LITERASI -->
                 <div class="p-16 radius-8 bg-neutral-100 border border-neutral-300 mb-24">
-                    <div class="d-flex align-items-center justify-content-between mb-12">
-                        <span class="fw-bold text-dark text-sm text-uppercase d-flex align-items-center gap-1">
-                            <iconify-icon icon="solar:book-bookmark-bold" class="text-primary-600 text-base"></iconify-icon>
-                            2. Kegiatan Literasi
-                        </span>
-                    </div>
-                    <form action="<?php echo url('penggajian/update_literasi_slip'); ?>" method="POST" class="d-flex flex-wrap align-items-center justify-content-between gap-3">
-                        <input type="hidden" name="id_periode" value="<?php echo $periode->id_periode; ?>">
-                        <input type="hidden" name="id_slip" id="literasi_form_id_slip" value="">
-                        
-                        <div>
-                            <span class="fw-semibold text-dark text-sm d-block">Input Jumlah Kegiatan Literasi</span>
-                            <span class="text-xs text-muted">Isi atau sesuaikan jumlah hari/kegiatan literasi yang diikuti pegawai ini dalam periode penggajian</span>
+                    <div class="row g-3">
+                        <div class="col-md-6 border-end">
+                            <div class="d-flex align-items-center justify-content-between mb-12">
+                                <span class="fw-bold text-dark text-sm text-uppercase d-flex align-items-center gap-1">
+                                    <iconify-icon icon="solar:shield-user-bold" class="text-warning-600 text-base"></iconify-icon>
+                                    Kehadiran Piket
+                                </span>
+                            </div>
+                            <form action="<?php echo url('penggajian/update_piket_slip'); ?>" method="POST" class="d-flex flex-column gap-2">
+                                <input type="hidden" name="id_periode" value="<?php echo $periode->id_periode; ?>">
+                                <input type="hidden" name="id_slip" id="piket_form_id_slip" value="">
+                                
+                                <div class="d-flex align-items-center gap-2">
+                                    <div class="input-group input-group-sm" style="max-width: 220px;">
+                                        <span class="input-group-text bg-white text-dark fw-semibold">Piket:</span>
+                                        <input type="number" name="total_hari_piket" id="piket_input_total_hari" class="form-control text-center fw-bold" min="0" value="0" placeholder="0" required oninput="calcPiketTotalLive()">
+                                        <span class="input-group-text bg-white">Hari</span>
+                                    </div>
+                                    <button type="submit" class="btn btn-sm btn-warning-600 radius-4 d-flex align-items-center gap-1 shadow-sm">
+                                        <iconify-icon icon="solar:diskette-bold"></iconify-icon> Simpan
+                                    </button>
+                                </div>
+                                <div class="text-xs text-muted" id="piket_info_rate">
+                                    * Rate Piket: <strong>Rp 0 / Hari</strong> (Total: <span id="piket_info_total" class="fw-bold text-warning-700">Rp 0</span>)
+                                </div>
+                            </form>
                         </div>
 
-                        <div class="d-flex align-items-center gap-2">
-                            <div class="input-group input-group-sm" style="width: 240px;">
-                                <span class="input-group-text bg-white text-dark fw-semibold">Literasi:</span>
-                                <input type="number" name="total_hari_literasi" id="literasi_input_total_hari" class="form-control text-center fw-bold" min="0" value="0" placeholder="0" required oninput="calcLiterasiTotalLive()">
-                                <span class="input-group-text bg-white">Hari/Keg</span>
+                        <div class="col-md-6">
+                            <div class="d-flex align-items-center justify-content-between mb-12">
+                                <span class="fw-bold text-dark text-sm text-uppercase d-flex align-items-center gap-1">
+                                    <iconify-icon icon="solar:book-bookmark-bold" class="text-primary-600 text-base"></iconify-icon>
+                                    Kegiatan Literasi
+                                </span>
                             </div>
-                            <button type="submit" class="btn btn-sm btn-primary-600 radius-4 d-flex align-items-center gap-1 shadow-sm">
-                                <iconify-icon icon="solar:diskette-bold"></iconify-icon> Simpan Literasi
-                            </button>
+                            <form action="<?php echo url('penggajian/update_literasi_slip'); ?>" method="POST" class="d-flex flex-column gap-2">
+                                <input type="hidden" name="id_periode" value="<?php echo $periode->id_periode; ?>">
+                                <input type="hidden" name="id_slip" id="literasi_form_id_slip" value="">
+                                
+                                <div class="d-flex align-items-center gap-2">
+                                    <div class="input-group input-group-sm" style="max-width: 220px;">
+                                        <span class="input-group-text bg-white text-dark fw-semibold">Literasi:</span>
+                                        <input type="number" name="total_hari_literasi" id="literasi_input_total_hari" class="form-control text-center fw-bold" min="0" value="0" placeholder="0" required oninput="calcLiterasiTotalLive()">
+                                        <span class="input-group-text bg-white">Hari</span>
+                                    </div>
+                                    <button type="submit" class="btn btn-sm btn-primary-600 radius-4 d-flex align-items-center gap-1 shadow-sm">
+                                        <iconify-icon icon="solar:diskette-bold"></iconify-icon> Simpan
+                                    </button>
+                                </div>
+                                <div class="text-xs text-muted" id="literasi_info_rate">
+                                    * Rate Literasi: <strong>Rp 0 / Hari</strong> (Total: <span id="literasi_info_total" class="fw-bold text-success-600">Rp 0</span>)
+                                </div>
+                            </form>
                         </div>
-                    </form>
-                    <div class="text-xs text-muted mt-2 ms-1" id="literasi_info_rate">
-                        * Rate Honor Literasi: <strong>Rp 0 / Hari</strong> (Total Honor Literasi: <span id="literasi_info_total" class="fw-bold text-success-600">Rp 0</span>)
                     </div>
                 </div>
 
@@ -743,6 +769,9 @@ foreach ($slip_list as $s) {
         'total_hari_transport'       => (int)$s->total_hari_transport,
         'rate_transport'             => (float)$s->rate_transport,
         'honor_transport'            => (float)$s->honor_transport,
+        'total_hari_piket'           => (int)($s->total_hari_piket ?? 0),
+        'rate_piket'                 => (float)($s->rate_piket ?? 7000),
+        'honor_piket'                => (float)($s->honor_piket ?? 0),
         'total_hari_literasi'        => (int)$s->total_hari_literasi,
         'rate_literasi'              => (float)$s->rate_literasi,
         'honor_literasi'             => (float)$s->honor_literasi,
@@ -778,6 +807,18 @@ function escapeHtml(text) {
         .replace(/'/g, "&#039;");
 }
 
+function calcPiketTotalLive() {
+    var inpPk = document.getElementById('piket_input_total_hari');
+    if (!inpPk) return;
+    var rate = parseFloat(inpPk.dataset.rate || 7000);
+    var hari = parseInt(inpPk.value || 0);
+    if (isNaN(hari) || hari < 0) hari = 0;
+    var tot = hari * rate;
+    document.getElementById('piket_info_rate').innerHTML = 
+        '* Tarif Rate Piket: <strong>' + formatRupiah(rate) + ' / Hari</strong> ' +
+        '(Total: <span class="fw-bold text-warning-700">' + formatRupiah(tot) + '</span>)';
+}
+
 function calcLiterasiTotalLive() {
     var inpLit = document.getElementById('literasi_input_total_hari');
     if (!inpLit) return;
@@ -800,6 +841,13 @@ function openDetailModal(idSlip) {
     // Set header info
     document.getElementById('rincian_id_slip').value = slip.id_slip;
     document.getElementById('modalRincianTitle').innerText = 'Rincian Penerimaan: ' + slip.nama_lengkap;
+
+    // Set form input khusus piket
+    document.getElementById('piket_form_id_slip').value = slip.id_slip;
+    var inpPk = document.getElementById('piket_input_total_hari');
+    inpPk.value = slip.total_hari_piket || 0;
+    inpPk.dataset.rate = slip.rate_piket || 7000;
+    calcPiketTotalLive();
 
     // Set form input khusus literasi
     document.getElementById('literasi_form_id_slip').value = slip.id_slip;
@@ -882,6 +930,15 @@ function openDetailModal(idSlip) {
         '<td>' + slip.total_hari_transport + ' Hari Tap Fingerprint x ' + formatRupiah(slip.rate_transport) + '</td>' +
         '<td class="text-end fw-semibold text-dark">' + formatRupiah(slip.honor_transport) + '</td>' +
         '</tr>';
+
+    // Honor Petugas Piket
+    if (slip.total_hari_piket > 0 || slip.honor_piket > 0) {
+        htmlSumber += '<tr>' +
+            '<td><strong>Honor Petugas Piket</strong></td>' +
+            '<td>' + slip.total_hari_piket + ' Hari Piket x ' + formatRupiah(slip.rate_piket) + '</td>' +
+            '<td class="text-end fw-semibold text-dark">' + formatRupiah(slip.honor_piket) + '</td>' +
+            '</tr>';
+    }
 
     // Honor Literasi
     if (slip.total_hari_literasi > 0 || slip.honor_literasi > 0) {

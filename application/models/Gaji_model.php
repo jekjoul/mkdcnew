@@ -39,9 +39,10 @@ class Gaji_model extends CI_Model
             'rate_jam_titip_pengganti_ponpes' => 2500,
             'rate_jam_inval_penuh_ponpes'     => 5000,
 
-            // Transport & Literasi
+            // Transport, Piket & Literasi
             'rate_transport_default'   => 10000,
             'rate_literasi_default'    => 7000,
+            'rate_piket_default'       => 7000,
         ];
 
         $query = $this->db->get('gaji_pengaturan');
@@ -1165,12 +1166,14 @@ class Gaji_model extends CI_Model
             if (isset($saved_map[$p->id_ptk])) {
                 $item->is_saved        = true;
                 $item->hadir_transport = (int)$saved_map[$p->id_ptk]->hadir_transport;
+                $item->hadir_piket     = (int)($saved_map[$p->id_ptk]->hadir_piket ?? 0);
                 $item->hadir_literasi  = (int)$saved_map[$p->id_ptk]->hadir_literasi;
                 $item->catatan         = $saved_map[$p->id_ptk]->catatan;
             } else {
                 $item->is_saved        = false;
                 // Otomatis centang transport jika ada fingerprint
                 $item->hadir_transport = $item->has_fingerprint ? 1 : 0;
+                $item->hadir_piket     = 0;
                 $item->hadir_literasi  = 0;
                 $item->catatan         = '';
             }
@@ -1186,6 +1189,7 @@ class Gaji_model extends CI_Model
         foreach ($data_rows as $row) {
             $id_ptk    = (int)($row['id_ptk'] ?? 0);
             $transport = !empty($row['hadir_transport']) ? 1 : 0;
+            $piket     = !empty($row['hadir_piket']) ? 1 : 0;
             $literasi  = !empty($row['hadir_literasi']) ? 1 : 0;
             $catatan   = $row['catatan'] ?? null;
 
@@ -1195,6 +1199,7 @@ class Gaji_model extends CI_Model
                 'tanggal'         => $tanggal,
                 'id_ptk'          => $id_ptk,
                 'hadir_transport' => $transport,
+                'hadir_piket'     => $piket,
                 'hadir_literasi'  => $literasi,
                 'catatan'         => $catatan
             ];
@@ -1231,6 +1236,7 @@ class Gaji_model extends CI_Model
                           ? (float)$ptk->rate_transport
                           : (float)$tarif['rate_transport_default'];
         $rate_literasi  = (float)$tarif['rate_literasi_default'];
+        $rate_piket     = (float)($tarif['rate_piket_default'] ?? 7000);
 
         // 1. Tarik log KBM di mana PTK sebagai Guru Asli
         $this->db->select('c.*, m.nama_mapel, r.nama_rombel, pb.id_lembaga, l.nama_lembaga_singkat, l.bentuk_pendidikan, p_pengganti.nama_ptk as nama_pengganti, p_pengganti.penugasan as penugasan_pengganti');
@@ -1279,12 +1285,13 @@ class Gaji_model extends CI_Model
             $item = new stdClass();
             $item->tanggal         = $sc->tanggal;
             $item->hadir_transport = 1;
+            $item->hadir_piket     = 0;
             $item->hadir_literasi  = 0;
             $item->catatan         = 'Fingerprint: ' . $sc->jam_masuk . ($sc->jam_keluar != $sc->jam_masuk ? ' s/d ' . $sc->jam_keluar : '') . ' (' . $sc->total_tap . ' tap)';
             $kehadiran_map[$sc->tanggal] = $item;
         }
 
-        // Gabungkan juga presensi_override jika ada status khusus
+        // 3b. Periksa jika ada override presensi pada tanggal tersebut
         $this->db->from('presensi_override');
         $this->db->where('tipe_user', 'ptk');
         $this->db->where('id_user', $id_ptk);
@@ -1292,13 +1299,14 @@ class Gaji_model extends CI_Model
         $overrides = $this->db->get()->result();
 
         foreach ($overrides as $ov) {
-            if ($ov->status === 'Hadir' || $ov->status === 'Dinas Luar') {
+            if ($ov->status === 'Hadir') {
                 if (!isset($kehadiran_map[$ov->tanggal])) {
                     $item = new stdClass();
                     $item->tanggal         = $ov->tanggal;
                     $item->hadir_transport = 1;
+                    $item->hadir_piket     = 0;
                     $item->hadir_literasi  = 0;
-                    $item->catatan         = $ov->status . ($ov->keterangan ? ': ' . $ov->keterangan : '');
+                    $item->catatan         = 'Dispensasi Hadir: ' . $ov->keterangan;
                     $kehadiran_map[$ov->tanggal] = $item;
                 }
             } else {
@@ -1307,7 +1315,7 @@ class Gaji_model extends CI_Model
             }
         }
 
-        // 4. Tarik Ceklis Literasi (dari gaji_ceklis_harian_kehadiran)
+        // 4. Tarik Ceklis Piket & Literasi (dari gaji_ceklis_harian_kehadiran)
         $this->db->from('gaji_ceklis_harian_kehadiran');
         $this->db->where('id_ptk', $id_ptk);
         $this->db->where("tanggal BETWEEN '$start_date' AND '$end_date'");
@@ -1315,17 +1323,19 @@ class Gaji_model extends CI_Model
 
         foreach ($ceklis_kehadiran_rows as $ck) {
             if (isset($kehadiran_map[$ck->tanggal])) {
+                $kehadiran_map[$ck->tanggal]->hadir_piket    = (int)($ck->hadir_piket ?? 0);
                 $kehadiran_map[$ck->tanggal]->hadir_literasi = (int)$ck->hadir_literasi;
                 if (!empty($ck->catatan)) {
                     $kehadiran_map[$ck->tanggal]->catatan .= ' | ' . $ck->catatan;
                 }
             } else {
-                if ($ck->hadir_literasi == 1) {
+                if ($ck->hadir_literasi == 1 || (!empty($ck->hadir_piket) && $ck->hadir_piket == 1)) {
                     $item = new stdClass();
                     $item->tanggal         = $ck->tanggal;
                     $item->hadir_transport = 0;
-                    $item->hadir_literasi  = 1;
-                    $item->catatan         = $ck->catatan ?: 'Literasi';
+                    $item->hadir_piket     = (int)($ck->hadir_piket ?? 0);
+                    $item->hadir_literasi  = (int)$ck->hadir_literasi;
+                    $item->catatan         = $ck->catatan ?: ($item->hadir_piket ? 'Piket' : 'Literasi');
                     $kehadiran_map[$ck->tanggal] = $item;
                 }
             }
@@ -1390,13 +1400,16 @@ class Gaji_model extends CI_Model
         }
 
         $tot_hari_transport = 0;
+        $tot_hari_piket     = 0;
         $tot_hari_literasi  = 0;
         foreach ($kehadiran_map as $kr) {
             if ($kr->hadir_transport == 1) $tot_hari_transport++;
+            if (!empty($kr->hadir_piket) && $kr->hadir_piket == 1) $tot_hari_piket++;
             if ($kr->hadir_literasi == 1)  $tot_hari_literasi++;
         }
 
         $honor_transport = $tot_hari_transport * $rate_transport;
+        $honor_piket     = $tot_hari_piket * $rate_piket;
         $honor_literasi  = $tot_hari_literasi * $rate_literasi;
 
         $gaji_pokok = (float)$ptk->gaji_pokok;
@@ -1406,7 +1419,7 @@ class Gaji_model extends CI_Model
             $tot_tunjangan_rutin += (float)$tr->nominal;
         }
 
-        $estimasi_total = $gaji_pokok + $honor_jam_hadir + $honor_jam_titip_asli + $honor_pengganti_titip + $honor_pengganti_penuh + $honor_transport + $honor_literasi + $tot_tunjangan_rutin;
+        $estimasi_total = $gaji_pokok + $honor_jam_hadir + $honor_jam_titip_asli + $honor_pengganti_titip + $honor_pengganti_penuh + $honor_transport + $honor_piket + $honor_literasi + $tot_tunjangan_rutin;
 
         $kbm_components = $this->build_kbm_components($kbm_per_lembaga);
 
@@ -1417,6 +1430,7 @@ class Gaji_model extends CI_Model
             'start_date'              => $start_date,
             'end_date'                => $end_date,
             'rate_transport'          => $rate_transport,
+            'rate_piket'              => $rate_piket,
             'rate_literasi'           => $rate_literasi,
             'tarif_global'            => $tarif,
             'tot_jam_hadir'           => $tot_jam_hadir,
@@ -1429,6 +1443,8 @@ class Gaji_model extends CI_Model
             'honor_pengganti_penuh'   => $honor_pengganti_penuh,
             'tot_hari_transport'      => $tot_hari_transport,
             'honor_transport'         => $honor_transport,
+            'tot_hari_piket'          => $tot_hari_piket,
+            'honor_piket'             => $honor_piket,
             'tot_hari_literasi'       => $tot_hari_literasi,
             'honor_literasi'          => $honor_literasi,
             'gaji_pokok'              => $gaji_pokok,
@@ -1794,6 +1810,9 @@ class Gaji_model extends CI_Model
                 'total_hari_transport'      => $rt['tot_hari_transport'],
                 'rate_transport'            => $rt['rate_transport'],
                 'honor_transport'           => $rt['honor_transport'],
+                'total_hari_piket'          => $rt['tot_hari_piket'],
+                'rate_piket'                => $rt['rate_piket'],
+                'honor_piket'               => $rt['honor_piket'],
                 'total_hari_literasi'       => $rt['tot_hari_literasi'],
                 'rate_literasi'             => $rt['rate_literasi'],
                 'honor_literasi'            => $rt['honor_literasi'],
@@ -2109,7 +2128,7 @@ class Gaji_model extends CI_Model
         }
 
         $pendapatan_kbm = (float)$slip->honor_jam_hadir + (float)$slip->honor_jam_titip_asli + (float)$slip->honor_jam_pengganti_titip + (float)$slip->honor_jam_pengganti_penuh;
-        $pendapatan_kehadiran = (float)$slip->honor_transport + (float)$slip->honor_literasi;
+        $pendapatan_kehadiran = (float)$slip->honor_transport + (float)($slip->honor_piket ?? 0) + (float)$slip->honor_literasi;
         $gaji_pokok = (float)$slip->gaji_pokok;
 
         $gaji_bersih = $gaji_pokok + $pendapatan_kbm + $pendapatan_kehadiran + $tot_rutin + $tot_insidental - $tot_potongan;
@@ -2129,6 +2148,30 @@ class Gaji_model extends CI_Model
             'updated_at'        => date('Y-m-d H:i:s')
         ]);
 
+        return true;
+    }
+
+    public function update_piket_slip($id_slip, $total_hari_piket)
+    {
+        $slip = $this->db->get_where('gaji_slip', ['id_slip' => (int)$id_slip])->row();
+        if (!$slip) return false;
+
+        $tot_hari = max(0, (int)$total_hari_piket);
+        $rate_piket = (float)($slip->rate_piket ?? 0);
+        if ($rate_piket <= 0) {
+            $tarif = $this->get_pengaturan();
+            $rate_piket = (float)($tarif->rate_piket_default ?? 7000);
+        }
+        $honor_piket = $tot_hari * $rate_piket;
+
+        $this->db->where('id_slip', (int)$id_slip)->update('gaji_slip', [
+            'total_hari_piket' => $tot_hari,
+            'rate_piket'       => $rate_piket,
+            'honor_piket'      => $honor_piket,
+            'updated_at'       => date('Y-m-d H:i:s')
+        ]);
+
+        $this->recalculate_single_slip($id_slip);
         return true;
     }
 
