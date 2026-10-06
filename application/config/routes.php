@@ -58,5 +58,11 @@ $route['translate_uri_dashes'] = FALSE;
 // Halaman Offline (Tidak Ada Koneksi Internet)
 $route['offline'] = 'errors/offline';
 
+// Dashboard Kepala Sekolah
+$route['kepala_sekolah'] = 'kepala_sekolah/index';
+$route['kepala_sekolah/kontroling_guru'] = 'kepala_sekolah/kontroling_guru';
+$route['kepala_sekolah/kontroling_siswa'] = 'kepala_sekolah/kontroling_siswa';
+$route['kepala_sekolah/grafik'] = 'kepala_sekolah/grafik';
+
 // [AdminLTE]
 // $route['adminlte/(:any)'] = 'adminlte/main/$1';

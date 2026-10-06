@@ -101,13 +101,18 @@ class MY_Controller extends CI_Controller {
 			$segment1 = $this->uri->segment(1);
 			$segment2 = $this->uri->segment(2);
 
-			// Jika terdeteksi mengakses root / atau dashboard, redirect langsung ke Dashboard Guru
+			// Jika terdeteksi mengakses root / atau dashboard, redirect sesuai role/izin
 			if (empty($segment1) || $segment1 === 'dashboard') {
+				if (hasPermissions('menu_kepala_sekolah')) {
+					redirect('kepala_sekolah', 'refresh');
+					return;
+				}
 				redirect('guru', 'refresh');
 				return;
 			}
 
 			$allowed_segments = [
+				'kepala_sekolah',
 				'guru', 
 				'profile', 
 				'ekstrakurikuler', 

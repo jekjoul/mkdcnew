@@ -236,6 +236,51 @@
 
             <?php endif; ?>
 
+                <!-- MENU KHUSUS KEPALA SEKOLAH -->
+                <?php if (hasPermissions('menu_kepala_sekolah')): ?>
+                    <li class="sidebar-menu-group-title">Menu Kepala Sekolah</li>
+                    <li class="dropdown menu-theme-teal">
+                        <a href="javascript:void(0)">
+                            <span class="menu-icon-box"><iconify-icon icon="solar:square-academic-cap-2-bold-duotone"></iconify-icon></span>
+                            <span>Kepala Sekolah</span>
+                        </a>
+                        <ul class="sidebar-submenu">
+                            <?php if (hasPermissions('menu_kepala_sekolah')): ?>
+                                <li>
+                                    <a href="<?php echo url('kepala_sekolah') ?>">
+                                        <i class="ri-circle-fill circle-icon"></i>
+                                        Dashboard Kepala Sekolah
+                                    </a>
+                                </li>
+                            <?php endif; ?>
+                            <?php if (hasPermissions('kepala_sekolah_kontrol_guru')): ?>
+                                <li>
+                                    <a href="<?php echo url('kepala_sekolah/kontroling_guru') ?>">
+                                        <i class="ri-circle-fill circle-icon"></i>
+                                        Kontroling Guru
+                                    </a>
+                                </li>
+                            <?php endif; ?>
+                            <?php if (hasPermissions('kepala_sekolah_kontrol_siswa')): ?>
+                                <li>
+                                    <a href="<?php echo url('kepala_sekolah/kontroling_siswa') ?>">
+                                        <i class="ri-circle-fill circle-icon"></i>
+                                        Kontroling Siswa
+                                    </a>
+                                </li>
+                            <?php endif; ?>
+                            <?php if (hasPermissions('kepala_sekolah_grafik')): ?>
+                                <li>
+                                    <a href="<?php echo url('kepala_sekolah/grafik') ?>">
+                                        <i class="ri-circle-fill circle-icon"></i>
+                                        Grafik & Statistik
+                                    </a>
+                                </li>
+                            <?php endif; ?>
+                        </ul>
+                    </li>
+                <?php endif; ?>
+
                 <!-- 1. DASHBOARD ADMIN (ABU-ABU) -->
                 <?php if ($is_admin_aside): ?>
                     <?php if (hasPermissions('menu_dashboard')): ?>
