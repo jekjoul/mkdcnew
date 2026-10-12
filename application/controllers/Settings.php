@@ -225,6 +225,245 @@ class Settings extends MY_Controller {
 		redirect('settings/feature_settings');
 	}
 
+	/**
+	 * Halaman Pengaturan Sentralisasi Google Drive Sekolah
+	 */
+	public function google_drive()
+	{
+		ifPermissions('general_settings');
+
+		$this->page_data['page']->submenu = 'google_drive';
+		$this->load->library('GoogleDrive_Helper');
+
+		$active_ta = $this->db->get_where('pembelajaran_tahun_pelajaran', ['status' => 'Aktif'])->row();
+		$this->page_data['active_ta'] = $active_ta;
+
+		$this->page_data['central_enabled'] = setting('google_drive_central_enabled') !== '0';
+		$this->page_data['root_folder_name'] = setting('google_drive_school_root_folder_name') ?: 'Datacenter Jangan dihapus';
+		$this->page_data['root_folder_id'] = setting('google_drive_school_root_folder_id');
+		$this->page_data['school_email'] = setting('google_drive_school_account_email');
+		$this->page_data['refresh_token'] = setting('google_drive_school_refresh_token');
+		$this->page_data['access_token'] = setting('google_drive_school_access_token');
+		$this->page_data['token_expires_at'] = setting('google_drive_school_token_expires_at');
+
+		$this->page_data['is_connected'] = !empty($this->page_data['refresh_token']) || !empty($this->page_data['access_token']);
+		$this->page_data['token_valid'] = $this->googledrive_helper->isTokenValid();
+
+		$this->load->view('settings/google_drive', $this->page_data);
+	}
+
+	/**
+	 * Simpan Perubahan Pengaturan Google Drive Sekolah
+	 */
+	public function google_drive_update()
+	{
+		ifPermissions('general_settings');
+		postAllowed();
+
+		$central_enabled = post('google_drive_central_enabled') ? '1' : '0';
+		$root_folder_name = trim(post('google_drive_school_root_folder_name'));
+		if (empty($root_folder_name)) {
+			$root_folder_name = 'Datacenter Jangan dihapus';
+		}
+
+		$this->settings_model->updateByKey('google_drive_central_enabled', $central_enabled);
+		$this->settings_model->updateByKey('google_drive_school_root_folder_name', $root_folder_name);
+
+		// Jika admin menginput refresh token atau email secara manual
+		$manual_refresh_token = trim(post('google_drive_school_refresh_token'));
+		if ($manual_refresh_token !== '') {
+			$this->settings_model->updateByKey('google_drive_school_refresh_token', $manual_refresh_token);
+		}
+
+		$manual_email = trim(post('google_drive_school_account_email'));
+		if ($manual_email !== '') {
+			$this->settings_model->updateByKey('google_drive_school_account_email', $manual_email);
+		}
+
+		$this->session->set_flashdata('alert-type', 'success');
+		$this->session->set_flashdata('alert', 'Pengaturan Google Drive Sekolah berhasil disimpan.');
+
+		$this->activity_model->add("Google Drive School Settings Updated by User: #" . logged('id'));
+
+		redirect('settings/google_drive');
+	}
+
+	/**
+	 * Mulai Alur OAuth 2.0 untuk Menghubungkan Google Drive Sekolah
+	 */
+	public function google_drive_connect()
+	{
+		ifPermissions('general_settings');
+
+		$this->load->config('google_oauth');
+		$client_id = setting('google_client_id') ? setting('google_client_id') : $this->config->item('google_oauth_client_id');
+		$client_secret = setting('google_client_secret');
+
+		if (empty($client_id) || empty($client_secret)) {
+			$this->session->set_flashdata('alert-type', 'danger');
+			$this->session->set_flashdata('alert', 'Google Client ID dan Client Secret belum dikonfigurasi. Harap atur di menu Pengaturan API terlebih dahulu.');
+			redirect('settings/google_drive');
+			return;
+		}
+
+		$state = bin2hex(random_bytes(16));
+		$this->session->set_userdata('google_drive_school_oauth_state', $state);
+
+		$redirect_uri = site_url('settings/google_drive_callback');
+
+		$params = [
+			'client_id' => $client_id,
+			'redirect_uri' => $redirect_uri,
+			'response_type' => 'code',
+			'scope' => 'https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/userinfo.email openid',
+			'access_type' => 'offline',
+			'prompt' => 'consent select_account',
+			'state' => $state
+		];
+
+		$auth_url = 'https://accounts.google.com/o/oauth2/v2/auth?' . http_build_query($params);
+		redirect($auth_url);
+	}
+
+	/**
+	 * Callback OAuth 2.0 setelah Admin Login Akun Google Sekolah
+	 */
+	public function google_drive_callback()
+	{
+		ifPermissions('general_settings');
+
+		$state = $this->input->get('state', true);
+		$code = $this->input->get('code', true);
+		$error = $this->input->get('error', true);
+
+		$saved_state = $this->session->userdata('google_drive_school_oauth_state');
+		$this->session->unset_userdata('google_drive_school_oauth_state');
+
+		if ($error || !$code || empty($state) || $state !== $saved_state) {
+			$this->session->set_flashdata('alert-type', 'danger');
+			$this->session->set_flashdata('alert', 'Otorisasi Google Drive Sekolah dibatalkan atau sesi tidak valid. Error: ' . ($error ?: 'Invalid State'));
+			redirect('settings/google_drive');
+			return;
+		}
+
+		$this->load->config('google_oauth');
+		$client_id = setting('google_client_id') ? setting('google_client_id') : $this->config->item('google_oauth_client_id');
+		$client_secret = setting('google_client_secret');
+		$redirect_uri = site_url('settings/google_drive_callback');
+
+		// Exchange code with Google
+		$ch = curl_init('https://oauth2.googleapis.com/token');
+		curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+		curl_setopt($ch, CURLOPT_POST, true);
+		curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query([
+			'code' => $code,
+			'client_id' => $client_id,
+			'client_secret' => $client_secret,
+			'redirect_uri' => $redirect_uri,
+			'grant_type' => 'authorization_code'
+		]));
+		curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/x-www-form-urlencoded']);
+		curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+		curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+		curl_setopt($ch, CURLOPT_TIMEOUT, 25);
+		$output = curl_exec($ch);
+		curl_close($ch);
+
+		$res = $output ? json_decode($output, true) : null;
+		if (!$res || empty($res['access_token'])) {
+			$err_msg = isset($res['error_description']) ? $res['error_description'] : (isset($res['error']) ? $res['error'] : 'Gagal menukarkan kode otorisasi.');
+			$this->session->set_flashdata('alert-type', 'danger');
+			$this->session->set_flashdata('alert', 'Gagal menghubungkan Google Drive Sekolah: ' . $err_msg);
+			redirect('settings/google_drive');
+			return;
+		}
+
+		// Simpan access token & expiration
+		$access_token = $res['access_token'];
+		$expires_in = isset($res['expires_in']) ? (int)$res['expires_in'] : 3600;
+		$expires_at = time() + $expires_in;
+
+		$this->settings_model->updateByKey('google_drive_school_access_token', $access_token);
+		$this->settings_model->updateByKey('google_drive_school_token_expires_at', (string)$expires_at);
+
+		if (!empty($res['refresh_token'])) {
+			$this->settings_model->updateByKey('google_drive_school_refresh_token', $res['refresh_token']);
+		}
+
+		// Ambil email akun Google yang terhubung
+		$ch = curl_init('https://openidconnect.googleapis.com/v1/userinfo');
+		curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+		curl_setopt($ch, CURLOPT_HTTPHEADER, ['Authorization: Bearer ' . $access_token]);
+		curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+		curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+		curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+		$userinfo_raw = curl_exec($ch);
+		curl_close($ch);
+
+		$userinfo = $userinfo_raw ? json_decode($userinfo_raw, true) : null;
+		if ($userinfo && !empty($userinfo['email'])) {
+			$this->settings_model->updateByKey('google_drive_school_account_email', $userinfo['email']);
+		}
+
+		// Otomatis buat dan inisialisasi folder "Datacenter Jangan dihapus / [tahun_pelajaran]"
+		$this->load->library('GoogleDrive_Helper');
+		$init_folder = $this->googledrive_helper->ensureFolderStructure($access_token);
+
+		$msg = 'Akun Google Drive Sekolah berhasil terhubung.';
+		if ($init_folder['success']) {
+			$msg .= ' Struktur folder "' . html_escape($init_folder['root_folder_name']) . ' / ' . html_escape($init_folder['tahun_pelajaran']) . '" berhasil dibuat/diverifikasi di Google Drive.';
+		}
+
+		$this->session->set_flashdata('alert-type', 'success');
+		$this->session->set_flashdata('alert', $msg);
+
+		$this->activity_model->add("Google Drive School Connected by User: #" . logged('id'));
+
+		redirect('settings/google_drive');
+	}
+
+	/**
+	 * Putuskan Koneksi Google Drive Sekolah
+	 */
+	public function google_drive_disconnect()
+	{
+		ifPermissions('general_settings');
+
+		$this->settings_model->updateByKey('google_drive_school_refresh_token', '');
+		$this->settings_model->updateByKey('google_drive_school_access_token', '');
+		$this->settings_model->updateByKey('google_drive_school_token_expires_at', '');
+		$this->settings_model->updateByKey('google_drive_school_account_email', '');
+		$this->settings_model->updateByKey('google_drive_school_root_folder_id', '');
+
+		$this->session->set_flashdata('alert-type', 'warning');
+		$this->session->set_flashdata('alert', 'Koneksi akun Google Drive Sekolah telah diputuskan.');
+
+		$this->activity_model->add("Google Drive School Disconnected by User: #" . logged('id'));
+
+		redirect('settings/google_drive');
+	}
+
+	/**
+	 * Tes Sinkronisasi dan Buat Folder Struktur di Google Drive
+	 */
+	public function google_drive_test_folder()
+	{
+		ifPermissions('general_settings');
+
+		$this->load->library('GoogleDrive_Helper');
+		$res = $this->googledrive_helper->ensureFolderStructure();
+
+		if ($res['success']) {
+			$this->session->set_flashdata('alert-type', 'success');
+			$this->session->set_flashdata('alert', 'Sinkronisasi berhasil! Folder "' . html_escape($res['root_folder_name']) . '" dan sub-folder Tahun Pelajaran "' . html_escape($res['tahun_pelajaran']) . '" aktif di Google Drive (Folder ID: ' . $res['sub_folder_id'] . ').');
+		} else {
+			$this->session->set_flashdata('alert-type', 'danger');
+			$this->session->set_flashdata('alert', 'Gagal memverifikasi folder Google Drive: ' . $res['error']);
+		}
+
+		redirect('settings/google_drive');
+	}
+
 }
 
 /* End of file Settings.php */

@@ -523,7 +523,7 @@ class Kepanitiaan_model extends MY_Model
             m.nama_mapel, m.mapel_singkat,
             r.nama_rombel, t.nama_tingkat, t.tingkat_angka,
             l.id_lembaga, l.nama_lembaga, l.nama_lembaga_singkat,
-            pp.id_perangkat, pp.file_kisi_sts, pp.file_soal_sts, pp.file_kisi_sas, pp.file_soal_sas');
+            pp.id_perangkat, pp.file_kisi_sts, pp.kisi_sts_drive_file_id, pp.file_soal_sts, pp.soal_sts_drive_file_id, pp.file_kisi_sas, pp.kisi_sas_drive_file_id, pp.file_soal_sas, pp.soal_sas_drive_file_id');
         $this->db->from('pembelajaran_mapel pm');
         $this->db->join('pembelajaran p', 'p.id_pembelajaran = pm.id_pembelajaran');
         $this->db->join('ptk', 'ptk.id_ptk = pm.id_ptk');
@@ -551,13 +551,17 @@ class Kepanitiaan_model extends MY_Model
             if ($sub_jenis_ujian === 'sas') {
                 $row->file_kisi = $row->file_kisi_sas;
                 $row->file_soal = $row->file_soal_sas;
+                $row->kisi_drive_file_id = $row->kisi_sas_drive_file_id;
+                $row->soal_drive_file_id = $row->soal_sas_drive_file_id;
             } else {
                 // Default ke sts
                 $row->file_kisi = $row->file_kisi_sts;
                 $row->file_soal = $row->file_soal_sts;
+                $row->kisi_drive_file_id = $row->kisi_sts_drive_file_id;
+                $row->soal_drive_file_id = $row->soal_sts_drive_file_id;
             }
-            $row->has_kisi = !empty($row->file_kisi);
-            $row->has_soal = !empty($row->file_soal);
+            $row->has_kisi = !empty($row->file_kisi) || !empty($row->kisi_drive_file_id);
+            $row->has_soal = !empty($row->file_soal) || !empty($row->soal_drive_file_id);
             $row->is_lengkap = ($row->has_kisi && $row->has_soal);
         }
 

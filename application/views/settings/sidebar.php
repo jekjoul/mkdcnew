@@ -20,6 +20,10 @@ defined('BASEPATH') or exit('No direct script access allowed'); ?>
     <?php endif ?>
 
     <?php if (hasPermissions('general_settings')): ?>
+      <a class="list-group-item list-group-item-action <?php echo ($page->submenu == 'google_drive') ? 'active' : '' ?>" href="<?php echo url('settings/google_drive') ?>">Google Drive Sekolah</a>
+    <?php endif ?>
+
+    <?php if (hasPermissions('general_settings')): ?>
       <a class="list-group-item list-group-item-action <?php echo ($page->submenu == 'feature_settings') ? 'active' : '' ?>" href="<?php echo url('settings/feature_settings') ?>">Pengaturan Fitur</a>
     <?php endif ?>
 

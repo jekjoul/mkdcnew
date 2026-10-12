@@ -533,7 +533,10 @@ $persen_dokumen = $total_target_dok > 0 ? round(($target_dok_terpenuhi / $total_
                                                 </td>
                                                 <td class="text-center">
                                                     <?php if ($iu->has_kisi): ?>
-                                                        <a href="<?php echo url('uploads/perangkat_pembelajaran/' . $iu->file_kisi); ?>" target="_blank" class="btn btn-sm btn-success-100 text-success-700 radius-6 px-12 py-6 d-inline-flex align-items-center gap-1">
+                                                        <?php 
+                                                            $kisi_url = !empty($iu->kisi_drive_file_id) ? "https://drive.google.com/file/d/{$iu->kisi_drive_file_id}/view" : url('uploads/perangkat_pembelajaran/' . $iu->file_kisi);
+                                                        ?>
+                                                        <a href="<?php echo $kisi_url; ?>" target="_blank" class="btn btn-sm btn-success-100 text-success-700 radius-6 px-12 py-6 d-inline-flex align-items-center gap-1">
                                                             <iconify-icon icon="solar:eye-bold" class="text-base"></iconify-icon>
                                                             <span>Lihat Kisi</span>
                                                         </a>
@@ -545,7 +548,10 @@ $persen_dokumen = $total_target_dok > 0 ? round(($target_dok_terpenuhi / $total_
                                                 </td>
                                                 <td class="text-center">
                                                     <?php if ($iu->has_soal): ?>
-                                                        <a href="<?php echo url('uploads/perangkat_pembelajaran/' . $iu->file_soal); ?>" target="_blank" class="btn btn-sm btn-primary-100 text-primary-700 radius-6 px-12 py-6 d-inline-flex align-items-center gap-1">
+                                                        <?php 
+                                                            $soal_url = !empty($iu->soal_drive_file_id) ? "https://drive.google.com/file/d/{$iu->soal_drive_file_id}/view" : url('uploads/perangkat_pembelajaran/' . $iu->file_soal);
+                                                        ?>
+                                                        <a href="<?php echo $soal_url; ?>" target="_blank" class="btn btn-sm btn-primary-100 text-primary-700 radius-6 px-12 py-6 d-inline-flex align-items-center gap-1">
                                                             <iconify-icon icon="solar:document-bold" class="text-base"></iconify-icon>
                                                             <span>Lihat Soal</span>
                                                         </a>

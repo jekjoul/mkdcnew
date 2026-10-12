@@ -7,7 +7,7 @@ class GoogleDrive_Helper
 
     public function __construct()
     {
-        $this->CI =& get_instance();
+        $this->CI = get_instance();
     }
 
     /**
@@ -28,13 +28,65 @@ class GoogleDrive_Helper
     }
 
     /**
+     * Refresh School Google Drive access token using refresh token
+     */
+    public function refreshSchoolAccessToken()
+    {
+        $this->CI->load->config('google_oauth');
+        $this->CI->load->model('settings_model');
+
+        $client_id = setting('google_client_id') ? setting('google_client_id') : $this->CI->config->item('google_oauth_client_id');
+        $client_secret = setting('google_client_secret');
+        $refresh_token = setting('google_drive_school_refresh_token');
+
+        if (empty($client_id) || empty($client_secret) || empty($refresh_token)) {
+            return null;
+        }
+
+        $ch = curl_init('https://oauth2.googleapis.com/token');
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query([
+            'client_id' => $client_id,
+            'client_secret' => $client_secret,
+            'refresh_token' => $refresh_token,
+            'grant_type' => 'refresh_token'
+        ]));
+        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/x-www-form-urlencoded']);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 20);
+
+        $output = curl_exec($ch);
+        curl_close($ch);
+
+        if (!$output) {
+            return null;
+        }
+
+        $res = json_decode($output, true);
+        if (!empty($res['access_token'])) {
+            $new_token = $res['access_token'];
+            $expires_in = isset($res['expires_in']) ? (int)$res['expires_in'] : 3600;
+            $expires_at = time() + $expires_in;
+
+            $this->CI->settings_model->updateByKey('google_drive_school_access_token', $new_token);
+            $this->CI->settings_model->updateByKey('google_drive_school_token_expires_at', (string)$expires_at);
+
+            return $new_token;
+        }
+
+        return null;
+    }
+
+    /**
      * Create a Google Doc from HTML content directly and upload to Google Drive
      */
-    public function createGoogleDocFromHtml($filename, $html)
+    public function createGoogleDocFromHtml($filename, $html, $tahun_pelajaran = null)
     {
         $accessToken = $this->getAccessToken();
         if (!$accessToken) {
-            return ['error' => 'Google Drive tidak terhubung. Silakan login menggunakan akun Google Anda terlebih dahulu.'];
+            return ['error' => 'Google Drive tidak terhubung. Silakan hubungkan Akun Google Drive Sekolah di Pengaturan Sistem.'];
         }
 
         $clean_name = $filename;
@@ -50,7 +102,7 @@ class GoogleDrive_Helper
         $tempPath = sys_get_temp_dir() . '/' . uniqid('gdoc_') . '_' . preg_replace('/[^a-zA-Z0-9_\-\.]/', '', $clean_name);
         file_put_contents($tempPath, $word_html);
 
-        $res = $this->uploadFile($tempPath, $clean_name, 'application/msword', true);
+        $res = $this->uploadFile($tempPath, $clean_name, 'application/msword', true, $tahun_pelajaran);
 
         if (is_file($tempPath)) {
             @unlink($tempPath);
@@ -68,7 +120,16 @@ class GoogleDrive_Helper
         if (empty($token)) {
             return 0;
         }
-        $expires_at = $this->CI->session->userdata('google_token_expires_at');
+
+        $central_enabled = setting('google_drive_central_enabled');
+        if ($central_enabled !== '0' && setting('google_drive_school_refresh_token')) {
+            return 86400;
+        }
+
+        $expires_at = (int)setting('google_drive_school_token_expires_at');
+        if (empty($expires_at)) {
+            $expires_at = $this->CI->session->userdata('google_token_expires_at');
+        }
         if (empty($expires_at)) {
             return 3600;
         }
@@ -76,42 +137,61 @@ class GoogleDrive_Helper
     }
 
     /**
-     * Get or refresh Access Token using OAuth Client Credentials
+     * Get or refresh Access Token: Prioritas Akun Sekolah Terpusat, Fallback ke Sesi Pengguna
      */
     public function getAccessToken()
     {
         $this->CI->load->config('google_oauth');
-        
-        $client_id = setting('google_client_id') ? setting('google_client_id') : $this->CI->config->item('google_oauth_client_id');
-        
-        if (empty($client_id)) {
-            return null;
+
+        // 1. Prioritaskan Akun Google Drive Sekolah Terpusat
+        $central_enabled = setting('google_drive_central_enabled');
+        $school_refresh_token = setting('google_drive_school_refresh_token');
+        $school_access_token = setting('google_drive_school_access_token');
+        $school_expires_at = (int)setting('google_drive_school_token_expires_at');
+
+        if ($central_enabled !== '0' && (!empty($school_refresh_token) || !empty($school_access_token))) {
+            // Jika access token sekolah masih valid (> 60 detik buffer)
+            if (!empty($school_access_token) && ($school_expires_at > (time() + 60))) {
+                return $school_access_token;
+            }
+
+            // Jika ada refresh token sekolah, perbarui token secara otomatis
+            if (!empty($school_refresh_token)) {
+                $refreshed = $this->refreshSchoolAccessToken();
+                if ($refreshed) {
+                    return $refreshed;
+                }
+            }
+
+            // Fallback jika belum kedaluwarsa penuh
+            if (!empty($school_access_token) && ($school_expires_at > time())) {
+                return $school_access_token;
+            }
         }
 
-        $access_token = $this->CI->session->userdata('google_access_token');
-        if (empty($access_token)) {
-            return null;
+        // 2. Fallback: Gunakan Sesi Pengguna Lokal (jika ada)
+        $user_access_token = $this->CI->session->userdata('google_access_token');
+        if (!empty($user_access_token)) {
+            $user_expires_at = $this->CI->session->userdata('google_token_expires_at');
+            if (!empty($user_expires_at) && time() >= ($user_expires_at - 30)) {
+                $this->CI->session->unset_userdata('google_access_token');
+                $this->CI->session->unset_userdata('google_token_expires_at');
+                return null;
+            }
+            return $user_access_token;
         }
 
-        // Check expiration time (with 30-second safety buffer)
-        $expires_at = $this->CI->session->userdata('google_token_expires_at');
-        if (!empty($expires_at) && time() >= ($expires_at - 30)) {
-            $this->CI->session->unset_userdata('google_access_token');
-            $this->CI->session->unset_userdata('google_token_expires_at');
-            return null;
-        }
-
-        return $access_token;
+        return null;
     }
 
     /**
      * Upload local file to Google Drive and convert to Google Doc/Sheet if requested
      */
-    public function uploadFile($filepath, $filename, $mimeType, $convertToGoogleDoc = true)
+    public function uploadFile($filepath, $filename, $mimeType, $convertToGoogleDoc = true, $tahun_pelajaran = null)
     {
         $accessToken = $this->getAccessToken();
         if (!$accessToken) {
-            return ['error' => 'Google Drive tidak terhubung. Silakan login menggunakan akun Google Anda terlebih dahulu.'];
+            return ['error' => 'Google Drive tidak terhubung. Silakan hubungkan Akun Google Drive Sekolah di Pengaturan Sistem.'];
         }
 
         // Map mime type to Google Docs format
@@ -124,11 +204,17 @@ class GoogleDrive_Helper
             }
         }
 
-        // Get or Create Parent Folder ID
-        $folderId = $this->getOrCreateFolderId($accessToken);
+        // Dapatkan / Buat Subfolder Tahun Pelajaran di dalam folder "Datacenter Jangan dihapus"
+        $folderId = $this->getOrCreateFolderId($accessToken, $tahun_pelajaran);
+
+        // Standarisasi nama file di Google Drive: jika dikonversi ke Google Doc/Sheet, hilangkan ekstensi ganda
+        $driveFileName = $filename;
+        if ($targetMime) {
+            $driveFileName = preg_replace('/\.(docx|xlsx|doc|xls)$/i', '', $filename);
+        }
 
         $metadata = [
-            'name' => $filename
+            'name' => $driveFileName
         ];
         if ($targetMime) {
             $metadata['mimeType'] = $targetMime;
@@ -233,13 +319,60 @@ class GoogleDrive_Helper
     }
 
     /**
-     * Get or create a folder named 'MKDC - Berkas Pembelajaran' on Google Drive
+     * Dapatkan atau buat hierarki folder Google Drive:
+     * Folder Utama: "Datacenter Jangan dihapus"
+     * Subfolder: "[Tahun Pelajaran]" (contoh: "Tahun Pelajaran 2026-2027" atau "2026-2027")
      */
-    private function getOrCreateFolderId($accessToken)
+    public function getOrCreateFolderId($accessToken, $tahun_pelajaran = null)
     {
-        $folderName = 'MKDC - Berkas Pembelajaran';
-        $q = "mimeType='application/vnd.google-apps.folder' and name='" . addslashes($folderName) . "' and trashed=false";
-        $url = "https://www.googleapis.com/drive/v3/files?q=" . urlencode($q) . "&fields=files(id)";
+        $rootFolderName = setting('google_drive_school_root_folder_name');
+        if (empty($rootFolderName)) {
+            $rootFolderName = 'Datacenter Jangan dihapus';
+        }
+
+        $rootFolderId = $this->getOrCreateRootFolderId($accessToken, $rootFolderName);
+        if (!$rootFolderId) {
+            return null;
+        }
+
+        // Tentukan tahun pelajaran (dari parameter atau aktif dari database)
+        if (empty($tahun_pelajaran)) {
+            $active_ta = $this->CI->db->get_where('pembelajaran_tahun_pelajaran', ['status' => 'Aktif'])->row();
+            $tahun_pelajaran = $active_ta ? $active_ta->tahun_pelajaran : date('Y');
+        }
+
+        return $this->getOrCreateSubFolderId($accessToken, $rootFolderId, $tahun_pelajaran);
+    }
+
+    /**
+     * Dapatkan atau buat folder induk (root) "Datacenter Jangan dihapus"
+     */
+    public function getOrCreateRootFolderId($accessToken, $rootFolderName = 'Datacenter Jangan dihapus')
+    {
+        // 1. Cek cached ID dari setting
+        $savedId = setting('google_drive_school_root_folder_id');
+        if (!empty($savedId)) {
+            $ch = curl_init("https://www.googleapis.com/drive/v3/files/{$savedId}?fields=id,name,trashed&supportsAllDrives=true");
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_HTTPHEADER, ['Authorization: Bearer ' . $accessToken]);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 10);
+            $check = curl_exec($ch);
+            $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+
+            if ($http_code === 200 && $check) {
+                $meta = json_decode($check, true);
+                if (!empty($meta['id']) && empty($meta['trashed'])) {
+                    return $meta['id'];
+                }
+            }
+        }
+
+        // 2. Cari berdasarkan nama folder
+        $q = "mimeType='application/vnd.google-apps.folder' and name='" . addslashes($rootFolderName) . "' and trashed=false";
+        $url = "https://www.googleapis.com/drive/v3/files?q=" . urlencode($q) . "&fields=files(id,name)&supportsAllDrives=true&includeItemsFromAllDrives=true";
 
         $ch = curl_init($url);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
@@ -253,14 +386,17 @@ class GoogleDrive_Helper
         if ($output) {
             $res = json_decode($output, true);
             if (!empty($res['files'][0]['id'])) {
-                return $res['files'][0]['id'];
+                $foundId = $res['files'][0]['id'];
+                $this->CI->load->model('settings_model');
+                $this->CI->settings_model->updateByKey('google_drive_school_root_folder_id', $foundId);
+                return $foundId;
             }
         }
 
-        // If not found, create new folder
-        $url = "https://www.googleapis.com/drive/v3/files";
+        // 3. Jika belum ada, buat folder induk baru
+        $url = "https://www.googleapis.com/drive/v3/files?supportsAllDrives=true";
         $data = [
-            'name' => $folderName,
+            'name' => $rootFolderName,
             'mimeType' => 'application/vnd.google-apps.folder'
         ];
 
@@ -281,8 +417,9 @@ class GoogleDrive_Helper
         if ($output) {
             $res = json_decode($output, true);
             if (isset($res['id'])) {
-                // Share folder permissions so files inside inherit properly
                 $this->setPermissions($res['id'], $accessToken);
+                $this->CI->load->model('settings_model');
+                $this->CI->settings_model->updateByKey('google_drive_school_root_folder_id', $res['id']);
                 return $res['id'];
             }
         }
@@ -291,11 +428,104 @@ class GoogleDrive_Helper
     }
 
     /**
+     * Dapatkan atau buat subfolder tahun pelajaran didalam folder induk
+     */
+    public function getOrCreateSubFolderId($accessToken, $rootFolderId, $tahun_pelajaran)
+    {
+        $clean_ta = str_replace('/', '-', trim($tahun_pelajaran));
+        $raw_ta = trim($tahun_pelajaran);
+        $formal_ta = 'Tahun Pelajaran ' . $clean_ta;
+
+        // Cari subfolder tahun pelajaran di dalam root folder
+        $q = "mimeType='application/vnd.google-apps.folder' and '{$rootFolderId}' in parents and (name='" . addslashes($formal_ta) . "' or name='" . addslashes($clean_ta) . "' or name='" . addslashes($raw_ta) . "') and trashed=false";
+        $url = "https://www.googleapis.com/drive/v3/files?q=" . urlencode($q) . "&fields=files(id,name)&supportsAllDrives=true&includeItemsFromAllDrives=true";
+
+        $ch = curl_init($url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Authorization: Bearer ' . $accessToken]);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+        $output = curl_exec($ch);
+        curl_close($ch);
+
+        if ($output) {
+            $res = json_decode($output, true);
+            if (!empty($res['files'][0]['id'])) {
+                return $res['files'][0]['id'];
+            }
+        }
+
+        // Buat subfolder baru jika belum ada (gunakan format Tahun Pelajaran 2026-2027)
+        $url = "https://www.googleapis.com/drive/v3/files?supportsAllDrives=true";
+        $data = [
+            'name' => $formal_ta,
+            'mimeType' => 'application/vnd.google-apps.folder',
+            'parents' => [$rootFolderId]
+        ];
+
+        $ch = curl_init($url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($data));
+        curl_setopt($ch, CURLOPT_HTTPHEADER, [
+            'Authorization: Bearer ' . $accessToken,
+            'Content-Type: application/json'
+        ]);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+        $output = curl_exec($ch);
+        curl_close($ch);
+
+        if ($output) {
+            $res = json_decode($output, true);
+            if (isset($res['id'])) {
+                $this->setPermissions($res['id'], $accessToken);
+                return $res['id'];
+            }
+        }
+
+        return $rootFolderId;
+    }
+
+    /**
+     * Memastikan struktur folder root dan subfolder tahun pelajaran aktif siap digunakan
+     */
+    public function ensureFolderStructure($accessToken = null)
+    {
+        if (!$accessToken) {
+            $accessToken = $this->getAccessToken();
+        }
+        if (!$accessToken) {
+            return ['success' => false, 'error' => 'Token Google Drive tidak tersedia. Silakan hubungkan akun Google Drive Sekolah.'];
+        }
+
+        $rootFolderName = setting('google_drive_school_root_folder_name') ?: 'Datacenter Jangan dihapus';
+        $rootFolderId = $this->getOrCreateRootFolderId($accessToken, $rootFolderName);
+        if (!$rootFolderId) {
+            return ['success' => false, 'error' => 'Gagal membuat/menemukan folder utama "' . $rootFolderName . '".'];
+        }
+
+        $active_ta = $this->CI->db->get_where('pembelajaran_tahun_pelajaran', ['status' => 'Aktif'])->row();
+        $tahun_pelajaran = $active_ta ? $active_ta->tahun_pelajaran : date('Y');
+        $subFolderId = $this->getOrCreateSubFolderId($accessToken, $rootFolderId, $tahun_pelajaran);
+
+        return [
+            'success' => true,
+            'root_folder_id' => $rootFolderId,
+            'root_folder_name' => $rootFolderName,
+            'sub_folder_id' => $subFolderId,
+            'tahun_pelajaran' => $tahun_pelajaran
+        ];
+    }
+
+    /**
      * Set anyone with link can write permission
      */
     private function setPermissions($fileId, $accessToken)
     {
-        $url = "https://www.googleapis.com/drive/v3/files/{$fileId}/permissions";
+        $url = "https://www.googleapis.com/drive/v3/files/{$fileId}/permissions?supportsAllDrives=true";
         $data = [
             'role' => 'writer',
             'type' => 'anyone'
@@ -416,16 +646,17 @@ class GoogleDrive_Helper
         $accessToken = $this->getAccessToken();
         if (!$accessToken || !$fileId) return false;
 
-        $ch = curl_init("https://www.googleapis.com/drive/v3/files/{$fileId}");
+        $ch = curl_init("https://www.googleapis.com/drive/v3/files/{$fileId}?supportsAllDrives=true");
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'DELETE');
-        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Authorization: Bearer ' . $accessToken]);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Authorization: *** ' . $accessToken]);
         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
         curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
         curl_setopt($ch, CURLOPT_TIMEOUT, 15);
-        curl_exec($ch);
+        $output = curl_exec($ch);
+        $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
 
-        return true;
+        return ($http_code === 200 || $http_code === 204);
     }
 }

@@ -180,45 +180,30 @@ class Perangkat_pembelajaran extends MY_Controller
             return;
         }
 
+        $perangkat = $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
         $uploaded = [];
         $drive_ids = [];
-        $drive_error = null;
-        $upload_error = null;
+        $errors = [];
 
         foreach ($fields as $field) {
             if (empty($_FILES[$field]['name'])) {
                 continue;
             }
             
-            $file_name = $this->uploadFile($field, $id_pembelajaran_mapel);
-            if ($file_name) {
-                $filepath = './uploads/perangkat_pembelajaran/' . $file_name;
-                $mime = mime_content_type($filepath);
-                
-                $drive_res = $this->googledrive_helper->uploadFile($filepath, $file_name, $mime, true);
-                
-                // Hapus berkas lokal setelah upload ke Google Drive
-                if (is_file($filepath)) {
-                    @unlink($filepath);
+            $res = $this->uploadDirectToDrive($field, $id_pembelajaran_mapel);
+            if (!empty($res['drive_id'])) {
+                $key_drive = str_replace('file_', '', $field) . '_drive_file_id';
+
+                // Hapus berkas lama di Google Drive jika ada penggantian berkas
+                if ($perangkat && !empty($perangkat->$key_drive)) {
+                    $this->googledrive_helper->deleteFile($perangkat->$key_drive);
                 }
 
-                if (isset($drive_res['id'])) {
-                    $uploaded[$field] = $file_name;
-                    $key_drive = str_replace('file_', '', $field) . '_drive_file_id';
-                    $drive_ids[$key_drive] = $drive_res['id'];
-                } elseif (isset($drive_res['error'])) {
-                    $drive_error = $drive_res['error'];
-                }
+                $uploaded[$field] = $res['file_name'];
+                $drive_ids[$key_drive] = $res['drive_id'];
             } else {
-                $upload_error = $this->upload->display_errors('', '');
+                $errors[] = !empty($res['error']) ? $res['error'] : 'Gagal mengunggah berkas.';
             }
-        }
-
-        if ($upload_error) {
-            $this->session->set_flashdata('alert-type', 'danger');
-            $this->session->set_flashdata('alert', 'Gagal mengunggah berkas: ' . $upload_error);
-            redirect('perangkat_pembelajaran/detail/' . $id_pembelajaran_mapel);
-            return;
         }
 
         if (!empty($uploaded)) {
@@ -230,9 +215,9 @@ class Perangkat_pembelajaran extends MY_Controller
 
         $this->activity_model->add(logged('name') . ' Menyimpan Berkas Perangkat Pembelajaran untuk #' . $id_pembelajaran_mapel);
         
-        if ($drive_error) {
+        if (!empty($errors)) {
             $this->session->set_flashdata('alert-type', 'danger');
-            $this->session->set_flashdata('alert', 'Gagal menyimpan berkas ke Google Drive. Error: ' . $drive_error);
+            $this->session->set_flashdata('alert', implode('<br>', $errors));
         } else {
             $this->session->set_flashdata('alert-type', 'success');
             $this->session->set_flashdata('alert', 'Berkas berhasil diunggah langsung dan disimpan ke Google Drive.');
@@ -601,6 +586,17 @@ class Perangkat_pembelajaran extends MY_Controller
                     $kisi_file_name = $perangkat ? $perangkat->$kisi_field : null;
                     if ($kisi_file_name) {
                         $kisi_path = './uploads/perangkat_pembelajaran/' . $kisi_file_name;
+                        $temp_kisi = false;
+                        $kisi_drive_key = ($kisi_type === 'kisi_sts') ? 'kisi_sts_drive_file_id' : 'kisi_sas_drive_file_id';
+                        $kisi_drive_id = !empty($perangkat->$kisi_drive_key) ? $perangkat->$kisi_drive_key : null;
+
+                        if (!is_file($kisi_path) && $kisi_drive_id) {
+                            $kisi_path = sys_get_temp_dir() . '/kisi_doc_' . time() . '_' . preg_replace('/[^a-zA-Z0-9_\-\.]/', '', $kisi_file_name);
+                            $this->load->library('GoogleDrive_Helper');
+                            $this->googledrive_helper->downloadGoogleFile($kisi_drive_id, $kisi_path);
+                            $temp_kisi = true;
+                        }
+
                         if (is_file($kisi_path)) {
                             $this->load->library('GoogleAI_Helper');
                             $local_kisi_text = $this->googleai_helper->extractDocxText($kisi_path);
@@ -611,6 +607,9 @@ class Perangkat_pembelajaran extends MY_Controller
                                 if (strlen($clean_kisi) > 25000) {
                                     $clean_kisi = substr($clean_kisi, 0, 25000);
                                 }
+                            }
+                            if ($temp_kisi) {
+                                @unlink($kisi_path);
                             }
                         }
                     }
@@ -750,8 +749,8 @@ class Perangkat_pembelajaran extends MY_Controller
         }
 
         // Build file
-        $file_name = $field . '_' . time() . '.' . $field_info['ext'];
-        $filepath = './uploads/perangkat_pembelajaran/' . $file_name;
+        $file_name = $this->perangkat_model->generateDriveFileName($id_pembelajaran_mapel, $field, $field_info['ext']);
+        $filepath = sys_get_temp_dir() . '/' . uniqid('mkdc_') . '_' . preg_replace('/[^a-zA-Z0-9_\-\.]/', '', $file_name);
 
         // CodeIgniter wrapper HTML-to-Word with Landscape option support
         $style_extra = "";
@@ -774,7 +773,16 @@ class Perangkat_pembelajaran extends MY_Controller
 
         // Upload to Drive
         $this->load->library('GoogleDrive_Helper');
-        $drive_res = $this->googledrive_helper->uploadFile($filepath, $file_name, 'application/msword', true);
+
+        // Hapus file lama di Google Drive jika ada penggantian berkas
+        $key_drive_check = str_replace('file_', '', $field) . '_drive_file_id';
+        $curr_perangkat = $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
+        if ($curr_perangkat && !empty($curr_perangkat->$key_drive_check)) {
+            $this->googledrive_helper->deleteFile($curr_perangkat->$key_drive_check);
+        }
+
+        $tahun_pelajaran = $this->perangkat_model->getTahunPelajaranByMapel($id_pembelajaran_mapel);
+        $drive_res = $this->googledrive_helper->uploadFile($filepath, $file_name, 'application/msword', true, $tahun_pelajaran);
 
         // Hapus berkas lokal setelah upload ke Google Drive
         if (is_file($filepath)) {
@@ -838,32 +846,16 @@ class Perangkat_pembelajaran extends MY_Controller
         }
 
         $label = post('label') ?: 'Modul Ajar';
-        $file_name = $this->uploadFile('file_modul_rpp', $id_pembelajaran_mapel);
-        if (!$file_name) {
+        $res = $this->uploadDirectToDrive('file_modul_rpp', $id_pembelajaran_mapel, $label);
+        if (empty($res['drive_id'])) {
             $this->session->set_flashdata('alert-type', 'danger');
-            $this->session->set_flashdata('alert', 'Gagal mengunggah berkas modul ajar.');
+            $this->session->set_flashdata('alert', !empty($res['error']) ? $res['error'] : 'Gagal mengunggah modul ajar.');
             redirect('perangkat_pembelajaran/detail/' . $id_pembelajaran_mapel . '?tab=modul');
             return;
         }
 
-        $filepath = './uploads/perangkat_pembelajaran/' . $file_name;
-        $mime = mime_content_type($filepath);
-        
-        $drive_res = $this->googledrive_helper->uploadFile($filepath, $file_name, $mime, true);
-        
-        // Hapus berkas lokal setelah upload ke Google Drive
-        if (is_file($filepath)) {
-            @unlink($filepath);
-        }
-
-        $drive_file_id = isset($drive_res['id']) ? $drive_res['id'] : null;
-
-        if (!$drive_file_id) {
-            $this->session->set_flashdata('alert-type', 'danger');
-            $this->session->set_flashdata('alert', 'Gagal mengunggah berkas ke Google Drive: ' . ($drive_res['error'] ?? 'Koneksi terputus.'));
-            redirect('perangkat_pembelajaran/detail/' . $id_pembelajaran_mapel . '?tab=modul');
-            return;
-        }
+        $file_name = $res['file_name'];
+        $drive_file_id = $res['drive_id'];
 
         $this->perangkat_model->saveModulAjar($id_pembelajaran_mapel, $file_name, $drive_file_id, $label);
         // Save file name to main perangkat table
@@ -1050,8 +1042,8 @@ class Perangkat_pembelajaran extends MY_Controller
 
         // Generate Word docx from HTML
         $clean_label = preg_replace('/[^a-zA-Z0-9_\-\s]/', '', $topic);
-        $file_name = 'modul_ajar_' . time() . '_' . str_replace(' ', '_', strtolower($clean_label)) . '.docx';
-        $filepath = './uploads/perangkat_pembelajaran/' . $file_name;
+        $file_name = $this->perangkat_model->generateDriveFileName($id_pembelajaran_mapel, 'modul_ajar', 'docx', $topic);
+        $filepath = sys_get_temp_dir() . '/' . uniqid('mkdc_') . '_' . preg_replace('/[^a-zA-Z0-9_\-\.]/', '', $file_name);
 
         $word_html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">'
                    . '<head><meta charset="utf-8"><title>' . html_escape($topic) . '</title>'
@@ -1061,7 +1053,8 @@ class Perangkat_pembelajaran extends MY_Controller
         file_put_contents($filepath, $word_html);
 
         // Upload to Google Drive and convert to editable Google Doc
-        $drive_res = $this->googledrive_helper->uploadFile($filepath, $file_name, 'application/msword', true);
+        $tahun_pelajaran = $this->perangkat_model->getTahunPelajaranByMapel($id_pembelajaran_mapel);
+        $drive_res = $this->googledrive_helper->uploadFile($filepath, $file_name, 'application/msword', true, $tahun_pelajaran);
         
         // Hapus berkas lokal setelah upload ke Google Drive
         if (is_file($filepath)) {
@@ -1176,8 +1169,8 @@ class Perangkat_pembelajaran extends MY_Controller
 
             $html_content = $ai_res['html'];
             $clean_label = preg_replace('/[^a-zA-Z0-9_\-\s]/', '', $topic);
-            $file_name = 'modul_ajar_' . time() . '_' . rand(100, 999) . '_' . str_replace(' ', '_', strtolower(substr($clean_label, 0, 30))) . '.docx';
-            $filepath = './uploads/perangkat_pembelajaran/' . $file_name;
+            $file_name = $this->perangkat_model->generateDriveFileName($id_pembelajaran_mapel, 'modul_ajar', 'docx', $topic);
+            $filepath = sys_get_temp_dir() . '/' . uniqid('mkdc_') . '_' . preg_replace('/[^a-zA-Z0-9_\-\.]/', '', $file_name);
 
             $word_html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">'
                        . '<head><meta charset="utf-8"><title>' . html_escape($topic) . '</title>'
@@ -1186,7 +1179,8 @@ class Perangkat_pembelajaran extends MY_Controller
 
             file_put_contents($filepath, $word_html);
 
-            $drive_res = $this->googledrive_helper->uploadFile($filepath, $file_name, 'application/msword', true);
+            $tahun_pelajaran = $this->perangkat_model->getTahunPelajaranByMapel($id_pembelajaran_mapel);
+            $drive_res = $this->googledrive_helper->uploadFile($filepath, $file_name, 'application/msword', true, $tahun_pelajaran);
             
             // Hapus berkas lokal setelah upload ke Google Drive
             if (is_file($filepath)) {
@@ -1414,27 +1408,47 @@ class Perangkat_pembelajaran extends MY_Controller
         redirect('perangkat_pembelajaran/detail/' . $id_pembelajaran_mapel);
     }
 
-    private function uploadFile($fieldName, $id_pembelajaran_mapel)
+    /**
+     * Upload langsung ke Google Drive tanpa menyimpan file ke disk server lokal
+     */
+    private function uploadDirectToDrive($fieldName, $id_pembelajaran_mapel, $custom_label = null)
     {
-        if (empty($_FILES[$fieldName]['name'])) return null;
-
-        $config['upload_path'] = './uploads/perangkat_pembelajaran/';
-        $config['allowed_types'] = 'docx|xlsx|pdf|doc|xls';
-        $config['max_size'] = 10240; // 10MB
-        $config['file_name'] = $fieldName . '_' . $id_pembelajaran_mapel . '_' . time();
-
-        if (!is_dir($config['upload_path'])) {
-            mkdir($config['upload_path'], 0777, true);
+        if (empty($_FILES[$fieldName]['name']) || !isset($_FILES[$fieldName]['tmp_name']) || !is_uploaded_file($_FILES[$fieldName]['tmp_name'])) {
+            return ['error' => 'Tidak ada berkas yang diunggah.'];
         }
 
-        $this->load->library('upload', $config);
-        $this->upload->initialize($config);
-
-        if ($this->upload->do_upload($fieldName)) {
-            $data = $this->upload->data();
-            return $data['file_name'];
+        $this->load->library('GoogleDrive_Helper');
+        if (!$this->googledrive_helper->isTokenValid()) {
+            return ['error' => 'Sesi Google Drive telah habis atau belum terhubung. Silakan login Google terlebih dahulu.'];
         }
-        return null;
+
+        $orig_name = $_FILES[$fieldName]['name'];
+        $ext = strtolower(pathinfo($orig_name, PATHINFO_EXTENSION));
+        $allowed = ['docx', 'xlsx', 'pdf', 'doc', 'xls', 'ppt', 'pptx'];
+        if (!in_array($ext, $allowed, true)) {
+            return ['error' => "Format berkas .{$ext} tidak diizinkan. Harap unggah berkas DOCX, XLSX, atau PDF."];
+        }
+
+        $max_size = 15 * 1024 * 1024; // 15MB
+        if ($_FILES[$fieldName]['size'] > $max_size) {
+            return ['error' => 'Ukuran berkas melebihi batas maksimal 15MB.'];
+        }
+
+        $file_name = $this->perangkat_model->generateDriveFileName($id_pembelajaran_mapel, $fieldName, $ext, $custom_label);
+        $tmp_path = $_FILES[$fieldName]['tmp_name'];
+        $mime = mime_content_type($tmp_path) ?: 'application/octet-stream';
+
+        $tahun_pelajaran = $this->perangkat_model->getTahunPelajaranByMapel($id_pembelajaran_mapel);
+        $drive_res = $this->googledrive_helper->uploadFile($tmp_path, $file_name, $mime, true, $tahun_pelajaran);
+
+        if (!empty($drive_res['id'])) {
+            return [
+                'file_name' => $file_name,
+                'drive_id' => $drive_res['id']
+            ];
+        }
+
+        return ['error' => !empty($drive_res['error']) ? $drive_res['error'] : 'Gagal mengunggah berkas ke Google Drive.'];
     }
 
     public function agenda()
@@ -1731,11 +1745,15 @@ class Perangkat_pembelajaran extends MY_Controller
             return;
         }
 
-        $clean_title = preg_replace('/[^\w\s\-]/', '', $modul->label);
-        $clean_title = trim(preg_replace('/\s+/', '_', $clean_title));
-        $file_name = 'Modul_Ajar_' . $clean_title . '_' . time() . '.docx';
+        $file_name = $this->perangkat_model->generateDriveFileName($id_pembelajaran_mapel, 'modul_ajar', 'docx', $modul->label);
 
-        $drive_res = $this->googledrive_helper->createGoogleDocFromHtml($file_name, $ai_res['html']);
+        // Hapus file lama di Google Drive jika ada
+        if (!empty($modul->drive_file_id)) {
+            $this->googledrive_helper->deleteFile($modul->drive_file_id);
+        }
+
+        $tahun_pelajaran = $this->perangkat_model->getTahunPelajaranByMapel($id_pembelajaran_mapel);
+        $drive_res = $this->googledrive_helper->createGoogleDocFromHtml($file_name, $ai_res['html'], $tahun_pelajaran);
         $drive_file_id = isset($drive_res['id']) ? $drive_res['id'] : null;
 
         if (!$drive_file_id) {

@@ -679,22 +679,124 @@ class Perangkat_pembelajaran_model extends MY_Model
         return ($perangkat && !empty($perangkat->rangkuman_ai)) ? $perangkat->rangkuman_ai : null;
     }
 
+    /**
+     * Standarisasi nama file di Google Drive:
+     * Format: [kodefile]-[tipe file:CP/ATP/Kisi-kisi]-[mapel]-[tingkat]-[tahunpelajaran].[ext]
+     * Contoh: KF8921-CP-Matematika-VII-2026-2027.docx
+     */
+    public function generateDriveFileName($id_pembelajaran_mapel, $field, $ext = 'docx', $custom_label = null)
+    {
+        $item = $this->getPembelajaranMapel($id_pembelajaran_mapel);
+
+        // 1. Kode file unik: KF + 5 karakter alfanumerik acak
+        $kodefile = 'KF' . strtoupper(substr(md5(uniqid(mt_rand(), true)), 0, 5));
+
+        // 2. Pemetaan jenis/tipe file
+        $type_map = [
+            'file_cp' => 'CP',
+            'cp' => 'CP',
+            'file_tp' => 'TP',
+            'tp' => 'TP',
+            'file_atp' => 'ATP',
+            'atp' => 'ATP',
+            'file_kktp' => 'KKTP',
+            'kktp' => 'KKTP',
+            'file_modul_ajar' => 'Modul-Ajar',
+            'modul_ajar' => 'Modul-Ajar',
+            'file_modul_rpp' => 'Modul-Ajar',
+            'modul' => 'Modul-Ajar',
+            'file_kisi_sts' => 'Kisi-kisi-STS',
+            'kisi_sts' => 'Kisi-kisi-STS',
+            'file_soal_sts' => 'Soal-STS',
+            'soal_sts' => 'Soal-STS',
+            'file_kisi_sas' => 'Kisi-kisi-SAS',
+            'kisi_sas' => 'Kisi-kisi-SAS',
+            'file_soal_sas' => 'Soal-SAS',
+            'soal_sas' => 'Soal-SAS',
+        ];
+
+        $tipe = isset($type_map[$field]) ? $type_map[$field] : 'Dokumen';
+        if ($custom_label && ($tipe === 'Modul-Ajar' || strpos($field, 'modul') !== false)) {
+            $clean_label = preg_replace('/[^a-zA-Z0-9]/', '-', trim($custom_label));
+            $clean_label = preg_replace('/-+/', '-', $clean_label);
+            $clean_label = trim($clean_label, '-');
+            if (!empty($clean_label)) {
+                $tipe = 'Modul-Ajar-' . substr($clean_label, 0, 30);
+            }
+        }
+
+        // 3. Nama Mapel
+        $mapel = 'Mapel';
+        if ($item && !empty($item->nama_mapel)) {
+            $mapel = preg_replace('/[^a-zA-Z0-9]/', '-', trim($item->nama_mapel));
+            $mapel = preg_replace('/-+/', '-', $mapel);
+            $mapel = trim($mapel, '-');
+        }
+
+        // 4. Tingkat
+        $tingkat = 'Tingkat';
+        if ($item && !empty($item->nama_tingkat)) {
+            $tingkat = preg_replace('/[^a-zA-Z0-9]/', '-', trim($item->nama_tingkat));
+            $tingkat = preg_replace('/-+/', '-', $tingkat);
+            $tingkat = trim($tingkat, '-');
+        }
+
+        // 5. Tahun Pelajaran (bersihkan karakter garing / menjadi tanda hubung -)
+        $tahun = date('Y');
+        if ($item && !empty($item->tahun_pelajaran)) {
+            $tahun = str_replace('/', '-', trim($item->tahun_pelajaran));
+            $tahun = preg_replace('/[^a-zA-Z0-9\-]/', '', $tahun);
+            $tahun = trim($tahun, '-');
+        }
+
+        $clean_ext = ltrim($ext, '.');
+        if (empty($clean_ext)) {
+            $clean_ext = 'docx';
+        }
+
+        return "{$kodefile}-{$tipe}-{$mapel}-{$tingkat}-{$tahun}.{$clean_ext}";
+    }
+
+    public function getTahunPelajaranByMapel($id_pembelajaran_mapel)
+    {
+        $item = $this->getPembelajaranMapel($id_pembelajaran_mapel);
+        if ($item && !empty($item->tahun_pelajaran)) {
+            return $item->tahun_pelajaran;
+        }
+        $active_ta = $this->db->get_where('pembelajaran_tahun_pelajaran', ['status' => 'Aktif'])->row();
+        return $active_ta ? $active_ta->tahun_pelajaran : date('Y');
+    }
+
     public function deleteBerkasFile($id_pembelajaran_mapel, $field)
     {
         $existing = $this->getPerangkatByMapel($id_pembelajaran_mapel);
-        if ($existing && !empty($existing->$field)) {
+        if (!$existing) {
+            return false;
+        }
+
+        $key_drive = str_replace('file_', '', $field) . '_drive_file_id';
+
+        // 1. Hapus file fisik di Google Drive jika ada
+        if (!empty($existing->$key_drive)) {
+            $this->load->library('GoogleDrive_Helper');
+            $this->googledrive_helper->deleteFile($existing->$key_drive);
+        }
+
+        // 2. Bersihkan file lokal peninggalan legacy jika ada
+        if (!empty($existing->$field)) {
             $filepath = './uploads/perangkat_pembelajaran/' . $existing->$field;
             if (is_file($filepath)) {
-                unlink($filepath);
+                @unlink($filepath);
             }
-            $key_drive = str_replace('file_', '', $field) . '_drive_file_id';
-            $this->db->where('id_perangkat', $existing->id_perangkat);
-            $this->db->update($this->perangkat_table, [
-                $field => null,
-                $key_drive => null,
-                'updated_at' => date('Y-m-d H:i:s')
-            ]);
         }
+
+        // 3. Update database
+        $this->db->where('id_perangkat', $existing->id_perangkat);
+        return $this->db->update($this->perangkat_table, [
+            $field => null,
+            $key_drive => null,
+            'updated_at' => date('Y-m-d H:i:s')
+        ]);
     }
 
     public function saveAgenda($id_pembelajaran_mapel, $agenda_post)
@@ -736,8 +838,8 @@ class Perangkat_pembelajaran_model extends MY_Model
 
         if (!$source) return false;
 
-        // Copy files
-        $fields = ['file_cp', 'file_tp', 'file_atp', 'file_modul_ajar', 'file_kisi_sts', 'file_soal_sts', 'file_kisi_sas', 'file_soal_sas'];
+        // Copy files and drive IDs
+        $fields = ['file_cp', 'file_tp', 'file_atp', 'file_kktp', 'file_modul_ajar', 'file_kisi_sts', 'file_soal_sts', 'file_kisi_sas', 'file_soal_sas'];
         $data = [
             'id_tahun_pelajaran' => $id_tahun_pelajaran,
             'id_tingkat_sekolah' => $id_tingkat_sekolah,
@@ -746,6 +848,10 @@ class Perangkat_pembelajaran_model extends MY_Model
         ];
         foreach ($fields as $field) {
             $data[$field] = $source->$field;
+            $key_drive = str_replace('file_', '', $field) . '_drive_file_id';
+            if (isset($source->$key_drive)) {
+                $data[$key_drive] = $source->$key_drive;
+            }
         }
 
         $existing = $this->db->get_where($this->perangkat_table, [
@@ -948,10 +1054,20 @@ class Perangkat_pembelajaran_model extends MY_Model
     {
         $row = $this->db->get_where('perangkat_pembelajaran_modul_ajar', ['id_modul' => (int)$id_modul])->row();
         if ($row) {
-            $filepath = './uploads/perangkat_pembelajaran/' . $row->nama_file;
-            if (is_file($filepath)) {
-                unlink($filepath);
+            // 1. Hapus file fisik di Google Drive jika ada
+            if (!empty($row->drive_file_id)) {
+                $this->load->library('GoogleDrive_Helper');
+                $this->googledrive_helper->deleteFile($row->drive_file_id);
             }
+
+            // 2. Bersihkan file lokal peninggalan legacy jika ada
+            if (!empty($row->nama_file)) {
+                $filepath = './uploads/perangkat_pembelajaran/' . $row->nama_file;
+                if (is_file($filepath)) {
+                    @unlink($filepath);
+                }
+            }
+
             $this->db->delete('perangkat_pembelajaran_modul_ajar', ['id_modul' => (int)$id_modul]);
             return $row;
         }
