@@ -56,10 +56,16 @@ defined('BASEPATH') OR exit('No direct script access allowed'); ?>
                                     <?php endif; ?>
                                 </p>
                                 <div class="d-flex flex-wrap gap-2 mt-3">
-                                    <a href="<?php echo site_url('settings/google_drive_connect'); ?>" class="btn btn-primary btn-sm radius-6">
+                                    <a href="<?php echo site_url('settings/google_drive_connect'); ?>" class="btn btn-primary btn-sm radius-6" title="Hubungkan menggunakan Redirect URI Login (Sudah Terdaftar di Google Console)">
                                         <iconify-icon icon="logos:google-icon" class="align-middle me-1"></iconify-icon>
-                                        <?php echo $is_connected ? 'Hubungkan Ulang / Ganti Akun Sekolah' : 'Hubungkan Google Drive Sekolah'; ?>
+                                        <?php echo $is_connected ? 'Hubungkan Ulang / Ganti Akun Sekolah' : 'Hubungkan Google Drive Sekolah (Rekomendasi)'; ?>
                                     </a>
+                                    <?php if (!$is_connected): ?>
+                                        <a href="<?php echo site_url('settings/google_drive_connect?mode=settings'); ?>" class="btn btn-outline-secondary btn-sm radius-6" title="Gunakan URI settings/google_drive_callback jika sudah didaftarkan di Google Console">
+                                            <iconify-icon icon="solar:link-minimalistic-2-bold" class="align-middle me-1"></iconify-icon>
+                                            Hubungkan via Callback Pengaturan
+                                        </a>
+                                    <?php endif; ?>
                                     <?php if ($is_connected): ?>
                                         <a href="<?php echo site_url('settings/google_drive_test_folder'); ?>" class="btn btn-outline-success btn-sm radius-6" onclick="return confirm('Verifikasi dan buat struktur folder Datacenter di Google Drive sekarang?')">
                                             <iconify-icon icon="solar:refresh-circle-linear" class="align-middle me-1"></iconify-icon>
@@ -126,20 +132,35 @@ defined('BASEPATH') OR exit('No direct script access allowed'); ?>
                     <div class="mb-4">
                         <h6 class="text-primary-600 mb-2">
                             <iconify-icon icon="solar:shield-keyhole-bold" class="align-middle me-1"></iconify-icon>
-                            Konfigurasi Authorized Redirect URI (Google Cloud Console)
+                            Solusi Error: "Akses diblokir: Permintaan aplikasi ini tidak valid"
                         </h6>
                         <hr class="mt-1 mb-3">
-                        <p class="text-sm text-secondary-light mb-2">
-                            Pastikan Anda telah menambahkan Redirect URI berikut ke dalam <strong>Authorized redirect URIs</strong> pada Google Cloud Console (OAuth 2.0 Client IDs):
-                        </p>
-                        <div class="input-group mb-2">
-                            <input type="text" class="form-control bg-light font-monospace text-sm" id="redirect_uri_school" value="<?php echo site_url('settings/google_drive_callback'); ?>" readonly />
-                            <button class="btn btn-outline-secondary" type="button" onclick="navigator.clipboard.writeText(document.getElementById('redirect_uri_school').value); alert('Redirect URI berhasil disalin!')">
+                        <div class="text-sm text-secondary-light mb-3">
+                            Error Google 400 ini terjadi karena:
+                            <ol class="ps-3 mb-2">
+                                <li><strong>Redirect URI belum terdaftar:</strong> Google mewajibkan URI callback sama persis dengan daftar <em>Authorized redirect URIs</em> di Google Cloud Console.</li>
+                                <li><strong>Scope akses berkas:</strong> Sistem kini menggunakan scope standar <code>https://www.googleapis.com/auth/drive.file</code> (bukan restricted scope) agar tidak diblokir Google.</li>
+                            </ol>
+                            <strong>Rekomendasi Cepat:</strong> Klik tombol <strong>"Hubungkan Google Drive Sekolah (Rekomendasi)"</strong> di atas, karena tombol tersebut menggunakan URI Login Google yang umumnya sudah terdaftar di Google Cloud Console Anda.
+                        </div>
+
+                        <label class="form-label fw-semibold text-secondary-light">1. Redirect URI Utama (Bawaan Login Google MKDC - Direkomendasikan):</label>
+                        <div class="input-group mb-3">
+                            <input type="text" class="form-control bg-light font-monospace text-sm" id="redirect_uri_login" value="<?php echo site_url('login/google_callback'); ?>" readonly />
+                            <button class="btn btn-outline-secondary" type="button" onclick="navigator.clipboard.writeText(document.getElementById('redirect_uri_login').value); alert('Redirect URI Login berhasil disalin!')">
                                 <iconify-icon icon="solar:copy-linear" class="align-middle"></iconify-icon> Salin
                             </button>
                         </div>
-                        <div class="text-xs text-muted">
-                            URL alternatif jika menggunakan index.php: <code><?php echo base_url('settings/google_drive_callback'); ?></code>
+
+                        <label class="form-label fw-semibold text-secondary-light">2. Redirect URI Khusus Pengaturan (Jika didaftarkan ke Google Cloud Console):</label>
+                        <div class="input-group mb-2">
+                            <input type="text" class="form-control bg-light font-monospace text-sm" id="redirect_uri_school" value="<?php echo site_url('settings/google_drive_callback'); ?>" readonly />
+                            <button class="btn btn-outline-secondary" type="button" onclick="navigator.clipboard.writeText(document.getElementById('redirect_uri_school').value); alert('Redirect URI Pengaturan berhasil disalin!')">
+                                <iconify-icon icon="solar:copy-linear" class="align-middle"></iconify-icon> Salin
+                            </button>
+                        </div>
+                        <div class="text-xs text-muted mb-3">
+                            Jika menggunakan index.php di hosting: <code><?php echo base_url('index.php/login/google_callback'); ?></code>
                         </div>
                     </div>
 

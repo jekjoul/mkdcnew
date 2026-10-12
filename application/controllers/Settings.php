@@ -309,13 +309,22 @@ class Settings extends MY_Controller {
 		$state = bin2hex(random_bytes(16));
 		$this->session->set_userdata('google_drive_school_oauth_state', $state);
 
-		$redirect_uri = site_url('settings/google_drive_callback');
+		// Dukung 2 opsi callback URI:
+		// Default: site_url('login/google_callback') -> URI yang sudah resmi terdaftar & aktif dipakai Google Login MKDC
+		// Alternatif: site_url('settings/google_drive_callback') jika parameter ?mode=settings dikirim
+		$mode = $this->input->get('mode');
+		if ($mode === 'settings') {
+			$redirect_uri = site_url('settings/google_drive_callback');
+		} else {
+			$redirect_uri = site_url('login/google_callback');
+		}
+		$this->session->set_userdata('google_drive_school_redirect_uri', $redirect_uri);
 
 		$params = [
 			'client_id' => $client_id,
 			'redirect_uri' => $redirect_uri,
 			'response_type' => 'code',
-			'scope' => 'https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/userinfo.email openid',
+			'scope' => 'openid email profile https://www.googleapis.com/auth/drive.file',
 			'access_type' => 'offline',
 			'prompt' => 'consent select_account',
 			'state' => $state
@@ -326,7 +335,7 @@ class Settings extends MY_Controller {
 	}
 
 	/**
-	 * Callback OAuth 2.0 setelah Admin Login Akun Google Sekolah
+	 * Callback OAuth 2.0 setelah Admin Login Akun Google Sekolah (Alternatif Jalur settings/google_drive_callback)
 	 */
 	public function google_drive_callback()
 	{
@@ -337,7 +346,9 @@ class Settings extends MY_Controller {
 		$error = $this->input->get('error', true);
 
 		$saved_state = $this->session->userdata('google_drive_school_oauth_state');
+		$redirect_uri = $this->session->userdata('google_drive_school_redirect_uri') ?: site_url('settings/google_drive_callback');
 		$this->session->unset_userdata('google_drive_school_oauth_state');
+		$this->session->unset_userdata('google_drive_school_redirect_uri');
 
 		if ($error || !$code || empty($state) || $state !== $saved_state) {
 			$this->session->set_flashdata('alert-type', 'danger');
@@ -349,7 +360,6 @@ class Settings extends MY_Controller {
 		$this->load->config('google_oauth');
 		$client_id = setting('google_client_id') ? setting('google_client_id') : $this->config->item('google_oauth_client_id');
 		$client_secret = setting('google_client_secret');
-		$redirect_uri = site_url('settings/google_drive_callback');
 
 		// Exchange code with Google
 		$ch = curl_init('https://oauth2.googleapis.com/token');

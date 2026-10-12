@@ -65,6 +65,52 @@ class Login extends CI_Controller {
 		$code = $this->input->get('code', true);
 		$error = $this->input->get('error', true);
 
+		// Handle callback untuk Otorisasi Google Drive Terpusat Sekolah (Admin)
+		$school_state = $this->session->userdata('google_drive_school_oauth_state');
+		if (!empty($school_state) && $state === $school_state) {
+			$this->session->unset_userdata('google_drive_school_oauth_state');
+			$this->session->unset_userdata('google_drive_school_redirect_uri');
+
+			if ($error || empty($code)) {
+				$this->session->set_flashdata('alert-type', 'danger');
+				$this->session->set_flashdata('alert', 'Koneksi Google Drive Sekolah dibatalkan atau ditolak. Error: ' . ($error ?: 'Kode otorisasi kosong'));
+				redirect('settings/google_drive');
+				return;
+			}
+
+			$token = $this->exchangeGoogleCode($code);
+			if (!$token || empty($token['access_token'])) {
+				$this->session->set_flashdata('alert-type', 'danger');
+				$this->session->set_flashdata('alert', 'Gagal menukarkan token Google Drive Sekolah. Periksa Client Secret di Pengaturan API.');
+				redirect('settings/google_drive');
+				return;
+			}
+
+			$profile = $this->fetchGoogleProfile($token['access_token']);
+			$email = (!empty($profile) && !empty($profile['email'])) ? $profile['email'] : '';
+
+			$this->load->model('settings_model');
+			if (!empty($token['refresh_token'])) {
+				$this->settings_model->updateByKey('google_drive_school_refresh_token', $token['refresh_token']);
+			}
+			$this->settings_model->updateByKey('google_drive_school_access_token', $token['access_token']);
+			$expires_in = isset($token['expires_in']) ? (int)$token['expires_in'] : 3600;
+			$this->settings_model->updateByKey('google_drive_school_token_expires_at', (string)(time() + $expires_in));
+			if (!empty($email)) {
+				$this->settings_model->updateByKey('google_drive_school_account_email', $email);
+			}
+			$this->settings_model->updateByKey('google_drive_central_enabled', '1');
+
+			// Buat / pastikan folder root & subfolder tahun ajaran
+			$this->load->library('GoogleDrive_Helper');
+			$this->googledrive_helper->ensureSchoolRootFolder($token['access_token']);
+
+			$this->session->set_flashdata('alert-type', 'success');
+			$this->session->set_flashdata('alert', 'Akun Google Drive Sekolah (' . ($email ?: 'Terhubung') . ') berhasil ditautkan dan sentralisasi berkas aktif!');
+			redirect('settings/google_drive');
+			return;
+		}
+
 		if ($error) {
 			$this->data['message'] = 'Login Google dibatalkan atau ditolak.';
 			$this->data['message_type'] = 'danger';
