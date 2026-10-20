@@ -208,7 +208,7 @@ class Guru extends MY_Controller
         $this->load->library('GoogleDrive_Helper');
         if (!$this->googledrive_helper->isTokenValid()) {
             $this->session->set_flashdata('alert-type', 'danger');
-            $this->session->set_flashdata('alert', 'Aksi ditolak: Masa berlaku token Google Drive Anda telah habis atau belum login Google. Silakan Logout akun Anda terlebih dahulu, kemudian Login kembali menggunakan Google.');
+            $this->session->set_flashdata('alert', $this->googledrive_helper->getTokenErrorMessage('Aksi unggah berkas'));
             redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel);
             return;
         }
@@ -574,7 +574,7 @@ class Guru extends MY_Controller
 
         $this->load->library('GoogleDrive_Helper');
         if (!$this->googledrive_helper->isTokenValid()) {
-            return ['error' => 'Sesi Google Drive telah habis atau belum terhubung. Silakan login Google terlebih dahulu.'];
+            return ['error' => $this->googledrive_helper->getTokenErrorMessage('Unggah berkas')];
         }
 
         $orig_name = $_FILES[$fieldName]['name'];
@@ -2211,7 +2211,7 @@ class Guru extends MY_Controller
         $this->load->library('GoogleDrive_Helper');
         if (!$this->googledrive_helper->isTokenValid()) {
             $this->session->set_flashdata('alert-type', 'danger');
-            $this->session->set_flashdata('alert', 'Generate AI ditolak: Masa berlaku token Google Drive Anda telah habis atau belum login Google. Silakan Logout akun Anda terlebih dahulu, kemudian Login kembali menggunakan Google.');
+            $this->session->set_flashdata('alert', $this->googledrive_helper->getTokenErrorMessage('Generate AI'));
             redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel);
             return;
         }
@@ -2524,6 +2524,15 @@ class Guru extends MY_Controller
             }
         }
 
+        $custom_prompt = trim((string) post('custom_prompt'));
+        if (!empty($custom_prompt)) {
+            $prompt .= "\n\n=== INSTRUKSI KHUSUS / PROMPT TAMBAHAN PENGGUNA (WAJIB DITERAPKAN) ===\n"
+                     . "Pengguna/guru memberikan instruksi tambahan spesifik berikut agar isi dokumen lebih personal:\n\""
+                     . $custom_prompt . "\"\n"
+                     . "PASTIKAN seluruh instruksi tambahan di atas diterapkan secara nyata dan terpadu ke dalam rancangan dokumen ini tanpa melanggar struktur wajib kurikulum!\n"
+                     . "=== AKHIR INSTRUKSI TAMBAHAN ===";
+        }
+
         $api_key = setting('google_ai_api_key');
         if (empty($api_key) || $api_key === '0') {
             $this->session->set_flashdata('alert-type', 'danger');
@@ -2671,7 +2680,7 @@ class Guru extends MY_Controller
         $this->load->library('GoogleDrive_Helper');
         if (!$this->googledrive_helper->isTokenValid()) {
             $this->session->set_flashdata('alert-type', 'danger');
-            $this->session->set_flashdata('alert', 'Unggah Modul Ajar ditolak: Masa berlaku token Google Drive Anda telah habis atau belum login Google. Silakan Logout akun Anda terlebih dahulu, kemudian Login kembali menggunakan Google.');
+            $this->session->set_flashdata('alert', $this->googledrive_helper->getTokenErrorMessage('Unggah Modul Ajar'));
             redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');
             return;
         }
@@ -2786,7 +2795,7 @@ class Guru extends MY_Controller
         $this->load->library('GoogleDrive_Helper');
         if (!$this->googledrive_helper->isTokenValid()) {
             $this->session->set_flashdata('alert-type', 'danger');
-            $this->session->set_flashdata('alert', 'Generate Modul Ajar ditolak: Masa berlaku token Google Drive Anda telah habis atau belum login Google. Silakan Logout akun Anda terlebih dahulu, kemudian Login kembali menggunakan Google.');
+            $this->session->set_flashdata('alert', $this->googledrive_helper->getTokenErrorMessage('Generate Modul Ajar'));
             redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');
             return;
         }
@@ -2944,7 +2953,7 @@ class Guru extends MY_Controller
 
         $this->load->library('GoogleDrive_Helper');
         if (!$this->googledrive_helper->isTokenValid()) {
-            echo json_encode(['status' => false, 'message' => 'Masa berlaku token Google Drive telah habis atau belum login Google. Silakan login ulang via akun Google.']);
+            echo json_encode(['status' => false, 'message' => $this->googledrive_helper->getTokenErrorMessage('Pindai topik')]);
             return;
         }
 
@@ -2991,7 +3000,7 @@ class Guru extends MY_Controller
         $this->load->library('GoogleDrive_Helper');
         if (!$this->googledrive_helper->isTokenValid()) {
             $this->session->set_flashdata('alert-type', 'danger');
-            $this->session->set_flashdata('alert', 'Generate Modul Ajar Batch ditolak: Masa berlaku token Google Drive Anda telah habis atau belum login Google. Silakan Logout akun Anda terlebih dahulu, kemudian Login kembali menggunakan Google.');
+            $this->session->set_flashdata('alert', $this->googledrive_helper->getTokenErrorMessage('Generate Modul Ajar Batch'));
             redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');
             return;
         }

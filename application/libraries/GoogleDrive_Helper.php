@@ -11,7 +11,26 @@ class GoogleDrive_Helper
     }
 
     /**
+     * Cek apakah mode sentralisasi Google Drive sekolah diaktifkan
+     */
+    public function isCentralEnabled()
+    {
+        return setting('google_drive_central_enabled') !== '0';
+    }
+
+    /**
+     * Cek apakah akun Google Drive sekolah telah terhubung dan memiliki token
+     */
+    public function isSchoolConnected()
+    {
+        $school_refresh_token = setting('google_drive_school_refresh_token');
+        $school_access_token = setting('google_drive_school_access_token');
+        return !empty($school_refresh_token) || !empty($school_access_token);
+    }
+
+    /**
      * Check if active Google OAuth access token is valid and not expired
+     * Dalam mode sentralisasi: hanya memverifikasi koneksi Google Drive sekolah (guru tidak perlu login drive perorangan)
      */
     public function isTokenValid()
     {
@@ -25,6 +44,54 @@ class GoogleDrive_Helper
     public function isClientValid()
     {
         return $this->isTokenValid();
+    }
+
+    /**
+     * Dapatkan pesan error penolakan aksi sesuai konteks konfigurasi Google Drive
+     */
+    public function getTokenErrorMessage($action = 'Aksi')
+    {
+        if ($this->isCentralEnabled()) {
+            if (!$this->isSchoolConnected()) {
+                return "{$action} ditolak: Akun Google Drive Sekolah belum terhubung. Silakan hubungi Administrator untuk menghubungkan akun Google Drive Sekolah di menu Pengaturan.";
+            }
+            return "{$action} ditolak: Sesi otorisasi Google Drive Sekolah kedaluwarsa atau tidak valid. Silakan hubungi Administrator untuk memperbarui koneksi di menu Pengaturan.";
+        }
+        return "{$action} ditolak: Masa berlaku token Google Drive Anda telah habis atau belum login Google. Silakan Logout akun Anda terlebih dahulu, kemudian Login kembali menggunakan Google.";
+    }
+
+    /**
+     * Ambil Access Token khusus Akun Google Drive Sekolah Terpusat (auto-refresh jika perlu)
+     */
+    public function getCentralAccessToken()
+    {
+        $school_refresh_token = setting('google_drive_school_refresh_token');
+        $school_access_token = setting('google_drive_school_access_token');
+        $school_expires_at = (int)setting('google_drive_school_token_expires_at');
+
+        if (empty($school_refresh_token) && empty($school_access_token)) {
+            return null;
+        }
+
+        // Jika access token sekolah masih valid (> 60 detik buffer)
+        if (!empty($school_access_token) && ($school_expires_at > (time() + 60))) {
+            return $school_access_token;
+        }
+
+        // Jika ada refresh token sekolah, perbarui token secara otomatis
+        if (!empty($school_refresh_token)) {
+            $refreshed = $this->refreshSchoolAccessToken();
+            if ($refreshed) {
+                return $refreshed;
+            }
+        }
+
+        // Fallback jika belum kedaluwarsa penuh
+        if (!empty($school_access_token) && ($school_expires_at > time())) {
+            return $school_access_token;
+        }
+
+        return null;
     }
 
     /**
@@ -82,11 +149,11 @@ class GoogleDrive_Helper
     /**
      * Create a Google Doc from HTML content directly and upload to Google Drive
      */
-    public function createGoogleDocFromHtml($filename, $html, $tahun_pelajaran = null)
+    public function createGoogleDocFromHtml($filename, $html, $tahun_pelajaran = null, $userEmail = null)
     {
         $accessToken = $this->getAccessToken();
         if (!$accessToken) {
-            return ['error' => 'Google Drive tidak terhubung. Silakan hubungkan Akun Google Drive Sekolah di Pengaturan Sistem.'];
+            return ['error' => $this->getTokenErrorMessage('Pembuatan dokumen Google Doc')];
         }
 
         $clean_name = $filename;
@@ -102,7 +169,7 @@ class GoogleDrive_Helper
         $tempPath = sys_get_temp_dir() . '/' . uniqid('gdoc_') . '_' . preg_replace('/[^a-zA-Z0-9_\-\.]/', '', $clean_name);
         file_put_contents($tempPath, $word_html);
 
-        $res = $this->uploadFile($tempPath, $clean_name, 'application/msword', true, $tahun_pelajaran);
+        $res = $this->uploadFile($tempPath, $clean_name, 'application/msword', true, $tahun_pelajaran, $userEmail);
 
         if (is_file($tempPath)) {
             @unlink($tempPath);
@@ -143,33 +210,12 @@ class GoogleDrive_Helper
     {
         $this->CI->load->config('google_oauth');
 
-        // 1. Prioritaskan Akun Google Drive Sekolah Terpusat
-        $central_enabled = setting('google_drive_central_enabled');
-        $school_refresh_token = setting('google_drive_school_refresh_token');
-        $school_access_token = setting('google_drive_school_access_token');
-        $school_expires_at = (int)setting('google_drive_school_token_expires_at');
-
-        if ($central_enabled !== '0' && (!empty($school_refresh_token) || !empty($school_access_token))) {
-            // Jika access token sekolah masih valid (> 60 detik buffer)
-            if (!empty($school_access_token) && ($school_expires_at > (time() + 60))) {
-                return $school_access_token;
-            }
-
-            // Jika ada refresh token sekolah, perbarui token secara otomatis
-            if (!empty($school_refresh_token)) {
-                $refreshed = $this->refreshSchoolAccessToken();
-                if ($refreshed) {
-                    return $refreshed;
-                }
-            }
-
-            // Fallback jika belum kedaluwarsa penuh
-            if (!empty($school_access_token) && ($school_expires_at > time())) {
-                return $school_access_token;
-            }
+        // 1. Jika mode sentralisasi aktif, gunakan khusus Akun Google Drive Sekolah Terpusat
+        if ($this->isCentralEnabled()) {
+            return $this->getCentralAccessToken();
         }
 
-        // 2. Fallback: Gunakan Sesi Pengguna Lokal (jika ada)
+        // 2. Fallback mode perorangan legacy: Gunakan Sesi Pengguna Lokal (jika ada)
         $user_access_token = $this->CI->session->userdata('google_access_token');
         if (!empty($user_access_token)) {
             $user_expires_at = $this->CI->session->userdata('google_token_expires_at');
@@ -187,11 +233,11 @@ class GoogleDrive_Helper
     /**
      * Upload local file to Google Drive and convert to Google Doc/Sheet if requested
      */
-    public function uploadFile($filepath, $filename, $mimeType, $convertToGoogleDoc = true, $tahun_pelajaran = null)
+    public function uploadFile($filepath, $filename, $mimeType, $convertToGoogleDoc = true, $tahun_pelajaran = null, $userEmail = null)
     {
         $accessToken = $this->getAccessToken();
         if (!$accessToken) {
-            return ['error' => 'Google Drive tidak terhubung. Silakan hubungkan Akun Google Drive Sekolah di Pengaturan Sistem.'];
+            return ['error' => $this->getTokenErrorMessage('Unggah berkas ke Google Drive')];
         }
 
         // Map mime type to Google Docs format
@@ -260,9 +306,9 @@ class GoogleDrive_Helper
             return ['error' => $res['error']['message']];
         }
 
-        // Set file permissions so anyone with the link can edit/view (or restricted depending on organization)
+        // Set file permissions so anyone with the link can edit/view (and teacher account has direct editor access)
         if (isset($res['id'])) {
-            $this->setPermissions($res['id'], $accessToken);
+            $this->setPermissions($res['id'], $accessToken, $userEmail);
         }
 
         return $res;
@@ -521,11 +567,24 @@ class GoogleDrive_Helper
     }
 
     /**
-     * Set anyone with link can write permission
+     * Set permission: anyone with link can write (edit) dan beri hak akses writer ke akun guru
      */
-    private function setPermissions($fileId, $accessToken)
+    public function setPermissions($fileId, $accessToken = null, $userEmail = null)
     {
+        if (empty($fileId)) {
+            return false;
+        }
+
+        if (!$accessToken) {
+            $accessToken = $this->getAccessToken();
+        }
+        if (!$accessToken) {
+            return false;
+        }
+
         $url = "https://www.googleapis.com/drive/v3/files/{$fileId}/permissions?supportsAllDrives=true";
+
+        // 1. Opsi Publik: Siapa saja yang memiliki tautan dapat mengedit (writer)
         $data = [
             'role' => 'writer',
             'type' => 'anyone'
@@ -544,6 +603,58 @@ class GoogleDrive_Helper
         curl_setopt($ch, CURLOPT_TIMEOUT, 15);
         curl_exec($ch);
         curl_close($ch);
+
+        // 2. Beri hak akses writer (editor) langsung ke akun Google guru yang sedang login atau bersangkutan
+        $emails = [];
+        if (!empty($userEmail) && filter_var($userEmail, FILTER_VALIDATE_EMAIL)) {
+            $emails[] = strtolower(trim($userEmail));
+        }
+
+        if (function_exists('logged')) {
+            $login_email = logged('email');
+            if (!empty($login_email) && filter_var($login_email, FILTER_VALIDATE_EMAIL)) {
+                $emails[] = strtolower(trim($login_email));
+            }
+
+            $id_ptk = logged('id_ptk');
+            if (!empty($id_ptk)) {
+                $ptk = $this->CI->db->select('email')->where('id_ptk', (int)$id_ptk)->get('ptk')->row();
+                if (!empty($ptk) && !empty($ptk->email) && filter_var($ptk->email, FILTER_VALIDATE_EMAIL)) {
+                    $emails[] = strtolower(trim($ptk->email));
+                }
+            }
+        }
+
+        $school_email = strtolower(trim((string)setting('google_drive_school_account_email')));
+        $emails = array_values(array_unique(array_filter($emails)));
+
+        foreach ($emails as $email) {
+            if ($email === $school_email) {
+                continue;
+            }
+
+            $user_data = [
+                'role' => 'writer',
+                'type' => 'user',
+                'emailAddress' => $email
+            ];
+
+            $ch = curl_init($url . '&sendNotificationEmail=false');
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_POST, true);
+            curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($user_data));
+            curl_setopt($ch, CURLOPT_HTTPHEADER, [
+                'Authorization: Bearer ' . $accessToken,
+                'Content-Type: application/json'
+            ]);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+            curl_exec($ch);
+            curl_close($ch);
+        }
+
+        return true;
     }
 
     /**

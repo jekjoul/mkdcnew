@@ -95,28 +95,58 @@ $has_rangkuman = ($perangkat && !empty($perangkat->rangkuman_ai));
 <?php
 $CI =& get_instance();
 $CI->load->library('GoogleDrive_Helper');
+$is_central = $CI->googledrive_helper->isCentralEnabled();
+$is_school_connected = $CI->googledrive_helper->isSchoolConnected();
 $is_google_connected = $CI->googledrive_helper->isTokenValid();
 $token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
+$school_email = setting('google_drive_school_account_email');
+$drive_disabled_msg = $is_central 
+    ? 'Google Drive Sekolah belum terhubung oleh Administrator' 
+    : 'Akun Google Drive belum terhubung / sesi login habis';
 ?>
 
-    <?php if (!$is_google_connected): ?>
-        <div class="alert alert-warning bg-warning-50 border-warning-200 radius-8 p-12 mb-24 d-flex flex-wrap flex-md-nowrap align-items-center justify-content-between gap-3" role="alert">
-            <div class="d-flex align-items-center gap-2 text-xs text-warning-900">
-                <iconify-icon icon="solar:shield-warning-bold" class="text-xl text-warning-600 flex-shrink-0"></iconify-icon>
-                <span><strong>Sesi Google Drive Habis:</strong> Berkas perangkat disimpan ke Google Drive masing-masing PTK. Silakan <strong>Logout</strong> akun terlebih dahulu, lalu <strong>Login Google</strong> kembali agar sesi aktif.</span>
+    <?php if ($is_central): ?>
+        <?php if ($is_google_connected): ?>
+            <div class="alert alert-success bg-success-50 border-success-200 radius-8 p-12 mb-24 d-flex flex-wrap flex-md-nowrap align-items-center justify-content-between gap-2" role="alert">
+                <div class="d-flex align-items-center gap-2 text-xs text-success-900">
+                    <iconify-icon icon="solar:cloud-check-bold" class="text-xl text-success-600 flex-shrink-0"></iconify-icon>
+                    <span><strong>Google Drive Sekolah Terpusat Aktif:</strong> Berkas perangkat dan dokumen AI otomatis tersimpan ke Google Drive Sekolah<?php echo !empty($school_email) ? ' (<code>' . html_escape($school_email) . '</code>)' : ''; ?> dalam folder <em>Datacenter Jangan dihapus</em>. Anda dapat mengunggah, membuat dokumen AI, serta mengedit langsung menggunakan akun Google masing-masing tanpa batasan sesi Google login.</span>
+                </div>
+                <span class="badge bg-success-600 text-white radius-4 px-8 py-4 text-2xs fw-semibold flex-shrink-0 text-nowrap">Drive Sekolah Aktif</span>
             </div>
-            <a href="<?php echo site_url('logout'); ?>" class="btn btn-xs btn-outline-danger radius-6 px-12 py-6 fw-bold d-inline-flex align-items-center gap-1 flex-shrink-0 text-nowrap shadow-xs">
-                <iconify-icon icon="solar:logout-2-bold"></iconify-icon> Logout Sekarang
-            </a>
-        </div>
+        <?php else: ?>
+            <div class="alert alert-warning bg-warning-50 border-warning-200 radius-8 p-12 mb-24 d-flex flex-wrap flex-md-nowrap align-items-center justify-content-between gap-3" role="alert">
+                <div class="d-flex align-items-center gap-2 text-xs text-warning-900">
+                    <iconify-icon icon="solar:shield-warning-bold" class="text-xl text-warning-600 flex-shrink-0"></iconify-icon>
+                    <span><strong>Google Drive Sekolah Belum Terhubung:</strong> Penyimpanan berkas terpusat aktif, namun akun Google Drive Sekolah belum dihubungkan oleh Administrator. Harap hubungi Administrator untuk menghubungkan akun di menu Pengaturan Sistem agar fitur unggah dan generate AI dapat digunakan.</span>
+                </div>
+                <?php if (hasPermissions('general_settings')): ?>
+                    <a href="<?php echo site_url('settings/google_drive'); ?>" class="btn btn-xs btn-primary-600 radius-6 px-12 py-6 fw-bold d-inline-flex align-items-center gap-1 flex-shrink-0 text-nowrap shadow-xs text-white">
+                        <iconify-icon icon="solar:settings-minimalistic-bold"></iconify-icon> Hubungkan Sekarang
+                    </a>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
     <?php else: ?>
-        <div class="alert alert-success bg-success-50 border-success-200 radius-8 p-12 mb-24 d-flex flex-wrap flex-md-nowrap align-items-center justify-content-between gap-2" role="alert">
-            <div class="d-flex align-items-center gap-2 text-xs text-success-900">
-                <iconify-icon icon="solar:cloud-check-bold" class="text-xl text-success-600 flex-shrink-0"></iconify-icon>
-                <span><strong>Google Drive PTK Terhubung:</strong> Berkas perangkat pembelajaran disimpan langsung ke Google Drive masing-masing PTK (Masa berlaku token: <strong><?php echo max(1, floor($token_remaining / 60)); ?> menit</strong> tersisa).</span>
+        <?php if (!$is_google_connected): ?>
+            <div class="alert alert-warning bg-warning-50 border-warning-200 radius-8 p-12 mb-24 d-flex flex-wrap flex-md-nowrap align-items-center justify-content-between gap-3" role="alert">
+                <div class="d-flex align-items-center gap-2 text-xs text-warning-900">
+                    <iconify-icon icon="solar:shield-warning-bold" class="text-xl text-warning-600 flex-shrink-0"></iconify-icon>
+                    <span><strong>Sesi Google Drive Habis:</strong> Berkas perangkat disimpan ke Google Drive masing-masing PTK. Silakan <strong>Logout</strong> akun terlebih dahulu, lalu <strong>Login Google</strong> kembali agar sesi aktif.</span>
+                </div>
+                <a href="<?php echo site_url('logout'); ?>" class="btn btn-xs btn-outline-danger radius-6 px-12 py-6 fw-bold d-inline-flex align-items-center gap-1 flex-shrink-0 text-nowrap shadow-xs">
+                    <iconify-icon icon="solar:logout-2-bold"></iconify-icon> Logout Sekarang
+                </a>
             </div>
-            <span class="badge bg-success-600 text-white radius-4 px-8 py-4 text-2xs fw-semibold flex-shrink-0 text-nowrap">Drive Active</span>
-        </div>
+        <?php else: ?>
+            <div class="alert alert-success bg-success-50 border-success-200 radius-8 p-12 mb-24 d-flex flex-wrap flex-md-nowrap align-items-center justify-content-between gap-2" role="alert">
+                <div class="d-flex align-items-center gap-2 text-xs text-success-900">
+                    <iconify-icon icon="solar:cloud-check-bold" class="text-xl text-success-600 flex-shrink-0"></iconify-icon>
+                    <span><strong>Google Drive PTK Terhubung:</strong> Berkas perangkat pembelajaran disimpan langsung ke Google Drive masing-masing PTK (Masa berlaku token: <strong><?php echo max(1, floor($token_remaining / 60)); ?> menit</strong> tersisa).</span>
+                </div>
+                <span class="badge bg-success-600 text-white radius-4 px-8 py-4 text-2xs fw-semibold flex-shrink-0 text-nowrap">Drive Active</span>
+            </div>
+        <?php endif; ?>
     <?php endif; ?>
 
     <!-- Navigation Tabs -->
@@ -174,7 +204,7 @@ $token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
                     <div>
                         <h6 class="mb-0 text-primary-light">Unggah & Kelola Dokumen Pembelajaran</h6>
                         <span class="text-secondary-light text-xs mt-4 d-block">
-                            Berkas ini diupload otomatis ke akun google drive anda dan dikelola bersama untuk pembelajaran tingkat <strong><?php echo html_escape($item->nama_tingkat . ' — ' . $item->nama_mapel) ?></strong>
+                            Berkas ini diupload otomatis ke <?php echo $is_central ? 'Google Drive Sekolah' : 'akun Google Drive Anda'; ?> dan dikelola bersama untuk pembelajaran tingkat <strong><?php echo html_escape($item->nama_tingkat . ' — ' . $item->nama_mapel) ?></strong>
                         </span>
                     </div>
                     <!-- Tombol Salin dari Tahun Lalu -->
@@ -327,25 +357,13 @@ $token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
                                                                  Generate via AI (Drive Terkunci)
                                                              </button>
                                                          <?php elseif ($can_generate_ai): ?>
-                                                              <?php if ($cfg['key'] === 'kisi_sts' || $cfg['key'] === 'kisi_sas'): ?>
-                                                                  <button type="button" 
-                                                                      data-field="<?php echo html_escape($field) ?>"
-                                                                      data-label="<?php echo html_escape($cfg['label']) ?>"
-                                                                      class="btn btn-sm btn-success-100 text-success-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1 btn-trigger-kisi-modal">
-                                                                      <iconify-icon icon="logos:google-gemini" class="align-middle"></iconify-icon>
-                                                                      Generate via AI
-                                                                  </button>
-                                                              <?php else: ?>
-                                                                  <?php echo form_open($generate_berkas_ai_url); ?>
-                                                                  <input type="hidden" name="field" value="<?php echo html_escape($field) ?>">
-                                                                  <button type="submit" 
-                                                                      data-label="<?php echo html_escape($cfg['label']) ?>"
-                                                                      class="btn btn-sm btn-success-100 text-success-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1 trigger-ai">
-                                                                      <iconify-icon icon="logos:google-gemini" class="align-middle"></iconify-icon>
-                                                                      Generate via AI
-                                                                  </button>
-                                                                  <?php echo form_close(); ?>
-                                                              <?php endif; ?>
+                                                             <button type="button" 
+                                                                 data-field="<?php echo html_escape($field) ?>"
+                                                                 data-label="<?php echo html_escape($cfg['label']) ?>"
+                                                                 class="btn btn-sm btn-success-100 text-success-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1 btn-trigger-ai-modal">
+                                                                 <iconify-icon icon="logos:google-gemini" class="align-middle"></iconify-icon>
+                                                                 Generate via AI
+                                                             </button>
                                                          <?php else: ?>
                                                              <button type="button" 
                                                                  disabled 
@@ -480,25 +498,13 @@ $token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
                                                             Generate via AI (Drive Terkunci)
                                                         </button>
                                                     <?php elseif ($can_generate_ai): ?>
-                                                         <?php if ($cfg['key'] === 'kisi_sts' || $cfg['key'] === 'kisi_sas'): ?>
-                                                             <button type="button" 
-                                                                 data-field="<?php echo html_escape($field) ?>"
-                                                                 data-label="<?php echo html_escape($cfg['label']) ?>"
-                                                                 class="btn btn-sm btn-success-100 text-success-600 radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 w-100 btn-trigger-kisi-modal">
-                                                                 <iconify-icon icon="logos:google-gemini" class="align-middle"></iconify-icon>
-                                                                 Generate via AI
-                                                             </button>
-                                                         <?php else: ?>
-                                                             <?php echo form_open($generate_berkas_ai_url); ?>
-                                                             <input type="hidden" name="field" value="<?php echo html_escape($field) ?>">
-                                                             <button type="submit" 
-                                                                 data-label="<?php echo html_escape($cfg['label']) ?>"
-                                                                 class="btn btn-sm btn-success-100 text-success-600 radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 w-100 trigger-ai">
-                                                                 <iconify-icon icon="logos:google-gemini" class="align-middle"></iconify-icon>
-                                                                 Generate via AI
-                                                             </button>
-                                                             <?php echo form_close(); ?>
-                                                         <?php endif; ?>
+                                                        <button type="button" 
+                                                            data-field="<?php echo html_escape($field) ?>"
+                                                            data-label="<?php echo html_escape($cfg['label']) ?>"
+                                                            class="btn btn-sm btn-success-100 text-success-600 radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 w-100 btn-trigger-ai-modal">
+                                                            <iconify-icon icon="logos:google-gemini" class="align-middle"></iconify-icon>
+                                                            Generate via AI
+                                                        </button>
                                                     <?php else: ?>
                                                         <button type="button" 
                                                             disabled 
@@ -745,80 +751,30 @@ $token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
                     </div>
                 </div>
 
-                <!-- Kolom Kanan: 1. Batch AI dari ATP, 2. AI Per Topik, 3. Upload Manual -->
+                <!-- Kolom Kanan: Upload Manual Modul Ajar -->
                 <div class="col-lg-5">
-                    <div class="d-flex flex-column gap-4">
-                        
-                        <!-- Box 1: Batch Generator AI dari CP (Fitur Utama) -->
-                        <div class="card border-0 shadow-sm radius-12 border border-success-300 bg-success-50">
-                            <div class="card-body p-24">
-                                <div class="d-flex align-items-center gap-2 mb-8">
-                                    <span class="badge bg-success-600 text-white radius-6 px-8 py-4 text-xs font-bold d-inline-flex align-items-center gap-1">
-                                        <iconify-icon icon="logos:google-gemini"></iconify-icon> AI Auto Batch
-                                    </span>
-                                    <span class="text-xs text-success-800 fw-semibold">Rekomendasi</span>
-                                </div>
-                                <h6 class="text-success-900 fw-bold mb-6">Generate Modul Ajar dari CP (Batch)</h6>
-                                <p class="text-xs text-secondary-light mb-16">
-                                    AI akan memindai berkas Capaian Pembelajaran (CP) yang telah diunggah, mendeteksi daftar materi pokok/elemen CP, lalu membuatkan seluruh berkas Modul Ajar (.docx) sekaligus ke Google Drive.
-                                </p>
-                                <button type="button" 
-                                    class="btn btn-success-600 text-white w-100 radius-8 py-10 fw-bold d-inline-flex align-items-center justify-content-center gap-2 <?php echo !$is_google_connected ? 'disabled' : ''; ?>" 
-                                    <?php echo !$is_google_connected ? 'disabled title="Google Drive belum terhubung / expired"' : 'data-bs-toggle="modal" data-bs-target="#modalBatchModulATP"'; ?>>
-                                    <iconify-icon icon="solar:magic-stick-bold" class="text-lg"></iconify-icon>
-                                    Pindai CP &amp; Generate Batch Modul
-                                </button>
-                            </div>
+                    <div class="card border-0 shadow-sm radius-12">
+                        <div class="card-header bg-transparent border-bottom p-20">
+                            <h6 class="mb-0 text-primary-light text-sm fw-bold d-inline-flex align-items-center gap-2">
+                                <iconify-icon icon="lucide:upload-cloud" class="text-primary-600 fs-5"></iconify-icon>
+                                Upload Modul Ajar Manual
+                            </h6>
                         </div>
-
-                        <!-- Box 2: AI Generator Satuan (Manual Topik) -->
-                        <div class="card border-0 shadow-sm radius-12 border border-neutral-200">
-                            <div class="card-header bg-transparent border-bottom p-20">
-                                <h6 class="mb-0 text-primary-light text-sm fw-bold d-inline-flex align-items-center gap-1">
-                                    <iconify-icon icon="logos:google-gemini" class="align-middle"></iconify-icon>
-                                    Generate AI Modul Ajar (Topik Tertentu)
-                                </h6>
+                        <div class="card-body p-20">
+                            <?php echo form_open_multipart($upload_modul_url); ?>
+                            <div class="mb-12">
+                                <label class="form-label text-xs fw-semibold text-secondary-light">Nama / Label Modul</label>
+                                <input type="text" name="label" required placeholder="Contoh: Modul Ajar Bab 1" class="form-control radius-8 text-xs" <?php echo !$is_google_connected ? 'disabled' : ''; ?>>
                             </div>
-                            <div class="card-body p-20">
-                                <?php echo form_open($generate_modul_ai_url); ?>
-                                <div class="mb-16">
-                                    <label class="form-label text-xs fw-semibold text-secondary-light">Topik / Bahasan Pembelajaran</label>
-                                    <textarea name="topic" required rows="2" placeholder="Contoh: Pengenalan struktur percabangan If-Else pada bahasa Python..." class="form-control radius-8 text-xs" <?php echo !$is_google_connected ? 'disabled' : ''; ?>></textarea>
-                                </div>
-                                <button type="submit" 
-                                    data-label="Modul Ajar / RPP"
-                                    <?php echo !$is_google_connected ? 'disabled title="Google Drive belum terhubung / expired"' : ''; ?>
-                                    onclick="return confirm('AI akan menyusun modul ajar interaktif lengkap dan menyimpannya langsung ke Google Drive sebagai berkas DOCX. Lanjutkan?')"
-                                    class="btn btn-outline-success w-100 radius-8 py-8 text-xs fw-bold d-inline-flex align-items-center justify-content-center gap-1 <?php echo $is_google_connected ? 'trigger-ai' : 'disabled'; ?>">
-                                    <iconify-icon icon="logos:google-gemini" class="align-middle"></iconify-icon>
-                                    Generate Satuan via Google AI
-                                </button>
-                                <?php echo form_close(); ?>
+                            <div class="mb-16">
+                                <label class="form-label text-xs fw-semibold text-secondary-light">Pilih File (.docx saja)</label>
+                                <input type="file" name="file_modul_rpp" required class="form-control radius-8 text-xs" accept=".docx" <?php echo !$is_google_connected ? 'disabled' : ''; ?>>
                             </div>
+                            <button type="submit" class="btn btn-primary-600 w-100 radius-8 py-8 text-xs fw-bold d-inline-flex align-items-center justify-content-center gap-1" <?php echo !$is_google_connected ? 'disabled title="Google Drive belum terhubung / expired"' : ''; ?>>
+                                <iconify-icon icon="lucide:upload-cloud"></iconify-icon> Unggah Berkas
+                            </button>
+                            <?php echo form_close(); ?>
                         </div>
-
-                        <!-- Box 3: Upload Manual -->
-                        <div class="card border-0 shadow-sm radius-12">
-                            <div class="card-header bg-transparent border-bottom p-20">
-                                <h6 class="mb-0 text-primary-light text-sm fw-bold">Upload Modul Ajar Manual</h6>
-                            </div>
-                            <div class="card-body p-20">
-                                <?php echo form_open_multipart($upload_modul_url); ?>
-                                <div class="mb-12">
-                                    <label class="form-label text-xs fw-semibold text-secondary-light">Nama / Label Modul</label>
-                                    <input type="text" name="label" required placeholder="Contoh: Modul Ajar Bab 1" class="form-control radius-8 text-xs" <?php echo !$is_google_connected ? 'disabled' : ''; ?>>
-                                </div>
-                                <div class="mb-16">
-                                    <label class="form-label text-xs fw-semibold text-secondary-light">Pilih File (.docx saja)</label>
-                                    <input type="file" name="file_modul_rpp" required class="form-control radius-8 text-xs" accept=".docx" <?php echo !$is_google_connected ? 'disabled' : ''; ?>>
-                                </div>
-                                <button type="submit" class="btn btn-primary-600 w-100 radius-8 py-8 text-xs fw-bold d-inline-flex align-items-center justify-content-center gap-1" <?php echo !$is_google_connected ? 'disabled title="Google Drive belum terhubung / expired"' : ''; ?>>
-                                    <iconify-icon icon="lucide:upload-cloud"></iconify-icon> Unggah Berkas
-                                </button>
-                                <?php echo form_close(); ?>
-                            </div>
-                        </div>
-
                     </div>
                 </div>
             </div>
@@ -1389,80 +1345,6 @@ $token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
             }
         });
 
-        // Script Batch Modul Ajar dari CP
-        let atpTopicsScanned = false;
-        window.pindaiMateriATP = function() {
-            $('#atpScanLoading').removeClass('d-none');
-            $('#atpScanError').addClass('d-none');
-            $('#atpScanContent').addClass('d-none');
-            $('#btnSubmitBatchModul').addClass('d-none');
-
-            $.ajax({
-                url: '<?php echo isset($pindai_atp_url) ? $pindai_atp_url : ''; ?>',
-                type: 'GET',
-                dataType: 'json',
-                success: function(res) {
-                    $('#atpScanLoading').addClass('d-none');
-                    if (res.status && res.topics && res.topics.length > 0) {
-                        let html = '';
-                        res.topics.forEach(function(item, idx) {
-                            let title = typeof item === 'object' ? (item.judul || item.topic || item.title || JSON.stringify(item)) : item;
-                            let desc = typeof item === 'object' && item.deskripsi ? item.deskripsi : '';
-                            html += `
-                                <div class="p-12 border radius-8 bg-white d-flex align-items-start gap-12 topic-item">
-                                    <input class="form-check-input mt-1 cursor-pointer topic-checkbox" type="checkbox" name="topics[]" value="${$('<div/>').text(title).html()}" id="topicCheck_${idx}" checked onchange="updateSelectedTopicCount();">
-                                    <label class="form-check-label cursor-pointer w-100 mb-0" for="topicCheck_${idx}">
-                                        <strong class="text-sm text-primary-900 d-block">${$('<div/>').text(title).html()}</strong>
-                                        ${desc ? `<span class="text-xs text-secondary-light d-block mt-1">${$('<div/>').text(desc).html()}</span>` : ''}
-                                    </label>
-                                </div>
-                            `;
-                        });
-                        $('#atpTopicsList').html(html);
-                        $('#atpScanContent').removeClass('d-none');
-                        $('#btnSubmitBatchModul').removeClass('d-none');
-                        atpTopicsScanned = true;
-                        updateSelectedTopicCount();
-                    } else {
-                        $('#atpScanErrorMsg').text(res.message || 'Tidak ada topik materi yang dapat diekstrak dari dokumen CP.');
-                        $('#atpScanError').removeClass('d-none');
-                    }
-                },
-                error: function(xhr, status, error) {
-                    $('#atpScanLoading').addClass('d-none');
-                    $('#atpScanErrorMsg').text('Terjadi kesalahan jaringan atau server saat memindai berkas CP.');
-                    $('#atpScanError').removeClass('d-none');
-                }
-            });
-        };
-
-        window.toggleSelectAllTopics = function(master) {
-            $('.topic-checkbox').prop('checked', $(master).is(':checked'));
-            updateSelectedTopicCount();
-        };
-
-        window.updateSelectedTopicCount = function() {
-            const total = $('.topic-checkbox').length;
-            const checked = $('.topic-checkbox:checked').length;
-            $('#selectedTopicsCount').text(checked + ' dari ' + total + ' Terpilih');
-            $('#checkAllAtpTopics').prop('checked', total > 0 && checked === total);
-            if (checked === 0) {
-                $('#btnSubmitBatchModul').prop('disabled', true);
-            } else {
-                $('#btnSubmitBatchModul').prop('disabled', false);
-            }
-        };
-
-        $('#modalBatchModulATP').on('show.bs.modal', function() {
-            if (!atpTopicsScanned) {
-                pindaiMateriATP();
-            }
-        });
-
-        $('#formBatchModulATP').on('submit', function() {
-            $('#btnSubmitBatchModul').prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span> Sedang Menyusun Modul Ajar...');
-        });
-
         // Initialize DataTable for agenda
         if ($('#agendaTable').length > 0) {
             $('#agendaTable').DataTable({
@@ -1699,28 +1581,70 @@ $token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
             });
         });
 
-        // Trigger Kisi-kisi Parameter Config Modal
-        $(document).on('click', '.btn-trigger-kisi-modal', function() {
+        // Trigger AI Parameter & Prompt Config Modal
+        var subjectName = <?php echo json_encode($item->nama_mapel ?: '-'); ?>;
+        var classLevel = <?php echo json_encode($item->nama_tingkat ?: '-'); ?>;
+        var semesterName = <?php echo json_encode($item->semester ?: '-'); ?>;
+        var kurikulumName = <?php echo json_encode(isset($item->kurikulum) ? $item->kurikulum : 'Kurikulum Merdeka'); ?>;
+        var lembagaName = <?php echo json_encode(isset($item->nama_lembaga) ? $item->nama_lembaga : 'Satuan Pendidikan'); ?>;
+
+        function getPromptDefaultByField(field) {
+            if (field === 'file_cp') {
+                return "Anda adalah pakar kurikulum dan pendidik di Indonesia. Buatlah draft dokumen resmi 'Capaian Pembelajaran (CP)' yang mendalam dan komprehensif untuk mata pelajaran '" + subjectName + "', tingkat kelas '" + classLevel + "', semester '" + semesterName + "', dengan acuan '" + kurikulumName + "'.\n\nKHUSUS UNTUK CAPAIAN PEMBELAJARAN (CP), pastikan dokumen memuat struktur dan urutan judul persis seperti berikut (jangan ada yang terlewat):\nA. Rasional Mata Pelajaran\nB. Tujuan Mata Pelajaran\nC. Karakteristik Mata Pelajaran (harus memuat penjelasan dan tabel yang berisi kolom Elemen dan Deskripsinya)\nD. Capaian Pembelajaran (harus memuat tabel yang berisi kolom Elemen dan Capaian Pembelajaran)\n\nDesainlah isian dokumen tersebut dengan format HTML terstruktur rapi menggunakan heading (h1, h2, h3), list (ul, ol), dan tabel yang menarik untuk dibaca. PENTING: Gunakan kata 'murid' sebagai pengganti istilah 'peserta didik'.";
+            } else if (field === 'file_tp') {
+                return "Anda adalah pakar kurikulum dan pendidik di Indonesia. Buatlah draft dokumen resmi 'Tujuan Pembelajaran (TP)' yang mendalam dan komprehensif untuk mata pelajaran '" + subjectName + "', tingkat kelas '" + classLevel + "', semester '" + semesterName + "', dengan acuan '" + kurikulumName + "'. Selaraskan dengan dokumen CP yang telah dibuat.\n\nKHUSUS UNTUK TUJUAN PEMBELAJARAN (TP), pastikan dokumen memuat struktur dan urutan judul persis seperti berikut (jangan ada yang terlewat):\nA. Rasional dan Acuan Perumusan Tujuan Pembelajaran\nB. Capaian Pembelajaran (CP) Fase Terkait Berdasarkan Elemen\nC. Tabel Pemetaan Capaian Pembelajaran ke Tujuan Pembelajaran (harus memuat tabel yang berisi kolom: No, Elemen, Capaian Pembelajaran, Lingkup Materi / Pokok Bahasan, Kompetensi, Rumusan Tujuan Pembelajaran (TP), dan Alokasi Waktu / Pertemuan)\nD. Target Profil Pelajar Pancasila / Karakter Murid\nE. Catatan dan Rekomendasi Pelaksanaan Pembelajaran\n\nDesainlah isian dokumen tersebut dengan format HTML terstruktur rapi. PENTING: Gunakan kata 'murid' sebagai pengganti istilah 'peserta didik'.";
+            } else if (field === 'file_atp') {
+                return "Anda adalah pakar kurikulum dan pendidik di Indonesia. Buatlah draft dokumen resmi 'Alur Tujuan Pembelajaran (ATP)' yang mendalam dan komprehensif untuk mata pelajaran '" + subjectName + "', tingkat kelas '" + classLevel + "', semester '" + semesterName + "', dengan acuan '" + kurikulumName + "'. Selaraskan dengan dokumen TP yang telah dibuat.\n\nKHUSUS UNTUK ALUR TUJUAN PEMBELAJARAN (ATP), pastikan dokumen memuat struktur dan urutan judul persis seperti berikut (jangan ada yang terlewat):\nA. Rasional dan Konteks\nB. Capaian Pembelajaran Fase Terkait\nC. Capaian Pembelajaran Berdasarkan Elemen (harus memuat tabel Elemen dan Capaian Pembelajaran)\nD. Peta Konsep (jelaskan secara naratif)\nE. Tujuan Pembelajaran Kelas Terkait (harus memuat tabel Elemen dan Tujuan Pembelajaran)\nF. Alur Tujuan Pembelajaran\nG. Contoh Urutan Pembelajaran (harus memuat tabel Program Semester yang memuat urutan per minggu, materi, kode aktivitas, dan asesmen)\n\nDesainlah isian dokumen tersebut dengan format HTML terstruktur rapi. PENTING: Gunakan kata 'murid' sebagai pengganti istilah 'peserta didik'.";
+            } else if (field === 'file_kktp') {
+                return "Anda adalah pakar kurikulum dan pendidik di Indonesia. Buatlah draft dokumen resmi 'Kriteria Ketercapaian Tujuan Pembelajaran (KKTP)' yang mendalam dan komprehensif untuk mata pelajaran '" + subjectName + "', tingkat kelas '" + classLevel + "', semester '" + semesterName + "', dengan acuan '" + kurikulumName + "'. Selaraskan dengan dokumen ATP yang telah dibuat.\n\nKHUSUS UNTUK KRITERIA KETERCAPAIAN TUJUAN PEMBELAJARAN (KKTP), pastikan dokumen memuat struktur dan urutan judul persis seperti berikut (jangan ada yang terlewat):\nA. Pendekatan Penentuan Ketercapaian Tujuan Pembelajaran\nB. Kriteria dan Interval Nilai Ketercapaian (Belum Berkembang 0-60%, Layak 61-75%, Cakap 76-85%, Mahir 86-100%)\nC. Tabel Kriteria Ketercapaian Tujuan Pembelajaran (harus memuat tabel yang berisi kolom: No, Tujuan Pembelajaran (TP), Indikator Ketercapaian, Kategori Ketercapaian (Interval), dan Tindak Lanjut Remedial/Pengayaan)\nD. Tindak Lanjut Hasil Asesmen Pembelajaran\n\nDesainlah isian dokumen tersebut dengan format HTML terstruktur rapi. PENTING: Gunakan kata 'murid' sebagai pengganti istilah 'peserta didik'.";
+            } else if (field === 'file_kisi_sts') {
+                var bntk = $('#kisi-bentuk-soal').val() || 'Pilihan Ganda & Essai';
+                var pg = $('#kisi-jumlah-pg').val() || '20';
+                var es = $('#kisi-jumlah-essai').val() || '5';
+                var wkt = $('#kisi-alokasi-waktu').val() || '90';
+                var jmlStr = (bntk === 'Pilihan Ganda') ? (pg + ' butir Pilihan Ganda') : ((bntk === 'Essai') ? (es + ' butir Essai') : (pg + ' butir PG dan ' + es + ' butir Essai'));
+                return "Anda adalah pakar pembuat instrumen evaluasi pendidikan di Indonesia. Buatlah draft dokumen Kisi-kisi dalam format HTML untuk mata pelajaran '" + subjectName + "', tingkat kelas '" + classLevel + "', semester '" + semesterName + "', kurikulum '" + kurikulumName + "'.\n\nATURAN MUTLAK CAKUPAN MATERI ASESMEN TENGAH SEMESTER (ATS):\nMateri yang diujikan HANYA SETENGAH MATERI (50% materi/bab pertama) dari keseluruhan semester ini. Seluruh butir soal (" + jmlStr + ") harus didistribusikan secara proporsional HANYA pada paruh materi pertama tersebut.\n\nATURAN FORMAT DOKUMEN:\n1. Judul: KISI-KISI PENULISAN SOAL ASESMEN TENGAH SEMESTER (ATS)\n2. Informasi teks: Satuan Pendidikan: " + lembagaName + ", Mapel: " + subjectName + ", Kelas/Semester: " + classLevel + " / " + semesterName + ", Bentuk Penilaian: Kisi-kisi ATS, Jumlah Soal: " + jmlStr + ", Alokasi Waktu: " + wkt + " Menit, Bentuk Soal: " + bntk + ".\n3. Tabel utama kisi-kisi: No, Tujuan Pembelajaran, Materi, Kelas/Semester, Indikator Soal, Level Kognitif (L1/L2/L3 kombinasi Bloom C), Dimensi Pengetahuan, Bentuk Soal, No. Soal, Skor.\nPENTING: Gunakan kata 'murid' sebagai pengganti 'peserta didik'.";
+            } else if (field === 'file_kisi_sas') {
+                var bntk = $('#kisi-bentuk-soal').val() || 'Pilihan Ganda & Essai';
+                var pg = $('#kisi-jumlah-pg').val() || '20';
+                var es = $('#kisi-jumlah-essai').val() || '5';
+                var wkt = $('#kisi-alokasi-waktu').val() || '90';
+                var jmlStr = (bntk === 'Pilihan Ganda') ? (pg + ' butir Pilihan Ganda') : ((bntk === 'Essai') ? (es + ' butir Essai') : (pg + ' butir PG dan ' + es + ' butir Essai'));
+                return "Anda adalah pakar pembuat instrumen evaluasi pendidikan di Indonesia. Buatlah draft dokumen Kisi-kisi dalam format HTML untuk mata pelajaran '" + subjectName + "', tingkat kelas '" + classLevel + "', semester '" + semesterName + "', kurikulum '" + kurikulumName + "'.\n\nATURAN CAKUPAN MATERI ASESMEN AKHIR SEMESTER (AAS):\nKisi-kisi ini mencakup SELURUH materi semester secara komprehensif dari awal hingga akhir semester. Seluruh butir soal (" + jmlStr + ") harus didistribusikan secara proporsional ke seluruh bab materi semester ini.\n\nATURAN FORMAT DOKUMEN:\n1. Judul: KISI-KISI PENULISAN SOAL ASESMEN AKHIR SEMESTER (AAS)\n2. Informasi teks: Satuan Pendidikan: " + lembagaName + ", Mapel: " + subjectName + ", Kelas/Semester: " + classLevel + " / " + semesterName + ", Bentuk Penilaian: Kisi-kisi AAS, Jumlah Soal: " + jmlStr + ", Alokasi Waktu: " + wkt + " Menit, Bentuk Soal: " + bntk + ".\n3. Tabel utama kisi-kisi: No, Tujuan Pembelajaran, Materi, Kelas/Semester, Indikator Soal, Level Kognitif (L1/L2/L3 kombinasi Bloom C), Dimensi Pengetahuan, Bentuk Soal, No. Soal, Skor.\nPENTING: Gunakan kata 'murid' sebagai pengganti 'peserta didik'.";
+            } else if (field === 'file_soal_sts') {
+                return "Anda adalah pakar pembuat evaluasi pendidikan (soal ujian) di Indonesia. Tugas Anda adalah menyusun lembar naskah SOAL UJIAN resmi dan lengkap untuk mata pelajaran '" + subjectName + "', tingkat kelas '" + classLevel + "', semester '" + semesterName + "', kurikulum '" + kurikulumName + "' DENGAN MENGIKUTI DAN MENGACU SECARA KETAT PADA KISI-KISI SOAL ATS.\n\nATURAN MUTLAK PENULISAN NASKAH SOAL:\n1. KESELARASAN 100% DENGAN KISI-KISI ATS: Setiap butir soal WAJIB mengacu pada nomor soal, materi pokok, indikator, level kognitif, dan bentuk soal pada kisi-kisi.\n2. KELENGKAPAN BUTIR SOAL: Tuliskan seluruh butir soal SATU PER SATU secara lengkap dan utuh tanpa ada yang dipotong atau disingkat.\n3. PILIHAN GANDA (PG): Disertai opsi jawaban lengkap dengan 1 kunci jawaban yang benar dan pengecoh yang logis.\n4. ESSAI / URAIAN: Pertanyaan analitis yang tepat sesuai indikator soal.\n5. KUNCI JAWABAN LENGKAP & PEDOMAN PENSKORAN di bagian akhir lembar soal.\nPENTING: Gunakan kata 'murid' sebagai pengganti 'peserta didik'.";
+            } else if (field === 'file_soal_sas') {
+                return "Anda adalah pakar pembuat evaluasi pendidikan (soal ujian) di Indonesia. Tugas Anda adalah menyusun lembar naskah SOAL UJIAN resmi dan lengkap untuk mata pelajaran '" + subjectName + "', tingkat kelas '" + classLevel + "', semester '" + semesterName + "', kurikulum '" + kurikulumName + "' DENGAN MENGIKUTI DAN MENGACU SECARA KETAT PADA KISI-KISI SOAL AAS.\n\nATURAN MUTLAK PENULISAN NASKAH SOAL:\n1. KESELARASAN 100% DENGAN KISI-KISI AAS: Setiap butir soal WAJIB mengacu pada nomor soal, materi pokok, indikator, level kognitif, dan bentuk soal pada kisi-kisi.\n2. KELENGKAPAN BUTIR SOAL: Tuliskan seluruh butir soal SATU PER SATU secara lengkap dan utuh tanpa ada yang dipotong atau disingkat.\n3. PILIHAN GANDA (PG): Disertai opsi jawaban lengkap dengan 1 kunci jawaban yang benar dan pengecoh yang logis.\n4. ESSAI / URAIAN: Pertanyaan analitis yang tepat sesuai indikator soal.\n5. KUNCI JAWABAN LENGKAP & PEDOMAN PENSKORAN di bagian akhir lembar soal.\nPENTING: Gunakan kata 'murid' sebagai pengganti 'peserta didik'.";
+            }
+            return "Anda adalah pakar kurikulum dan pendidik di Indonesia. Buatlah draft dokumen pembelajaran resmi yang mendalam dan komprehensif untuk mata pelajaran '" + subjectName + "', tingkat kelas '" + classLevel + "', semester '" + semesterName + "'. Gunakan kata 'murid' sebagai pengganti istilah 'peserta didik'.";
+        }
+
+        $(document).on('click', '.btn-trigger-ai-modal', function() {
             var field = $(this).data('field');
             var label = $(this).data('label');
             
-            $('#kisi-field-input').val(field);
-            $('#kisiConfigTitle').text('Konfigurasi AI: ' + label);
+            $('#ai-field-input').val(field);
+            $('#aiConfigDocLabel').text(label);
+            $('#aiConfigTitle').html('<iconify-icon icon="logos:google-gemini" class="align-middle me-1"></iconify-icon> Konfigurasi AI: ' + label);
 
-            if (field === 'file_kisi_sts') {
-                $('#kisi-ats-hint').removeClass('d-none');
-                $('#kisi-sas-hint').addClass('d-none');
+            if (field === 'file_kisi_sts' || field === 'file_kisi_sas') {
+                $('#kisi-parameters-section').removeClass('d-none');
+                if (field === 'file_kisi_sts') {
+                    $('#kisi-ats-hint').removeClass('d-none');
+                    $('#kisi-sas-hint').addClass('d-none');
+                } else {
+                    $('#kisi-ats-hint').addClass('d-none');
+                    $('#kisi-sas-hint').removeClass('d-none');
+                }
             } else {
-                $('#kisi-ats-hint').addClass('d-none');
-                $('#kisi-sas-hint').removeClass('d-none');
+                $('#kisi-parameters-section').addClass('d-none');
             }
 
-            // Reset forms
-            $('#kisiForm')[0].reset();
-            $('#form-group-pg, #form-group-essai').show(); // show both by default
+            $('#ai-default-prompt').val(getPromptDefaultByField(field));
+            $('#ai-custom-prompt').val('');
 
-            var modalKisi = new bootstrap.Modal(document.getElementById('modalKisiConfig'));
-            modalKisi.show();
+            var modalAi = new bootstrap.Modal(document.getElementById('modalAiGenerateConfig'));
+            modalAi.show();
         });
 
         // Dynamic toggle pg / essai inputs based on select box
@@ -1738,18 +1662,27 @@ $token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
                 $('#form-group-pg').show();
                 $('#form-group-essai').show();
             }
+            var curField = $('#ai-field-input').val();
+            if (curField === 'file_kisi_sts' || curField === 'file_kisi_sas') {
+                $('#ai-default-prompt').val(getPromptDefaultByField(curField));
+            }
         });
 
-        // Submit Kisi parameter form with inline button loading
-        $(document).on('submit', '#kisiForm', function() {
-            var submitBtn = $('#btn-submit-kisi-ai');
+        // Update default prompt real-time saat parameter kisi diubah
+        $(document).on('input change', '#kisi-jumlah-pg, #kisi-jumlah-essai, #kisi-alokasi-waktu', function() {
+            var curField = $('#ai-field-input').val();
+            if (curField === 'file_kisi_sts' || curField === 'file_kisi_sas') {
+                $('#ai-default-prompt').val(getPromptDefaultByField(curField));
+            }
+        });
+
+        // Submit form AI generator dengan loading feedback
+        $(document).on('submit', '#formAiGenerate', function() {
+            var submitBtn = $('#btn-submit-ai-generate');
+            var docLabel = $('#aiConfigDocLabel').text() || 'Dokumen';
             submitBtn.prop('disabled', true);
-            submitBtn.html('<iconify-icon icon="line-md:loading-twotone-loop" class="align-middle me-1"></iconify-icon> AI Sedang Menyusun Kisi-kisi...');
-            
-            // Set flag untuk deteksi reload
+            submitBtn.html('<iconify-icon icon="line-md:loading-twotone-loop" class="align-middle me-1"></iconify-icon> AI Sedang Menyusun ' + docLabel + '...');
             localStorage.setItem('ai_generated_just_now', 'true');
-            
-            // Keep modal open but let form submit natively
             return true;
         });
 
@@ -1774,137 +1707,106 @@ $token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
     </div>
 </div>
 
-<!-- Modal Kisi-kisi Parameter Config -->
-<div class="modal fade" id="modalKisiConfig" tabindex="-1" aria-labelledby="kisiConfigTitle" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
+<!-- Modal Konfigurasi AI Dokumen Pembelajaran (Default Prompt & Custom Prompt) -->
+<div class="modal fade" id="modalAiGenerateConfig" tabindex="-1" aria-labelledby="aiConfigTitle" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content radius-16 border-0 shadow-lg">
-            <div class="modal-header border-bottom bg-light px-24 py-16">
-                <h6 class="modal-title fw-semibold text-primary-light" id="kisiConfigTitle">Konfigurasi AI Kisi-kisi</h6>
+            <div class="modal-header border-bottom bg-light px-24 py-16 d-flex align-items-center justify-content-between">
+                <div>
+                    <h6 class="modal-title fw-bold text-primary-light d-flex align-items-center gap-2 mb-1" id="aiConfigTitle">
+                        <iconify-icon icon="logos:google-gemini" class="align-middle"></iconify-icon>
+                        Konfigurasi AI Dokumen
+                    </h6>
+                    <div class="text-xs text-secondary-light">
+                        <span class="badge bg-primary-50 text-primary-700 border border-primary-200 radius-4 px-6 py-2 fw-semibold">
+                            <?php echo html_escape($item->nama_mapel); ?>
+                        </span>
+                        <span class="ms-1">Tingkat: <strong><?php echo html_escape($item->nama_tingkat); ?></strong></span>
+                        <span class="mx-1">•</span>
+                        <span>Semester: <strong><?php echo html_escape($item->semester); ?></strong></span>
+                        <span class="mx-1">•</span>
+                        <span>Kurikulum: <strong><?php echo html_escape(isset($item->kurikulum) ? $item->kurikulum : 'Kurikulum Merdeka'); ?></strong></span>
+                    </div>
+                </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <?php echo form_open($generate_berkas_ai_url, ['id' => 'kisiForm']); ?>
-            <input type="hidden" name="field" id="kisi-field-input" value="">
+            <?php echo form_open($generate_berkas_ai_url, ['id' => 'formAiGenerate']); ?>
+            <input type="hidden" name="field" id="ai-field-input" value="">
+            <span id="aiConfigDocLabel" class="d-none"></span>
+
             <div class="modal-body p-24">
                 
-                <div id="kisi-ats-hint" class="alert alert-info py-10 px-16 text-xs mb-16 radius-8 d-flex align-items-center gap-2">
-                    <iconify-icon icon="solar:info-circle-bold" class="text-lg flex-shrink-0 text-info-600"></iconify-icon>
-                    <span><strong>Cakupan Asesmen Tengah Semester (ATS):</strong> AI akan secara otomatis mengambil <strong>setengah (50%) materi pertama</strong> dari keseluruhan bab semester ini (contoh: 2 bab awal dari 4 bab keseluruhan).</span>
-                </div>
-                <div id="kisi-sas-hint" class="alert alert-success py-10 px-16 text-xs mb-16 radius-8 d-flex align-items-center gap-2 d-none">
-                    <iconify-icon icon="solar:check-circle-bold" class="text-lg flex-shrink-0 text-success-600"></iconify-icon>
-                    <span><strong>Cakupan Asesmen Akhir Semester (AAS):</strong> AI akan menyusun kisi-kisi penulisan soal yang mencakup <strong>seluruh materi semester</strong> secara komprehensif.</span>
-                </div>
-
-                <div class="mb-16">
-                    <label class="form-label text-sm fw-semibold text-secondary-light">Bentuk Soal</label>
-                    <select name="bentuk_soal" id="kisi-bentuk-soal" class="form-select radius-8" required>
-                        <option value="Pilihan Ganda & Essai">Pilihan Ganda & Essai</option>
-                        <option value="Pilihan Ganda">Pilihan Ganda</option>
-                        <option value="Essai">Essai</option>
-                    </select>
-                </div>
-
-                <div class="row gy-3 mb-16">
-                    <div class="col-6" id="form-group-pg">
-                        <label class="form-label text-sm fw-semibold text-secondary-light">Jumlah Soal PG</label>
-                        <input type="number" name="jumlah_pg" id="kisi-jumlah-pg" value="20" min="0" max="100" class="form-control radius-8" required>
+                <!-- Section Khusus Kisi-kisi (Muncul otomatis jika kisi_sts / kisi_sas) -->
+                <div id="kisi-parameters-section" class="d-none mb-20 p-16 bg-neutral-50 radius-12 border">
+                    <div id="kisi-ats-hint" class="alert alert-info py-10 px-16 text-xs mb-16 radius-8 d-flex align-items-center gap-2">
+                        <iconify-icon icon="solar:info-circle-bold" class="text-lg flex-shrink-0 text-info-600"></iconify-icon>
+                        <span><strong>Cakupan Asesmen Tengah Semester (ATS):</strong> AI otomatis membatasi materi pada <strong>setengah (50%) materi bab pertama</strong> semester ini.</span>
                     </div>
-                    <div class="col-6" id="form-group-essai">
-                        <label class="form-label text-sm fw-semibold text-secondary-light">Jumlah Soal Essai</label>
-                        <input type="number" name="jumlah_essai" id="kisi-jumlah-essai" value="5" min="0" max="100" class="form-control radius-8" required>
+                    <div id="kisi-sas-hint" class="alert alert-success py-10 px-16 text-xs mb-16 radius-8 d-flex align-items-center gap-2 d-none">
+                        <iconify-icon icon="solar:check-circle-bold" class="text-lg flex-shrink-0 text-success-600"></iconify-icon>
+                        <span><strong>Cakupan Asesmen Akhir Semester (AAS):</strong> AI menyusun kisi-kisi penulisan soal yang mencakup <strong>seluruh materi semester</strong> secara komprehensif.</span>
+                    </div>
+
+                    <div class="mb-12">
+                        <label class="form-label text-xs fw-semibold text-secondary-light">Bentuk Soal</label>
+                        <select name="bentuk_soal" id="kisi-bentuk-soal" class="form-select radius-8 text-xs">
+                            <option value="Pilihan Ganda &amp; Essai">Pilihan Ganda &amp; Essai</option>
+                            <option value="Pilihan Ganda">Pilihan Ganda</option>
+                            <option value="Essai">Essai</option>
+                        </select>
+                    </div>
+
+                    <div class="row gy-3 mb-12">
+                        <div class="col-6" id="form-group-pg">
+                            <label class="form-label text-xs fw-semibold text-secondary-light">Jumlah Soal PG</label>
+                            <input type="number" name="jumlah_pg" id="kisi-jumlah-pg" value="20" min="0" max="100" class="form-control radius-8 text-xs">
+                        </div>
+                        <div class="col-6" id="form-group-essai">
+                            <label class="form-label text-xs fw-semibold text-secondary-light">Jumlah Soal Essai</label>
+                            <input type="number" name="jumlah_essai" id="kisi-jumlah-essai" value="5" min="0" max="100" class="form-control radius-8 text-xs">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="form-label text-xs fw-semibold text-secondary-light">Alokasi Waktu (Menit)</label>
+                        <input type="number" name="alokasi_waktu" id="kisi-alokasi-waktu" value="90" min="10" max="300" class="form-control radius-8 text-xs">
                     </div>
                 </div>
 
+                <!-- Bagian 1: Prompt Default Sistem (Read-Only) -->
+                <div class="mb-20">
+                    <div class="d-flex align-items-center justify-content-between mb-8">
+                        <label class="form-label text-xs fw-bold text-secondary-light mb-0 d-inline-flex align-items-center gap-1">
+                            <iconify-icon icon="solar:document-text-bold" class="text-primary-600 text-sm"></iconify-icon>
+                            Prompt Default Sistem (Standar Kurikulum Nasional)
+                        </label>
+                        <span class="badge bg-neutral-200 text-secondary-light text-xs radius-4 px-6 py-2">Otomatis Aplikasi</span>
+                    </div>
+                    <textarea id="ai-default-prompt" class="form-control radius-8 text-xs bg-light font-monospace" rows="5" readonly style="resize: vertical; font-size: 11.5px; line-height: 1.5; color: #374151;"></textarea>
+                    <span class="text-xs text-muted mt-4 d-block">Prompt standar yang otomatis disiapkan sistem sesuai ketentuan kurikulum nasional.</span>
+                </div>
+
+                <!-- Bagian 2: Prompt Tambahan / Kustom dari Pengguna -->
                 <div class="mb-8">
-                    <label class="form-label text-sm fw-semibold text-secondary-light">Alokasi Waktu (Menit)</label>
-                    <input type="number" name="alokasi_waktu" value="90" min="10" max="300" class="form-control radius-8" required>
+                    <div class="d-flex align-items-center justify-content-between mb-8">
+                        <label class="form-label text-xs fw-bold text-secondary-light mb-0 d-inline-flex align-items-center gap-1">
+                            <iconify-icon icon="solar:pen-new-square-bold" class="text-success-600 text-sm"></iconify-icon>
+                            Prompt Tambahan / Instruksi Khusus (Opsional)
+                        </label>
+                        <span class="badge bg-success-50 text-success-700 border border-success-200 text-xs radius-4 px-6 py-2">Personalisasi</span>
+                    </div>
+                    <textarea name="custom_prompt" id="ai-custom-prompt" class="form-control radius-8 text-xs" rows="3" placeholder="Contoh: Fokuskan materi pada logika pemrograman dasar dan pemecahan masalah. Berikan contoh kasus nyata etika bermedia sosial di lingkungan madrasah/sekolah..."></textarea>
+                    <span class="text-xs text-muted mt-4 d-block">
+                        Tambahkan instruksi spesifik di atas jika ingin menyempurnakan atau menyesuaikan dokumen agar lebih personal sesuai karakteristik kelas Anda.
+                    </span>
                 </div>
 
             </div>
             <div class="modal-footer border-top bg-light px-24 py-16">
-                <button type="button" class="btn btn-secondary radius-8 px-20 py-10" data-bs-dismiss="modal">Batal</button>
-                <button type="submit" id="btn-submit-kisi-ai" class="btn btn-success radius-8 px-20 py-10">
-                    <iconify-icon icon="logos:google-gemini" class="align-middle me-1"></iconify-icon>
-                    Generate via AI
-                </button>
-            </div>
-            <?php echo form_close(); ?>
-        </div>
-    </div>
-</div>
-
-<!-- ================================================================ -->
-<!-- Modal: Generate Modul Ajar Batch Berdasarkan CP (AI)             -->
-<!-- ================================================================ -->
-<div class="modal fade" id="modalBatchModulATP" tabindex="-1" aria-labelledby="modalBatchModulATPLabel" aria-hidden="true" data-bs-backdrop="static">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-        <div class="modal-content radius-12 border-0 shadow-lg">
-            <div class="modal-header bg-success-600 text-white radius-top-12">
-                <h6 class="modal-title text-white d-flex align-items-center gap-2" id="modalBatchModulATPLabel">
-                    <iconify-icon icon="logos:google-gemini" class="align-middle"></iconify-icon>
-                    Generate Modul Ajar Batch dari CP
-                </h6>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <?php echo form_open(isset($generate_modul_batch_url) ? $generate_modul_batch_url : '', ['id' => 'formBatchModulATP']); ?>
-            <div class="modal-body p-24">
-                <!-- State 1: Scanning Loading State -->
-                <div id="atpScanLoading" class="text-center py-40">
-                    <div class="spinner-border text-success mb-16" style="width: 3rem; height: 3rem;" role="status">
-                        <span class="visually-hidden">Loading...</span>
-                    </div>
-                    <h6 class="fw-bold text-primary-900 mb-6">AI Sedang Memindai Dokumen CP...</h6>
-                    <p class="text-xs text-secondary-light mb-0">Menganalisis isi berkas Capaian Pembelajaran untuk memetakan bab/lingkup materi...</p>
-                </div>
-
-                <!-- State 2: Error State -->
-                <div id="atpScanError" class="alert alert-danger radius-8 p-16 d-none" role="alert">
-                    <div class="d-flex align-items-center gap-2 mb-8">
-                        <iconify-icon icon="solar:danger-circle-bold" class="text-xl text-danger-600"></iconify-icon>
-                        <strong class="text-sm">Gagal Memindai Dokumen CP</strong>
-                    </div>
-                    <p id="atpScanErrorMsg" class="text-xs mb-12"></p>
-                    <button type="button" class="btn btn-sm btn-outline-danger radius-8 px-12" onclick="pindaiMateriATP();">
-                        <iconify-icon icon="solar:restart-bold" class="me-1"></iconify-icon> Coba Pindai Ulang
-                    </button>
-                </div>
-
-                <!-- State 3: Topic List Selection -->
-                <div id="atpScanContent" class="d-none">
-                    <div class="alert alert-success bg-success-50 border-success-200 radius-8 p-16 mb-20 text-sm text-success-900 d-flex align-items-start gap-2">
-                        <iconify-icon icon="solar:info-circle-bold" class="text-xl text-success-600 flex-shrink-0 mt-2"></iconify-icon>
-                        <div>
-                            AI berhasil mendeteksi materi pokok/elemen dari dokumen Capaian Pembelajaran (CP). Silakan pilih bab/materi yang ingin digenerate secara otomatis (masing-masing akan dibuatkan 1 dokumen DOCX tersimpan di Drive):
-                        </div>
-                    </div>
-
-                    <div class="d-flex justify-content-between align-items-center mb-12">
-                        <div class="form-check">
-                            <input class="form-check-input cursor-pointer" type="checkbox" id="checkAllAtpTopics" checked onchange="toggleSelectAllTopics(this);">
-                            <label class="form-check-label text-xs fw-bold cursor-pointer text-primary-900" for="checkAllAtpTopics">
-                                Pilih Semua Materi
-                            </label>
-                        </div>
-                        <span class="badge bg-primary-50 text-primary-700 border border-primary-200 radius-6 px-10 py-4 text-xs font-semibold" id="selectedTopicsCount">
-                            0 Terpilih
-                        </span>
-                    </div>
-
-                    <div id="atpTopicsList" class="d-flex flex-column gap-2 mb-20" style="max-height: 280px; overflow-y: auto;">
-                        <!-- Injected via JS -->
-                    </div>
-
-                    <div class="p-12 bg-neutral-50 radius-8 border text-xs text-secondary-light">
-                        <iconify-icon icon="solar:info-square-bold" class="me-1 text-primary-600 align-middle"></iconify-icon>
-                        <strong>Catatan:</strong> Setiap modul ajar yang dicentang akan digenerate lengkap (Komponen Inti, Asesmen, Rubrik, dan Lembar Kerja Murid) lalu disinkronkan ke Google Drive sekolah.
-                    </div>
-                </div>
-            </div>
-            <div class="modal-footer bg-neutral-50 radius-bottom-12 p-16">
-                <button type="button" class="btn btn-outline-secondary radius-8 px-16" data-bs-dismiss="modal">Batal</button>
-                <button type="submit" id="btnSubmitBatchModul" class="btn btn-success-600 radius-8 px-20 fw-bold d-inline-flex align-items-center gap-1 text-white d-none" onclick="return confirm('AI akan menyusun beberapa Modul Ajar sekaligus dan mengunggahnya ke Google Drive. Proses ini dapat memakan waktu 30-90 detik. Lanjutkan?')">
-                    <iconify-icon icon="solar:magic-stick-bold" class="text-lg"></iconify-icon>
-                    Generate Modul Terpilih
+                <button type="button" class="btn btn-secondary radius-8 px-20 py-10 text-xs fw-bold" data-bs-dismiss="modal">Batal</button>
+                <button type="submit" id="btn-submit-ai-generate" class="btn btn-success radius-8 px-20 py-10 text-xs fw-bold d-inline-flex align-items-center gap-2">
+                    <iconify-icon icon="logos:google-gemini"></iconify-icon>
+                    <span>Mulai Generate Dokumen via AI</span>
                 </button>
             </div>
             <?php echo form_close(); ?>
