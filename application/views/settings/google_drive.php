@@ -13,71 +13,156 @@ defined('BASEPATH') OR exit('No direct script access allowed'); ?>
         
         <!-- Form Pengaturan Google Drive Sekolah -->
         <div class="col-lg-9">
-            <div class="card">
-                <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-3 bg-primary-600">
-                    <h6 class="text-light mb-0">
-                        <iconify-icon icon="logos:google-drive" class="text-xl align-middle mr-1"></iconify-icon>
+            <div class="card border-0 shadow-sm radius-12">
+                <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-3 bg-primary-600 radius-top-12 py-3 px-4">
+                    <h6 class="text-light mb-0 d-flex align-items-center gap-2">
+                        <iconify-icon icon="logos:google-drive" class="text-2xl"></iconify-icon>
                         Pengaturan Google Drive Terpusat Sekolah
                     </h6>
-                    <?php if ($is_connected): ?>
-                        <span class="badge bg-success-600 text-white px-3 py-1 radius-4 font-semibold">
-                            <iconify-icon icon="solar:check-circle-bold" class="align-middle"></iconify-icon> Terhubung
+                    <?php if (!empty($school_status['connected'])): ?>
+                        <span class="badge bg-success-600 text-white px-3 py-2 radius-6 font-semibold d-inline-flex align-items-center gap-1 shadow-xs">
+                            <iconify-icon icon="solar:check-circle-bold" class="text-base"></iconify-icon> Terhubung ke Drive Sekolah
                         </span>
                     <?php else: ?>
-                        <span class="badge bg-warning-600 text-white px-3 py-1 radius-4 font-semibold">
-                            <iconify-icon icon="solar:danger-triangle-bold" class="align-middle"></iconify-icon> Belum Terhubung
+                        <span class="badge bg-danger-600 text-white px-3 py-2 radius-6 font-semibold d-inline-flex align-items-center gap-1 shadow-xs">
+                            <iconify-icon icon="solar:danger-triangle-bold" class="text-base"></iconify-icon> Belum Terhubung
                         </span>
                     <?php endif; ?>
                 </div>
                 
-                <div class="card-body">
+                <div class="card-body p-4">
 
-                    <!-- Kartu Status Koneksi -->
-                    <div class="alert <?php echo $is_connected ? 'alert-success border-success' : 'alert-warning border-warning'; ?> mb-4 radius-8" role="alert">
-                        <div class="d-flex align-items-start gap-3">
-                            <div class="text-2xl mt-1">
-                                <iconify-icon icon="<?php echo $is_connected ? 'solar:verified-check-bold' : 'solar:info-circle-bold'; ?>"></iconify-icon>
-                            </div>
-                            <div class="flex-grow-1">
-                                <h6 class="alert-heading mb-1 font-bold">
-                                    <?php echo $is_connected ? 'Akun Google Drive Sekolah Aktif' : 'Akun Google Drive Sekolah Belum Terhubung'; ?>
-                                </h6>
-                                <p class="mb-2 text-sm">
-                                    <?php if ($is_connected): ?>
-                                        Semua berkas pembelajaran (CP, ATP, TP, Modul Ajar, Kisi-kisi) yang diunggah atau digenerate oleh guru maupun admin otomatis tersimpan ke Google Drive terpusat sekolah ini.
-                                        <?php if (!empty($school_email)): ?>
-                                            <br><strong>Akun Terhubung:</strong> <code><?php echo html_escape($school_email); ?></code>
-                                        <?php endif; ?>
-                                        <?php if (!empty($root_folder_id)): ?>
-                                            <br><strong>ID Folder Utama:</strong> <code><?php echo html_escape($root_folder_id); ?></code>
-                                        <?php endif; ?>
-                                    <?php else: ?>
-                                        Sentralisasi 1 akun Google Drive sekolah belum terhubung. Silakan klik tombol <strong>"Hubungkan Google Drive Sekolah"</strong> di bawah untuk mengotorisasi akun Google Drive milik sekolah.
-                                    <?php endif; ?>
-                                </p>
-                                <div class="d-flex flex-wrap gap-2 mt-3">
-                                    <a href="<?php echo site_url('settings/google_drive_connect'); ?>" class="btn btn-primary btn-sm radius-6" title="Hubungkan menggunakan Redirect URI Login (Sudah Terdaftar di Google Console)">
-                                        <iconify-icon icon="logos:google-icon" class="align-middle me-1"></iconify-icon>
-                                        <?php echo $is_connected ? 'Hubungkan Ulang / Ganti Akun Sekolah' : 'Hubungkan Google Drive Sekolah (Rekomendasi)'; ?>
-                                    </a>
-                                    <?php if (!$is_connected): ?>
-                                        <a href="<?php echo site_url('settings/google_drive_connect?mode=settings'); ?>" class="btn btn-outline-secondary btn-sm radius-6" title="Gunakan URI settings/google_drive_callback jika sudah didaftarkan di Google Console">
-                                            <iconify-icon icon="solar:link-minimalistic-2-bold" class="align-middle me-1"></iconify-icon>
-                                            Hubungkan via Callback Pengaturan
-                                        </a>
-                                    <?php endif; ?>
-                                    <?php if ($is_connected): ?>
-                                        <a href="<?php echo site_url('settings/google_drive_test_folder'); ?>" class="btn btn-outline-success btn-sm radius-6" onclick="return confirm('Verifikasi dan buat struktur folder Datacenter di Google Drive sekarang?')">
-                                            <iconify-icon icon="solar:refresh-circle-linear" class="align-middle me-1"></iconify-icon>
-                                            Verifikasi & Buat Folder Struktur
-                                        </a>
-                                        <a href="<?php echo site_url('settings/google_drive_disconnect'); ?>" class="btn btn-outline-danger btn-sm radius-6" onclick="return confirm('Yakin ingin memutuskan koneksi akun Google Drive sekolah? Sentralisasi berkas baru akan dinonaktifkan sementara.')">
-                                            <iconify-icon icon="solar:trash-bin-trash-bold" class="align-middle me-1"></iconify-icon>
-                                            Putuskan Koneksi
-                                        </a>
-                                    <?php endif; ?>
+                    <!-- Kartu Status Koneksi Terpusat -->
+                    <div class="card border <?php echo !empty($school_status['connected']) ? 'border-success-200 bg-success-50' : 'border-danger-200 bg-danger-50'; ?> mb-4 radius-10 shadow-none">
+                        <div class="card-body p-4">
+                            <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 pb-3 mb-3 border-bottom <?php echo !empty($school_status['connected']) ? 'border-success-200' : 'border-danger-200'; ?>">
+                                <div class="d-flex align-items-center gap-3">
+                                    <div class="w-48-px h-48-px radius-8 d-flex justify-content-center align-items-center flex-shrink-0 <?php echo !empty($school_status['connected']) ? 'bg-success-600 text-white' : 'bg-danger-600 text-white'; ?>">
+                                        <iconify-icon icon="<?php echo !empty($school_status['connected']) ? 'solar:cloud-check-bold' : 'solar:cloud-cross-bold'; ?>" class="text-2xl"></iconify-icon>
+                                    </div>
+                                    <div>
+                                        <h5 class="mb-1 font-bold <?php echo !empty($school_status['connected']) ? 'text-success-900' : 'text-danger-900'; ?>">
+                                            <?php echo !empty($school_status['connected']) ? 'Google Drive Sekolah Berhasil Terhubung' : 'Google Drive Sekolah Belum Terhubung'; ?>
+                                        </h5>
+                                        <p class="mb-0 text-xs <?php echo !empty($school_status['connected']) ? 'text-success-800' : 'text-danger-800'; ?>">
+                                            <?php echo html_escape($school_status['message']); ?>
+                                        </p>
+                                    </div>
+                                </div>
+                                <div class="text-md-end">
+                                    <span class="badge <?php echo $school_status['badge_class']; ?> text-white px-3 py-2 radius-6 font-bold text-xs">
+                                        Status: <?php echo $school_status['badge_text']; ?>
+                                    </span>
                                 </div>
                             </div>
+
+                            <!-- Detail Rincian Akun & Token -->
+                            <div class="row g-3 text-xs mb-3">
+                                <div class="col-md-6">
+                                    <div class="p-3 bg-white radius-8 border">
+                                        <div class="text-secondary mb-1 fw-semibold">Akun Google Sekolah:</div>
+                                        <div class="fw-bold text-dark text-sm">
+                                            <?php if (!empty($school_status['email'])): ?>
+                                                <iconify-icon icon="logos:google-icon" class="align-middle me-1"></iconify-icon>
+                                                <code><?php echo html_escape($school_status['email']); ?></code>
+                                            <?php else: ?>
+                                                <span class="text-danger">Belum ada akun yang terhubung</span>
+                                            <?php endif; ?>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="p-3 bg-white radius-8 border">
+                                        <div class="text-secondary mb-1 fw-semibold">Folder Induk Sentral:</div>
+                                        <div class="fw-bold text-dark text-sm">
+                                            📁 <strong><?php echo html_escape($root_folder_name ?: 'Datacenter Jangan dihapus'); ?></strong>
+                                            <?php if (!empty($root_folder_id)): ?>
+                                                <span class="text-xs text-muted font-monospace">(ID: <?php echo html_escape($root_folder_id); ?>)</span>
+                                            <?php endif; ?>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="p-3 bg-white radius-8 border">
+                                        <div class="text-secondary mb-1 fw-semibold">Otorisasi Offline (Refresh Token):</div>
+                                        <div>
+                                            <?php if (!empty($school_status['has_refresh_token'])): ?>
+                                                <span class="badge bg-success-100 text-success-800 font-semibold px-2 py-1 radius-4">
+                                                    <iconify-icon icon="solar:check-circle-bold" class="align-middle"></iconify-icon> Tersimpan (Otomatis Diperbarui)
+                                                </span>
+                                            <?php else: ?>
+                                                <span class="badge bg-danger-100 text-danger-800 font-semibold px-2 py-1 radius-4">
+                                                    <iconify-icon icon="solar:close-circle-bold" class="align-middle"></iconify-icon> Kosong
+                                                </span>
+                                            <?php endif; ?>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="p-3 bg-white radius-8 border">
+                                        <div class="text-secondary mb-1 fw-semibold">Masa Berlaku Access Token:</div>
+                                        <div>
+                                            <?php if (!empty($school_status['access_token_valid'])): ?>
+                                                <span class="badge bg-success-100 text-success-800 font-semibold px-2 py-1 radius-4">
+                                                    <iconify-icon icon="solar:hourglass-bold" class="align-middle"></iconify-icon> Aktif (Sisa <?php echo $school_status['token_remaining_seconds']; ?> detik)
+                                                </span>
+                                            <?php else: ?>
+                                                <span class="badge bg-warning-100 text-warning-800 font-semibold px-2 py-1 radius-4">
+                                                    <iconify-icon icon="solar:clock-circle-bold" class="align-middle"></iconify-icon> Akan diperbarui otomatis saat unggah
+                                                </span>
+                                            <?php endif; ?>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Tombol Aksi Hubungkan / Uji Koneksi -->
+                            <div class="d-flex flex-wrap gap-2 pt-2">
+                                <a href="<?php echo site_url('settings/google_drive_connect'); ?>" class="btn btn-primary btn-sm radius-6 px-3 py-2 font-semibold d-inline-flex align-items-center gap-2 shadow-xs" title="Hubungkan menggunakan Redirect URI Login (Sudah Terdaftar di Google Console)">
+                                    <iconify-icon icon="logos:google-icon" class="text-base"></iconify-icon>
+                                    <?php echo !empty($school_status['connected']) ? 'Hubungkan Ulang Akun Google Sekolah' : 'Hubungkan Akun Google Drive Sekolah (Utama)'; ?>
+                                </a>
+
+                                <a href="<?php echo site_url('settings/google_drive_connect?mode=localhost'); ?>" class="btn btn-outline-primary btn-sm radius-6 px-3 py-2" title="Gunakan opsi ini jika di Google Cloud Console hanya didaftarkan http://localhost">
+                                    <iconify-icon icon="solar:laptop-bold" class="align-middle me-1"></iconify-icon>
+                                    Hubungkan via http://localhost
+                                </a>
+
+                                <?php if (!empty($school_status['connected'])): ?>
+                                    <a href="<?php echo site_url('settings/google_drive_test_connection'); ?>" class="btn btn-outline-info btn-sm radius-6 px-3 py-2 font-semibold" title="Kirim panggilan live ke Google Drive API untuk menguji token dan kuota">
+                                        <iconify-icon icon="solar:radar-bold" class="align-middle me-1"></iconify-icon>
+                                        Uji Koneksi Live Google Drive
+                                    </a>
+                                    <a href="<?php echo site_url('settings/google_drive_test_folder'); ?>" class="btn btn-outline-success btn-sm radius-6 px-3 py-2 font-semibold" onclick="return confirm('Verifikasi dan buat struktur folder Datacenter di Google Drive sekarang?')">
+                                        <iconify-icon icon="solar:refresh-circle-linear" class="align-middle me-1"></iconify-icon>
+                                        Verifikasi Struktur Folder
+                                    </a>
+                                    <a href="<?php echo site_url('settings/google_drive_disconnect'); ?>" class="btn btn-outline-danger btn-sm radius-6 px-3 py-2 font-semibold ms-auto" onclick="return confirm('Yakin ingin memutuskan koneksi akun Google Drive sekolah? Sentralisasi berkas baru akan dinonaktifkan sementara.')">
+                                        <iconify-icon icon="solar:trash-bin-trash-bold" class="align-middle me-1"></iconify-icon>
+                                        Putuskan Koneksi
+                                    </a>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Panel Opsi Penukaran Kode Manual (Sangat Membantu Jika Muncul Masalah Redirect) -->
+                    <div class="card border border-info-200 bg-info-50 radius-10 mb-4 shadow-none">
+                        <div class="card-body p-4">
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <iconify-icon icon="solar:magic-stick-3-bold" class="text-xl text-info-600"></iconify-icon>
+                                <h6 class="mb-0 font-bold text-dark">Solusi Praktis: Tukarkan Kode / Tempel URL Callback dari Google</h6>
+                            </div>
+                            <p class="text-xs text-secondary-light mb-3">
+                                Jika setelah login Google Anda diarahkan ke layar error, localhost kosong, atau muncul parameter <code>?code=4/0A...</code> di address bar browser, cukup <strong>salin seluruh alamat URL tersebut (atau kodenya saja)</strong> dan tempelkan pada kolom di bawah ini:
+                            </p>
+                            <?php echo form_open('settings/google_drive_exchange_code', ['method' => 'post', 'class' => 'd-flex flex-column flex-sm-row gap-2']); ?>
+                                <input type="text" name="auth_code_or_url" class="form-control form-control-sm font-monospace text-xs" placeholder="Tempel URL lengkap (http://localhost/?code=...) atau kode otorisasi Google di sini..." required />
+                                <button type="submit" class="btn btn-info btn-sm text-white text-nowrap px-3 radius-6 font-semibold">
+                                    <iconify-icon icon="solar:check-read-linear" class="align-middle me-1"></iconify-icon>
+                                    Tukarkan Kode & Hubungkan
+                                </button>
+                            <?php echo form_close(); ?>
                         </div>
                     </div>
 
@@ -159,8 +244,16 @@ defined('BASEPATH') OR exit('No direct script access allowed'); ?>
                                 <iconify-icon icon="solar:copy-linear" class="align-middle"></iconify-icon> Salin
                             </button>
                         </div>
+
+                        <label class="form-label fw-semibold text-secondary-light">3. Redirect URI Root Localhost (Jika di Google Console hanya didaftarkan http://localhost):</label>
+                        <div class="input-group mb-2">
+                            <input type="text" class="form-control bg-light font-monospace text-sm" id="redirect_uri_root" value="http://localhost" readonly />
+                            <button class="btn btn-outline-secondary" type="button" onclick="navigator.clipboard.writeText(document.getElementById('redirect_uri_root').value); alert('URI http://localhost berhasil disalin!')">
+                                <iconify-icon icon="solar:copy-linear" class="align-middle"></iconify-icon> Salin
+                            </button>
+                        </div>
                         <div class="text-xs text-muted mb-3">
-                            Jika menggunakan index.php di hosting: <code><?php echo base_url('index.php/login/google_callback'); ?></code>
+                            Production Server Domain: <code>https://datacenter.miftahulkhoer.org/login/google_callback</code>
                         </div>
                     </div>
 

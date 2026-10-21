@@ -226,7 +226,29 @@ $action_url = !empty($row->id_ptk) ? url('ptk/ptkUpdate/' . $row->id_ptk) : url(
         <div class="col-sm-4">
             <div class="mb-20">
                 <label for="setting_nama_bank" class="form-label fw-semibold text-primary-light text-sm mb-8">Nama Bank</label>
-                <input type="text" class="form-control radius-8" id="setting_nama_bank" name="nama_bank" placeholder="Contoh: BRI, BCA, Mandiri, BSI" value="<?php echo htmlspecialchars($row->nama_bank ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                <select class="form-select radius-8" id="setting_nama_bank" name="nama_bank">
+                    <option value="">-- Pilih Bank --</option>
+                    <?php
+                    $list_bank = function_exists('get_list_bank') ? get_list_bank() : [];
+                    $cur_bank  = trim($row->nama_bank ?? '');
+                    $is_matched = false;
+                    foreach ($list_bank as $b):
+                        $selected = '';
+                        if (!empty($cur_bank) && (strcasecmp($cur_bank, $b) === 0 || ($b === 'BSI' && stripos($cur_bank, 'BSI') !== false))) {
+                            $selected = 'selected';
+                            $is_matched = true;
+                        }
+                    ?>
+                        <option value="<?php echo htmlspecialchars($b, ENT_QUOTES, 'UTF-8'); ?>" <?php echo $selected; ?>>
+                            <?php echo htmlspecialchars($b, ENT_QUOTES, 'UTF-8'); ?>
+                        </option>
+                    <?php endforeach; ?>
+                    <?php if (!empty($cur_bank) && !$is_matched): ?>
+                        <option value="<?php echo htmlspecialchars($cur_bank, ENT_QUOTES, 'UTF-8'); ?>" selected>
+                            <?php echo htmlspecialchars($cur_bank, ENT_QUOTES, 'UTF-8'); ?> (Lainnya)
+                        </option>
+                    <?php endif; ?>
+                </select>
             </div>
         </div>
         <div class="col-sm-4">

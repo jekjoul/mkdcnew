@@ -68,13 +68,18 @@ class Penggajian extends MY_Controller
             return;
         }
 
+        // Sinkronkan total beban pengeluaran periode secara real-time dari seluruh slip
+        $real_total = $this->gaji_model->recalculate_periode_total($id_periode);
+        $periode->total_pengeluaran = $real_total;
+
         $this->page_data['page']->title = 'Detail Penggajian: ' . $periode->nama_periode;
         $this->page_data['page']->subtitle = 'Rekapitulasi Gaji, Tunjangan Tambahan, & Rincian Penerimaan';
         $this->page_data['page']->icon = 'solar:document-text-bold';
 
-        $data['periode']   = $periode;
-        $data['slip_list'] = $this->gaji_model->get_slip_list_by_periode($id_periode);
-        $data['tarif']     = $this->gaji_model->get_pengaturan();
+        $data['periode']        = $periode;
+        $data['slip_list']      = $this->gaji_model->get_slip_list_by_periode($id_periode);
+        $data['all_ptk_active'] = $this->gaji_model->get_all_ptk_active();
+        $data['tarif']          = $this->gaji_model->get_pengaturan();
 
         $this->load->view('penggajian/periode_detail', $data);
     }
@@ -123,7 +128,7 @@ class Penggajian extends MY_Controller
             foreach ($items as $it) {
                 $jenis      = $it['jenis'] ?? 'Tunjangan_Insidental';
                 $nama_item  = trim($it['nama_item'] ?? '');
-                $nominal    = (float)preg_replace('/[^0-9.]/', '', (string)($it['nominal'] ?? 0));
+                $nominal    = $this->_parse_nominal($it['nominal'] ?? 0);
                 $keterangan = trim($it['keterangan'] ?? '');
 
                 if ($id_slip > 0 && !empty($nama_item) && $nominal > 0) {
@@ -135,7 +140,7 @@ class Penggajian extends MY_Controller
             // Single item fallback
             $jenis      = $this->input->post('jenis');
             $nama_item  = trim($this->input->post('nama_item'));
-            $nominal    = (float)preg_replace('/[^0-9.]/', '', $this->input->post('nominal'));
+            $nominal    = $this->_parse_nominal($this->input->post('nominal'));
             $keterangan = trim($this->input->post('keterangan'));
 
             if ($id_slip > 0 && !empty($nama_item) && $nominal > 0) {
@@ -172,12 +177,32 @@ class Penggajian extends MY_Controller
 
         $added_count = 0;
         foreach ($rows as $r) {
+            $id_ptk     = (int)($r['id_ptk'] ?? 0);
             $id_slip    = (int)($r['id_slip'] ?? 0);
-            $nominal    = (float)preg_replace('/[^0-9.]/', '', (string)($r['nominal'] ?? 0));
+            $nominal    = $this->_parse_nominal($r['nominal'] ?? 0);
             $keterangan = trim($r['keterangan'] ?? '');
 
-            if ($id_slip > 0 && $nominal > 0) {
-                $this->gaji_model->add_slip_detail_item($id_slip, 'Tunjangan_Insidental', $nama_kegiatan, $nominal, $keterangan);
+            if ($nominal <= 0) {
+                continue;
+            }
+
+            // Cari atau buatkan slip untuk PTK bersangkutan
+            $target_slip_id = 0;
+            if ($id_ptk > 0) {
+                $target_slip_id = $this->gaji_model->ensure_slip_exists($id_periode, $id_ptk);
+            } elseif ($id_slip > 0) {
+                // Periksa apakah id_slip valid di periode ini
+                $chk = $this->db->get_where('gaji_slip', ['id_slip' => $id_slip, 'id_periode' => $id_periode])->row();
+                if ($chk) {
+                    $target_slip_id = $chk->id_slip;
+                } else {
+                    // Kemungkinan id_slip yang dikirim adalah id_ptk
+                    $target_slip_id = $this->gaji_model->ensure_slip_exists($id_periode, $id_slip);
+                }
+            }
+
+            if ($target_slip_id > 0) {
+                $this->gaji_model->add_slip_detail_item($target_slip_id, 'Tunjangan_Insidental', $nama_kegiatan, $nominal, $keterangan);
                 $added_count++;
             }
         }
@@ -222,14 +247,22 @@ class Penggajian extends MY_Controller
 
     public function update_literasi_slip()
     {
-        $id_periode          = (int)$this->input->post('id_periode');
-        $id_slip             = (int)$this->input->post('id_slip');
-        $total_hari_literasi = (int)$this->input->post('total_hari_literasi');
+        $id_periode                = (int)$this->input->post('id_periode');
+        $id_slip                   = (int)$this->input->post('id_slip');
+        $total_hari_literasi_pagi  = $this->input->post('total_hari_literasi_pagi');
+        $total_hari_literasi_siang = $this->input->post('total_hari_literasi_siang');
 
         if ($id_slip > 0) {
-            $this->gaji_model->update_literasi_slip($id_slip, $total_hari_literasi);
+            if ($total_hari_literasi_pagi !== null || $total_hari_literasi_siang !== null) {
+                $pagi  = (int)$total_hari_literasi_pagi;
+                $siang = (int)$total_hari_literasi_siang;
+                $this->gaji_model->update_literasi_slip($id_slip, $pagi, $siang);
+            } else {
+                $total_hari_literasi = (int)$this->input->post('total_hari_literasi');
+                $this->gaji_model->update_literasi_slip($id_slip, $total_hari_literasi);
+            }
             $this->session->set_flashdata('alert_type', 'success');
-            $this->session->set_flashdata('alert', 'Jumlah kegiatan/hari literasi berhasil diperbarui!');
+            $this->session->set_flashdata('alert', 'Jumlah kehadiran literasi pagi & siang berhasil diperbarui!');
             $this->session->set_flashdata('open_slip_id', $id_slip);
         }
 
@@ -489,6 +522,8 @@ class Penggajian extends MY_Controller
             'rate_transport_default'          => $this->input->post('rate_transport_default'),
             'rate_piket_default'              => $this->input->post('rate_piket_default') ?: 7000,
             'rate_literasi_default'           => $this->input->post('rate_literasi_default'),
+            'rate_literasi_pagi_default'      => $this->input->post('rate_literasi_pagi_default') ?: ($this->input->post('rate_literasi_default') ?: 7000),
+            'rate_literasi_siang_default'     => $this->input->post('rate_literasi_siang_default') ?: ($this->input->post('rate_literasi_default') ?: 7000),
         ];
 
         if ($this->input->post('id_kode_surat_slip')) {
@@ -825,7 +860,7 @@ class Penggajian extends MY_Controller
         foreach ($slips as $s) {
             $honor_kbm = (float)$s->honor_jam_hadir + (float)$s->honor_jam_titip_asli + (float)$s->honor_jam_pengganti_titip + (float)$s->honor_jam_pengganti_penuh;
             $tunjangan = (float)$s->total_tunjangan_rutin + (float)$s->total_tunjangan_insidental;
-            $honor_dan_tunjangan = (float)$s->gaji_pokok + $honor_kbm + (float)$s->honor_transport + (float)$s->honor_literasi + $tunjangan;
+            $honor_dan_tunjangan = (float)$s->gaji_pokok + $honor_kbm + (float)$s->honor_transport + (float)($s->honor_piket ?? 0) + (float)$s->honor_literasi + $tunjangan;
             $potongan  = (float)$s->total_potongan;
             $bersih    = (float)$s->gaji_bersih;
 
@@ -888,6 +923,54 @@ class Penggajian extends MY_Controller
 
         $xlsx->downloadAs($filename);
         exit;
+    }
+
+    /**
+     * Parse and sanitize nominal input without limitations.
+     * Supports raw digits, formatted Rupiah (e.g. 10.000.000 or 25,000,000),
+     * and values into tens/hundreds of millions.
+     */
+    private function _parse_nominal($value)
+    {
+        if (is_int($value) || is_float($value)) {
+            return (float)$value;
+        }
+        $str = trim((string)$value);
+        if ($str === '') return 0.0;
+
+        $clean = preg_replace('/[^\d.,]/', '', $str);
+        if ($clean === '') return 0.0;
+
+        if (strpos($clean, '.') !== false && strpos($clean, ',') !== false) {
+            if (strrpos($clean, ',') > strrpos($clean, '.')) {
+                $clean = str_replace('.', '', $clean);
+                $clean = str_replace(',', '.', $clean);
+            } else {
+                $clean = str_replace(',', '', $clean);
+            }
+        } elseif (strpos($clean, '.') !== false) {
+            if (substr_count($clean, '.') > 1) {
+                $clean = str_replace('.', '', $clean);
+            } else {
+                $parts = explode('.', $clean);
+                if (isset($parts[1]) && strlen($parts[1]) === 3) {
+                    $clean = str_replace('.', '', $clean);
+                }
+            }
+        } elseif (strpos($clean, ',') !== false) {
+            if (substr_count($clean, ',') > 1) {
+                $clean = str_replace(',', '', $clean);
+            } else {
+                $parts = explode(',', $clean);
+                if (isset($parts[1]) && strlen($parts[1]) === 3) {
+                    $clean = str_replace(',', '', $clean);
+                } else {
+                    $clean = str_replace(',', '.', $clean);
+                }
+            }
+        }
+
+        return (float)$clean;
     }
 }
 

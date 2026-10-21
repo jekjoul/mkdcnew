@@ -707,10 +707,25 @@ class Ptk extends MY_Controller
 			'kecamatan' => ($kc = $this->db->get_where('reg_kecamatan', ['id_kec' => post('kecamatan')])->row()) ? $kc->nama : post('kecamatan'),
 			'kelurahan_desa' => ($kl = $this->db->get_where('reg_kelurahan', ['id_kel' => post('kelurahan_desa')])->row()) ? $kl->nama : post('kelurahan_desa'),
 			'status_keaktifan' => post('status_keaktifan'),
-			'nama_bank' => post('nama_bank') !== null ? trim(post('nama_bank')) : null,
-			'nomor_rekening' => post('nomor_rekening') !== null ? trim(post('nomor_rekening')) : null,
-			'atas_nama' => post('atas_nama') !== null ? trim(post('atas_nama')) : null,
 		];
+
+		// Tangani input rekening bank secara aman dan toleran
+		$rekening_data = [
+			'nama_bank'      => post('nama_bank') !== null ? trim((string) post('nama_bank')) : null,
+			'nomor_rekening' => post('nomor_rekening') !== null ? trim((string) post('nomor_rekening')) : null,
+			'atas_nama'      => post('atas_nama') !== null ? trim((string) post('atas_nama')) : null,
+		];
+
+		$ptk_fields = $this->db->list_fields($this->table);
+		if (in_array('nama_bank', $ptk_fields)) {
+			$data['nama_bank'] = $rekening_data['nama_bank'];
+		}
+		if (in_array('nomor_rekening', $ptk_fields)) {
+			$data['nomor_rekening'] = $rekening_data['nomor_rekening'];
+		}
+		if (in_array('atas_nama', $ptk_fields)) {
+			$data['atas_nama'] = $rekening_data['atas_nama'];
+		}
 
 		if (!empty($_FILES['foto']['name'])) {
 			$upload_path = FCPATH . 'uploads/ptk_foto/';
@@ -742,23 +757,20 @@ class Ptk extends MY_Controller
 		}
 
 		$this->db->where('id_ptk', $id);
-		if ($this->db->update($this->table, $data)) {
-			// Sinkronkan informasi rekening ke tabel gaji_ptk_setting jika ada
-			if ($this->db->table_exists('gaji_ptk_setting')) {
-				$gaji_setting = $this->db->get_where('gaji_ptk_setting', ['id_ptk' => $id])->row();
-				$rekening_data = [
-					'nama_bank'      => $data['nama_bank'],
-					'nomor_rekening' => $data['nomor_rekening'],
-					'atas_nama'      => $data['atas_nama'],
-				];
-				if ($gaji_setting) {
-					$this->db->where('id_ptk', $id)->update('gaji_ptk_setting', $rekening_data);
-				} else if (!empty($data['nomor_rekening']) || !empty($data['nama_bank'])) {
-					$rekening_data['id_ptk'] = $id;
-					$this->db->insert('gaji_ptk_setting', $rekening_data);
-				}
-			}
+		$update_ptk_ok = $this->db->update($this->table, $data);
 
+		// Sinkronkan selalu informasi rekening ke tabel gaji_ptk_setting jika ada
+		if ($this->db->table_exists('gaji_ptk_setting')) {
+			$gaji_setting = $this->db->get_where('gaji_ptk_setting', ['id_ptk' => $id])->row();
+			if ($gaji_setting) {
+				$this->db->where('id_ptk', $id)->update('gaji_ptk_setting', $rekening_data);
+			} else if (!empty($rekening_data['nomor_rekening']) || !empty($rekening_data['nama_bank']) || !empty($rekening_data['atas_nama'])) {
+				$rekening_data['id_ptk'] = $id;
+				$this->db->insert('gaji_ptk_setting', $rekening_data);
+			}
+		}
+
+		if ($update_ptk_ok) {
 			$old_pin = !empty($ptk->pin_fingerprint) ? intval($ptk->pin_fingerprint) : intval($ptk->niy);
 			$new_pin = !empty($data['pin_fingerprint']) ? intval($data['pin_fingerprint']) : intval($data['niy']);
 
@@ -824,9 +836,9 @@ class Ptk extends MY_Controller
 		$this->session->set_flashdata('alert', 'Data PTK Berhasil Diperbarui');
 		
 		if (isset($_SERVER['HTTP_REFERER']) && strpos($_SERVER['HTTP_REFERER'], 'profile') !== false) {
-			redirect('profile');
+			redirect('profile#pills-setting');
 		} else {
-			redirect('ptk/ptkDetail/' . $id);
+			redirect('ptk/ptkDetail/' . $id . '#pills-setting');
 		}
 	}
 

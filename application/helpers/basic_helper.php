@@ -2756,4 +2756,42 @@ if (!function_exists('is_daftar_ulang_aktif')) {
 	}
 }
 
+if (!function_exists('get_list_bank')) {
+	function get_list_bank()
+	{
+		return [
+			'Bank Mandiri',
+			'BRI',
+			'BCA',
+			'BNI',
+			'BSI',
+			'BTN',
+			'CIMB Niaga',
+			'Bank Permata',
+			'OCBC Indonesia',
+			'Bank Danamon',
+			'Panin Bank',
+			'Bank SMBC Indonesia',
+			'Maybank Indonesia',
+			'Bank Mega',
+			'DBS Indonesia',
+			'Bank BJB',
+			'Bank Jatim',
+			'Bank Jateng',
+			'Bank DKI',
+			'BPD Bali',
+			'HSBC Indonesia',
+			'UOB Indonesia',
+			'KB Bank',
+			'Hana Bank',
+			'ICBC Indonesia',
+			'Bank Jago',
+			'Allo Bank',
+			'Bank Neo Commerce',
+			'Bank Artha Graha',
+			'Bank Muamalat'
+		];
+	}
+}
+
 // lang_codes();

@@ -362,8 +362,28 @@
                     </tr>
                 <?php endif; ?>
 
-                <!-- Honor Kegiatan Literasi (hanya jika > 0) -->
-                <?php if ((int)$slip->total_hari_literasi > 0 && (float)$slip->honor_literasi > 0): ?>
+                <!-- Honor Kegiatan Literasi Pagi (hanya jika > 0) -->
+                <?php if (!empty($slip->total_hari_literasi_pagi) && (int)$slip->total_hari_literasi_pagi > 0 && (float)$slip->honor_literasi_pagi > 0): ?>
+                    <tr>
+                        <td class="text-center"><?php echo $no++; ?></td>
+                        <td><strong>Honor Literasi Pagi</strong></td>
+                        <td class="text-center"><?php echo $slip->total_hari_literasi_pagi; ?> Sesi</td>
+                        <td class="text-end">Rp <?php echo number_format((float)$slip->rate_literasi_pagi, 0, ',', '.'); ?></td>
+                        <td class="text-end fw-semibold">Rp <?php echo number_format((float)$slip->honor_literasi_pagi, 0, ',', '.'); ?></td>
+                    </tr>
+                <?php endif; ?>
+
+                <!-- Honor Kegiatan Literasi Siang (hanya jika > 0) -->
+                <?php if (!empty($slip->total_hari_literasi_siang) && (int)$slip->total_hari_literasi_siang > 0 && (float)$slip->honor_literasi_siang > 0): ?>
+                    <tr>
+                        <td class="text-center"><?php echo $no++; ?></td>
+                        <td><strong>Honor Literasi Siang</strong></td>
+                        <td class="text-center"><?php echo $slip->total_hari_literasi_siang; ?> Sesi</td>
+                        <td class="text-end">Rp <?php echo number_format((float)$slip->rate_literasi_siang, 0, ',', '.'); ?></td>
+                        <td class="text-end fw-semibold">Rp <?php echo number_format((float)$slip->honor_literasi_siang, 0, ',', '.'); ?></td>
+                    </tr>
+                <?php elseif (empty($slip->total_hari_literasi_pagi) && (int)$slip->total_hari_literasi > 0 && (float)$slip->honor_literasi > 0): ?>
+                    <!-- Fallback data lama -->
                     <tr>
                         <td class="text-center"><?php echo $no++; ?></td>
                         <td><strong>Honor Kegiatan Literasi</strong></td>

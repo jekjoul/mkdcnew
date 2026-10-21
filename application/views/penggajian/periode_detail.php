@@ -29,6 +29,21 @@
         </div>
     <?php endif; ?>
 
+    <?php
+    $sum_total_kotor = 0;
+    $sum_total_potongan = 0;
+    $sum_total_bersih = 0;
+    if (!empty($slip_list)) {
+        foreach ($slip_list as $s) {
+            $honor_kbm = (float)$s->honor_jam_hadir + (float)$s->honor_jam_titip_asli + (float)$s->honor_jam_pengganti_titip + (float)$s->honor_jam_pengganti_penuh;
+            $penerimaan = (float)$s->gaji_pokok + $honor_kbm + (float)$s->honor_transport + (float)($s->honor_piket ?? 0) + (float)$s->honor_literasi + (float)$s->total_tunjangan_rutin + (float)$s->total_tunjangan_insidental;
+            $sum_total_kotor += $penerimaan;
+            $sum_total_potongan += (float)$s->total_potongan;
+            $sum_total_bersih += (float)$s->gaji_bersih;
+        }
+    }
+    ?>
+
     <!-- Kartu Status & Aksi Periode -->
     <div class="card border mb-24 bg-neutral-100">
         <div class="card-body p-3">
@@ -52,7 +67,12 @@
                     </div>
                     <div class="border-start ps-3">
                         <span class="text-xs text-muted d-block">Total Beban Penggajian:</span>
-                        <h5 class="text-primary-600 mb-0">Rp <?php echo number_format((float)$periode->total_pengeluaran, 0, ',', '.'); ?></h5>
+                        <h5 class="text-primary-600 mb-0">Rp <?php echo number_format($sum_total_bersih, 0, ',', '.'); ?></h5>
+                        <?php if ($sum_total_potongan > 0): ?>
+                            <span class="text-xs text-muted d-block" style="font-size: 11px;">
+                                Kotor: Rp <?php echo number_format($sum_total_kotor, 0, ',', '.'); ?> | Pot: -Rp <?php echo number_format($sum_total_potongan, 0, ',', '.'); ?>
+                            </span>
+                        <?php endif; ?>
                     </div>
                     <div class="border-start ps-3">
                         <span class="text-xs text-muted d-block">Terakhir Diupdate / Dikalkulasi:</span>
@@ -164,64 +184,62 @@
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
+                    <tfoot class="table-light border-top">
+                        <tr class="fw-bold bg-neutral-100">
+                            <th colspan="2" class="text-center py-12 text-dark">
+                                TOTAL BEBAN PENGGAJIAN (<?php echo count($slip_list); ?> GURU & PEGAWAI)
+                            </th>
+                            <th class="text-end text-dark fs-14 py-12">
+                                Rp <?php echo number_format($sum_total_kotor, 0, ',', '.'); ?>
+                            </th>
+                            <th class="text-end text-danger-600 py-12">
+                                <?php echo ($sum_total_potongan > 0) ? '- Rp ' . number_format($sum_total_potongan, 0, ',', '.') : 'Rp 0'; ?>
+                            </th>
+                            <th class="text-end text-primary-600 bg-neutral-200 fs-15 py-12">
+                                Rp <?php echo number_format($sum_total_bersih, 0, ',', '.'); ?>
+                            </th>
+                            <th class="text-center py-12 text-muted">-</th>
+                        </tr>
+                    </tfoot>
                 </table>
             </div>
 
-            <!-- Tampilan Mobile (Accordion List Slip PTK) -->
+            <!-- Tampilan Mobile (Card Accordion) -->
             <div class="accordion d-block d-md-none p-12" id="accordionSlipMobile">
                 <?php $idx = 1; foreach ($slip_list as $s): ?>
                     <?php
                     $total_honor_kbm = (float)$s->honor_jam_hadir + (float)$s->honor_jam_titip_asli + (float)$s->honor_jam_pengganti_titip + (float)$s->honor_jam_pengganti_penuh;
                     $total_penerimaan = (float)$s->gaji_pokok + $total_honor_kbm + (float)$s->honor_transport + (float)($s->honor_piket ?? 0) + (float)$s->honor_literasi + (float)$s->total_tunjangan_rutin + (float)$s->total_tunjangan_insidental;
                     ?>
-                    <div class="accordion-item border radius-8 mb-12 overflow-hidden shadow-xs">
+                    <div class="accordion-item border radius-8 mb-12 overflow-hidden shadow-none">
                         <h2 class="accordion-header" id="headingSlip<?php echo $s->id_slip; ?>">
-                            <button class="accordion-button <?php echo ($idx > 1) ? 'collapsed' : ''; ?> bg-neutral-50 ps-16 py-12" type="button" data-bs-toggle="collapse" data-bs-target="#collapseSlip<?php echo $s->id_slip; ?>" aria-expanded="<?php echo ($idx === 1) ? 'true' : 'false'; ?>" aria-controls="collapseSlip<?php echo $s->id_slip; ?>" style="padding-right: 68px !important;">
-                                <div class="d-flex flex-column flex-grow-1 me-2 overflow-hidden">
-                                    <div class="d-flex align-items-center justify-content-between mb-1">
-                                        <strong class="text-dark text-sm text-truncate me-2"><?php echo html_escape($s->nama_ptk . ($s->gelar_belakang ? ', ' . $s->gelar_belakang : '')); ?></strong>
-                                        <span class="badge bg-<?php echo ($s->penugasan === 'TAS') ? 'warning' : 'primary'; ?>-100 text-<?php echo ($s->penugasan === 'TAS') ? 'warning' : 'primary'; ?>-600 px-8 py-4 radius-4 text-xs flex-shrink-0">
+                            <button class="accordion-button <?php echo ($idx === 1) ? '' : 'collapsed'; ?> p-12 bg-neutral-50" type="button" data-bs-toggle="collapse" data-bs-target="#collapseSlip<?php echo $s->id_slip; ?>" aria-expanded="<?php echo ($idx === 1) ? 'true' : 'false'; ?>" aria-controls="collapseSlip<?php echo $s->id_slip; ?>">
+                                <div class="d-flex align-items-center justify-content-between w-100 me-2">
+                                    <div>
+                                        <strong class="text-dark fs-14 d-block"><?php echo html_escape($s->nama_ptk . ($s->gelar_belakang ? ', ' . $s->gelar_belakang : '')); ?></strong>
+                                        <span class="badge bg-<?php echo ($s->penugasan === 'TAS') ? 'warning' : 'primary'; ?>-100 text-<?php echo ($s->penugasan === 'TAS') ? 'warning' : 'primary'; ?>-600 text-xs mt-1">
                                             <?php echo html_escape($s->penugasan); ?>
                                         </span>
                                     </div>
-                                    <div class="d-flex align-items-center justify-content-between text-xs text-muted">
-                                        <?php if (strpos($s->nomor_slip, 'DRAFT') === 0): ?>
-                                            <span class="badge bg-warning-50 text-warning-700 border border-warning-200 text-xs px-2 py-0.5 radius-4"><?php echo $s->nomor_slip; ?></span>
-                                        <?php else: ?>
-                                            <span class="badge bg-success-50 text-success-700 border border-success-200 text-xs px-2 py-0.5 radius-4 d-inline-flex align-items-center" title="Tercatat di Buku Surat Keluar">
-                                                <iconify-icon icon="solar:letter-bold" class="text-xs me-1"></iconify-icon><?php echo $s->nomor_slip; ?>
-                                            </span>
-                                        <?php endif; ?>
-                                        <span class="fw-bold text-primary-600 fs-13 flex-shrink-0 ms-2">Rp <?php echo number_format((float)$s->gaji_bersih, 0, ',', '.'); ?></span>
+                                    <div class="text-end">
+                                        <span class="text-xs text-muted d-block">Gaji Bersih</span>
+                                        <strong class="text-primary-600 fs-14">Rp <?php echo number_format((float)$s->gaji_bersih, 0, ',', '.'); ?></strong>
                                     </div>
                                 </div>
                             </button>
                         </h2>
                         <div id="collapseSlip<?php echo $s->id_slip; ?>" class="accordion-collapse collapse <?php echo ($idx === 1) ? 'show' : ''; ?>" aria-labelledby="headingSlip<?php echo $s->id_slip; ?>" data-bs-parent="#accordionSlipMobile">
-                            <div class="accordion-body bg-white p-16 text-xs">
-                                <div class="row g-2 mb-12">
-                                    <div class="col-6">
-                                        <span class="text-muted d-block">Jumlah Honor Kotor:</span>
-                                        <strong class="text-dark">Rp <?php echo number_format($total_penerimaan, 0, ',', '.'); ?></strong>
+                            <div class="accordion-body p-12 bg-white">
+                                <div class="bg-neutral-50 p-2 radius-6 mb-2 border">
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <span class="text-xs text-muted">Jumlah Honor (Kotor):</span>
+                                        <strong class="text-dark fs-13">Rp <?php echo number_format($total_penerimaan, 0, ',', '.'); ?></strong>
                                     </div>
-                                    <div class="col-6">
-                                        <span class="text-muted d-block">Total Potongan:</span>
-                                        <strong class="text-danger-600"><?php echo ((float)$s->total_potongan > 0) ? '- Rp ' . number_format((float)$s->total_potongan, 0, ',', '.') : 'Rp 0'; ?></strong>
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <span class="text-xs text-muted">Total Potongan:</span>
+                                        <strong class="text-danger-600 fs-13"><?php echo ((float)$s->total_potongan > 0) ? '- Rp ' . number_format((float)$s->total_potongan, 0, ',', '.') : 'Rp 0'; ?></strong>
                                     </div>
-                                    <div class="col-12 mt-1">
-                                        <span class="text-muted d-block">Distribusi Pembayaran:</span>
-                                        <?php if ($s->metode_pembayaran === 'Transfer' && !empty($s->nomor_rekening)): ?>
-                                            <span class="badge bg-info-50 text-info-700 border border-info-200 text-xs d-inline-flex align-items-center gap-1">
-                                                <iconify-icon icon="solar:card-transfer-bold"></iconify-icon>
-                                                <?php echo html_escape(strtoupper($s->nama_bank ?: 'Bank')); ?>: <?php echo html_escape($s->nomor_rekening); ?> (a.n <?php echo html_escape($s->atas_nama ?: $s->nama_ptk); ?>)
-                                            </span>
-                                        <?php else: ?>
-                                            <span class="badge bg-neutral-100 text-neutral-700 border border-neutral-300 text-xs d-inline-flex align-items-center gap-1">
-                                                <iconify-icon icon="solar:wallet-bold"></iconify-icon> Tunai
-                                            </span>
-                                        <?php endif; ?>
-                                    </div>
-                                    <div class="col-12 mt-2 p-10 radius-6 bg-primary-50 border border-primary-100 d-flex align-items-center justify-content-between">
+                                    <div class="d-flex justify-content-between align-items-center pt-1 border-top">
                                         <span class="fw-bold text-dark text-xs">GAJI BERSIH DITERIMA:</span>
                                         <strong class="text-primary-600 fs-14">Rp <?php echo number_format((float)$s->gaji_bersih, 0, ',', '.'); ?></strong>
                                     </div>
@@ -239,6 +257,22 @@
                         </div>
                     </div>
                 <?php $idx++; endforeach; ?>
+
+                <!-- Ringkasan Akumulasi Beban di Mobile -->
+                <div class="card bg-neutral-100 border radius-8 p-12 mt-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="text-xs text-muted">Total Jumlah Honor:</span>
+                        <strong class="text-dark">Rp <?php echo number_format($sum_total_kotor, 0, ',', '.'); ?></strong>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="text-xs text-muted">Total Potongan:</span>
+                        <strong class="text-danger-600"><?php echo ($sum_total_potongan > 0) ? '- Rp ' . number_format($sum_total_potongan, 0, ',', '.') : 'Rp 0'; ?></strong>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                        <span class="fw-bold text-dark text-xs">TOTAL BEBAN PENGGAJIAN:</span>
+                        <strong class="text-primary-600 fs-15">Rp <?php echo number_format($sum_total_bersih, 0, ',', '.'); ?></strong>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -283,7 +317,7 @@
                                 </div>
                                 <div class="col-sm-4">
                                     <span class="text-xs text-muted d-block">Total Beban Gaji Bersih:</span>
-                                    <h6 class="mb-0 text-success-600 fw-bold">Rp <?php echo number_format((float)$periode->total_pengeluaran, 0, ',', '.'); ?></h6>
+                                    <h6 class="mb-0 text-success-600 fw-bold">Rp <?php echo number_format($sum_total_bersih, 0, ',', '.'); ?></h6>
                                     <span class="text-xs text-secondary-light">Akumulasi seluruh penerima</span>
                                 </div>
                             </div>
@@ -495,25 +529,30 @@
                             <div class="d-flex align-items-center justify-content-between mb-12">
                                 <span class="fw-bold text-dark text-sm text-uppercase d-flex align-items-center gap-1">
                                     <iconify-icon icon="solar:book-bookmark-bold" class="text-primary-600 text-base"></iconify-icon>
-                                    Kegiatan Literasi
+                                    Kegiatan Literasi (Pagi & Siang)
                                 </span>
                             </div>
                             <form action="<?php echo url('penggajian/update_literasi_slip'); ?>" method="POST" class="d-flex flex-column gap-2">
                                 <input type="hidden" name="id_periode" value="<?php echo $periode->id_periode; ?>">
                                 <input type="hidden" name="id_slip" id="literasi_form_id_slip" value="">
                                 
-                                <div class="d-flex align-items-center gap-2">
-                                    <div class="input-group input-group-sm" style="max-width: 220px;">
-                                        <span class="input-group-text bg-white text-dark fw-semibold">Literasi:</span>
-                                        <input type="number" name="total_hari_literasi" id="literasi_input_total_hari" class="form-control text-center fw-bold" min="0" value="0" placeholder="0" required oninput="calcLiterasiTotalLive()">
-                                        <span class="input-group-text bg-white">Hari</span>
+                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    <div class="input-group input-group-sm" style="max-width: 145px;">
+                                        <span class="input-group-text bg-white text-dark fw-semibold">Pagi:</span>
+                                        <input type="number" name="total_hari_literasi_pagi" id="literasi_input_pagi" class="form-control text-center fw-bold" min="0" value="0" placeholder="0" required oninput="calcLiterasiTotalLive()">
+                                        <span class="input-group-text bg-white">Sesi</span>
+                                    </div>
+                                    <div class="input-group input-group-sm" style="max-width: 145px;">
+                                        <span class="input-group-text bg-white text-dark fw-semibold">Siang:</span>
+                                        <input type="number" name="total_hari_literasi_siang" id="literasi_input_siang" class="form-control text-center fw-bold" min="0" value="0" placeholder="0" required oninput="calcLiterasiTotalLive()">
+                                        <span class="input-group-text bg-white">Sesi</span>
                                     </div>
                                     <button type="submit" class="btn btn-sm btn-primary-600 radius-4 d-flex align-items-center gap-1 shadow-sm">
                                         <iconify-icon icon="solar:diskette-bold"></iconify-icon> Simpan
                                     </button>
                                 </div>
                                 <div class="text-xs text-muted" id="literasi_info_rate">
-                                    * Rate Literasi: <strong>Rp 0 / Hari</strong> (Total: <span id="literasi_info_total" class="fw-bold text-success-600">Rp 0</span>)
+                                    * Pagi: <strong id="literasi_rate_pagi_txt">Rp 0</strong> | Siang: <strong id="literasi_rate_siang_txt">Rp 0</strong> (Total: <span id="literasi_info_total" class="fw-bold text-success-600">Rp 0</span>)
                                 </div>
                             </form>
                         </div>
@@ -668,30 +707,47 @@
                                 <span class="text-xs text-muted">Nama kegiatan ini akan dicatat seragam pada rincian slip penerima.</span>
                             </div>
                             <div class="col-md-5">
-                                <label class="form-label fw-bold text-dark text-sm mb-1">Set Cepat Nominal (Opsional)</label>
-                                <div class="input-group input-group-sm">
-                                    <span class="input-group-text bg-white">Rp</span>
-                                    <input type="number" id="quickNominalInput" class="form-control text-end radius-0" placeholder="Nominal seragam..." min="0" step="1000">
-                                    <button type="button" class="btn btn-outline-primary radius-end-4" onclick="terapkanNominalSemua()">
+                                <label class="form-label fw-bold text-dark text-sm mb-1">Set Cepat Nominal Serentak</label>
+                                <div class="input-group input-group-sm mb-1">
+                                    <span class="input-group-text bg-white fw-bold">Rp</span>
+                                    <input type="text" inputmode="numeric" id="quickNominalInput" class="form-control text-end radius-0 fw-bold" placeholder="Nominal bebas (cth: 10.000.000)" oninput="formatInputNominalLive(this)" autocomplete="off">
+                                    <button type="button" class="btn btn-primary radius-end-4 px-12 fw-semibold" onclick="terapkanNominalSemua()">
                                         <iconify-icon icon="solar:magic-stick-3-bold" class="align-middle me-1"></iconify-icon>
-                                        Terapkan ke Semua Baris
+                                        Terapkan ke Semua
                                     </button>
                                 </div>
-                                <span class="text-xs text-muted">Isi nominal sekaligus untuk seluruh baris yang ada di bawah.</span>
+                                <div class="d-flex flex-wrap gap-1 mb-1">
+                                    <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2" style="font-size: 11px;" onclick="terapkanNominalSemua(100000)">100rb</button>
+                                    <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2" style="font-size: 11px;" onclick="terapkanNominalSemua(250000)">250rb</button>
+                                    <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2" style="font-size: 11px;" onclick="terapkanNominalSemua(500000)">500rb</button>
+                                    <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2" style="font-size: 11px;" onclick="terapkanNominalSemua(1000000)">1 Juta</button>
+                                    <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2" style="font-size: 11px;" onclick="terapkanNominalSemua(2500000)">2.5 Juta</button>
+                                    <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2" style="font-size: 11px;" onclick="terapkanNominalSemua(5000000)">5 Juta</button>
+                                    <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2" style="font-size: 11px;" onclick="terapkanNominalSemua(10000000)">10 Juta</button>
+                                    <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2" style="font-size: 11px;" onclick="terapkanNominalSemua(25000000)">25 Juta</button>
+                                    <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2" style="font-size: 11px;" onclick="terapkanNominalSemua(50000000)">50 Juta</button>
+                                </div>
+                                <span class="text-xs text-muted">Bebas masukkan angka puluhan juta tanpa batasan maksimal.</span>
                             </div>
                         </div>
                     </div>
 
                     <!-- SECTION 2: DAFTAR BARIS PENERIMA -->
-                    <div class="d-flex align-items-center justify-content-between mb-10">
+                    <div class="d-flex align-items-center justify-content-between mb-10 flex-wrap gap-2">
                         <div>
                             <h6 class="fw-bold text-dark mb-0 text-sm">Daftar Penerima & Keterangan Peran</h6>
-                            <span class="text-xs text-muted">Pilih guru/pegawai, masukkan nominal honor kegiatan, dan peran/keterangan tugas di setiap baris.</span>
+                            <span class="text-xs text-muted">Pilih guru/pegawai aktif, masukkan nominal honor kegiatan, dan peran/keterangan tugas di setiap baris.</span>
                         </div>
-                        <button type="button" class="btn btn-xs btn-outline-success radius-4 px-12 d-flex align-items-center gap-1" onclick="addKolektifRow()">
-                            <iconify-icon icon="solar:add-circle-bold"></iconify-icon>
-                            Tambah Baris (+1)
-                        </button>
+                        <div class="d-flex align-items-center gap-2">
+                            <button type="button" class="btn btn-xs btn-outline-primary radius-4 px-12 d-flex align-items-center gap-1" onclick="addAllActivePtkRows()">
+                                <iconify-icon icon="solar:users-group-two-rounded-bold"></iconify-icon>
+                                Pilih Semua PTK (<?php echo count(!empty($all_ptk_active) ? $all_ptk_active : $slip_list); ?>)
+                            </button>
+                            <button type="button" class="btn btn-xs btn-outline-success radius-4 px-12 d-flex align-items-center gap-1" onclick="addKolektifRow()">
+                                <iconify-icon icon="solar:add-circle-bold"></iconify-icon>
+                                Tambah Baris (+1)
+                            </button>
+                        </div>
                     </div>
 
                     <div class="table-responsive border border-neutral-200 radius-8 mb-16">
@@ -726,11 +782,17 @@
                     </div>
                 </div>
 
-                <div class="modal-footer py-10 px-20 bg-neutral-100 d-flex justify-content-between">
-                    <button type="button" class="btn btn-sm btn-outline-success radius-4 px-16" onclick="addKolektifRow()">
-                        <iconify-icon icon="solar:add-circle-bold" class="me-1 align-middle"></iconify-icon>
-                        Tambah Baris
-                    </button>
+                <div class="modal-footer py-10 px-20 bg-neutral-100 d-flex justify-content-between flex-wrap gap-2">
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-primary radius-4 px-16" onclick="addAllActivePtkRows()">
+                            <iconify-icon icon="solar:users-group-two-rounded-bold" class="me-1 align-middle"></iconify-icon>
+                            Pilih Semua PTK
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-success radius-4 px-16" onclick="addKolektifRow()">
+                            <iconify-icon icon="solar:add-circle-bold" class="me-1 align-middle"></iconify-icon>
+                            Tambah Baris
+                        </button>
+                    </div>
                     <div class="d-flex gap-2">
                         <button type="button" class="btn btn-sm btn-secondary radius-4 px-16" data-bs-dismiss="modal">Batal</button>
                         <button type="submit" class="btn btn-sm btn-primary radius-4 px-16">
@@ -772,6 +834,12 @@ foreach ($slip_list as $s) {
         'total_hari_piket'           => (int)($s->total_hari_piket ?? 0),
         'rate_piket'                 => (float)($s->rate_piket ?? 7000),
         'honor_piket'                => (float)($s->honor_piket ?? 0),
+        'total_hari_literasi_pagi'   => (int)($s->total_hari_literasi_pagi ?? 0),
+        'rate_literasi_pagi'         => (float)($s->rate_literasi_pagi ?? 7000),
+        'honor_literasi_pagi'        => (float)($s->honor_literasi_pagi ?? 0),
+        'total_hari_literasi_siang'  => (int)($s->total_hari_literasi_siang ?? 0),
+        'rate_literasi_siang'        => (float)($s->rate_literasi_siang ?? 7000),
+        'honor_literasi_siang'       => (float)($s->honor_literasi_siang ?? 0),
         'total_hari_literasi'        => (int)$s->total_hari_literasi,
         'rate_literasi'              => (float)$s->rate_literasi,
         'honor_literasi'             => (float)$s->honor_literasi,
@@ -820,15 +888,24 @@ function calcPiketTotalLive() {
 }
 
 function calcLiterasiTotalLive() {
-    var inpLit = document.getElementById('literasi_input_total_hari');
-    if (!inpLit) return;
-    var rate = parseFloat(inpLit.dataset.rate || 7000);
-    var hari = parseInt(inpLit.value || 0);
-    if (isNaN(hari) || hari < 0) hari = 0;
-    var tot = hari * rate;
-    document.getElementById('literasi_info_rate').innerHTML = 
-        '* Tarif Rate Literasi: <strong>' + formatRupiah(rate) + ' / Hari</strong> ' +
-        '(Total Honor Literasi: <span class="fw-bold text-success-600">' + formatRupiah(tot) + '</span>)';
+    var inpPagi = document.getElementById('literasi_input_pagi');
+    var inpSiang = document.getElementById('literasi_input_siang');
+    if (!inpPagi || !inpSiang) return;
+
+    var ratePagi = parseFloat(inpPagi.dataset.rate || 7000);
+    var rateSiang = parseFloat(inpSiang.dataset.rate || 7000);
+    var pagi = parseInt(inpPagi.value || 0);
+    var siang = parseInt(inpSiang.value || 0);
+    if (isNaN(pagi) || pagi < 0) pagi = 0;
+    if (isNaN(siang) || siang < 0) siang = 0;
+
+    var tot = (pagi * ratePagi) + (siang * rateSiang);
+    var ratePagiTxt = document.getElementById('literasi_rate_pagi_txt');
+    var rateSiangTxt = document.getElementById('literasi_rate_siang_txt');
+    var infoTot = document.getElementById('literasi_info_total');
+    if (ratePagiTxt) ratePagiTxt.innerText = formatRupiah(ratePagi);
+    if (rateSiangTxt) rateSiangTxt.innerText = formatRupiah(rateSiang);
+    if (infoTot) infoTot.innerText = formatRupiah(tot);
 }
 
 function openDetailModal(idSlip) {
@@ -851,9 +928,12 @@ function openDetailModal(idSlip) {
 
     // Set form input khusus literasi
     document.getElementById('literasi_form_id_slip').value = slip.id_slip;
-    var inpLit = document.getElementById('literasi_input_total_hari');
-    inpLit.value = slip.total_hari_literasi || 0;
-    inpLit.dataset.rate = slip.rate_literasi || 7000;
+    var inpLitPagi = document.getElementById('literasi_input_pagi');
+    var inpLitSiang = document.getElementById('literasi_input_siang');
+    inpLitPagi.value = slip.total_hari_literasi_pagi || 0;
+    inpLitPagi.dataset.rate = slip.rate_literasi_pagi || 7000;
+    inpLitSiang.value = slip.total_hari_literasi_siang || 0;
+    inpLitSiang.dataset.rate = slip.rate_literasi_siang || 7000;
     calcLiterasiTotalLive();
 
     var badgeLembaga = '';
@@ -940,8 +1020,23 @@ function openDetailModal(idSlip) {
             '</tr>';
     }
 
-    // Honor Literasi
-    if (slip.total_hari_literasi > 0 || slip.honor_literasi > 0) {
+    // Honor Literasi (Pagi & Siang)
+    if (slip.total_hari_literasi_pagi > 0 || slip.honor_literasi_pagi > 0) {
+        htmlSumber += '<tr>' +
+            '<td><strong>Honor Literasi Pagi</strong></td>' +
+            '<td>' + slip.total_hari_literasi_pagi + ' Sesi x ' + formatRupiah(slip.rate_literasi_pagi) + '</td>' +
+            '<td class="text-end fw-semibold text-dark">' + formatRupiah(slip.honor_literasi_pagi) + '</td>' +
+            '</tr>';
+    }
+
+    if (slip.total_hari_literasi_siang > 0 || slip.honor_literasi_siang > 0) {
+        htmlSumber += '<tr>' +
+            '<td><strong>Honor Literasi Siang</strong></td>' +
+            '<td>' + slip.total_hari_literasi_siang + ' Sesi x ' + formatRupiah(slip.rate_literasi_siang) + '</td>' +
+            '<td class="text-end fw-semibold text-dark">' + formatRupiah(slip.honor_literasi_siang) + '</td>' +
+            '</tr>';
+    } else if (slip.total_hari_literasi > 0 && slip.total_hari_literasi_pagi == 0) {
+        // Fallback slip lama
         htmlSumber += '<tr>' +
             '<td><strong>Honor Literasi</strong></td>' +
             '<td>' + slip.total_hari_literasi + ' Hari Kegiatan x ' + formatRupiah(slip.rate_literasi) + '</td>' +
@@ -1036,7 +1131,7 @@ function addInsidentalRow() {
             '<input type="text" name="items[' + idx + '][nama_item]" class="form-control form-control-sm" placeholder="Nama kegiatan / tunjangan" list="listTunjanganDefault" required>' +
         '</td>' +
         '<td>' +
-            '<input type="number" name="items[' + idx + '][nominal]" class="form-control form-control-sm text-end" placeholder="Nominal Rp" required min="1">' +
+            '<input type="text" inputmode="numeric" name="items[' + idx + '][nominal]" class="form-control form-control-sm text-end fw-semibold" placeholder="Nominal Rp" required oninput="formatInputNominalLive(this)" autocomplete="off">' +
         '</td>' +
         '<td>' +
             '<input type="text" name="items[' + idx + '][keterangan]" class="form-control form-control-sm" placeholder="Catatan opsional">' +
@@ -1061,27 +1156,92 @@ function removeInsidentalRow(btn) {
     }
 }
 
-// Data Opsi Pegawai untuk Modal Kolektif
+// Helper parsing & formatting nominal tanpa batasan nilai
+function parseNominal(val) {
+    if (val === null || val === undefined) return 0;
+    if (typeof val === 'number') return val;
+    var str = String(val).trim();
+    if (str === '') return 0;
+    var clean = str.replace(/[^\d.,]/g, '');
+    if (!clean) return 0;
+
+    if (clean.indexOf('.') !== -1 && clean.indexOf(',') !== -1) {
+        if (clean.lastIndexOf(',') > clean.lastIndexOf('.')) {
+            clean = clean.replace(/\./g, '').replace(',', '.');
+        } else {
+            clean = clean.replace(/,/g, '');
+        }
+    } else if (clean.indexOf('.') !== -1) {
+        if ((clean.match(/\./g) || []).length > 1) {
+            clean = clean.replace(/\./g, '');
+        } else {
+            var parts = clean.split('.');
+            if (parts[1] && parts[1].length === 3) {
+                clean = clean.replace(/\./g, '');
+            }
+        }
+    } else if (clean.indexOf(',') !== -1) {
+        if ((clean.match(/,/g) || []).length > 1) {
+            clean = clean.replace(/,/g, '');
+        } else {
+            var parts = clean.split(',');
+            if (parts[1] && parts[1].length === 3) {
+                clean = clean.replace(/,/g, '');
+            } else {
+                clean = clean.replace(',', '.');
+            }
+        }
+    }
+    var num = parseFloat(clean);
+    return isNaN(num) ? 0 : num;
+}
+
+function formatNominalRupiahClean(val) {
+    var num = parseNominal(val);
+    if (num <= 0) return '';
+    return num.toLocaleString('id-ID');
+}
+
+function formatInputNominalLive(inp) {
+    if (!inp) return;
+    var rawDigits = inp.value.replace(/[^\d]/g, '');
+    if (!rawDigits) {
+        inp.value = '';
+        return;
+    }
+    var num = parseInt(rawDigits, 10);
+    if (isNaN(num)) {
+        inp.value = '';
+        return;
+    }
+    inp.value = num.toLocaleString('id-ID');
+}
+
+// Data Opsi Pegawai untuk Modal Kolektif (Seluruh PTK Aktif)
 var kolektifPtkOptions = [
-<?php foreach ($slip_list as $s): 
-    $ptk_nama = trim(($s->gelar_depan ? $s->gelar_depan . ' ' : '') . $s->nama_ptk . ($s->gelar_belakang ? ', ' . $s->gelar_belakang : ''));
-    $label = '[' . ($s->penugasan ? $s->penugasan : 'PTK') . '] ' . $ptk_nama;
+<?php 
+$ptk_source = !empty($all_ptk_active) ? $all_ptk_active : $slip_list;
+foreach ($ptk_source as $p): 
+    $ptk_nama = trim(($p->gelar_depan ? $p->gelar_depan . ' ' : '') . $p->nama_ptk . ($p->gelar_belakang ? ', ' . $p->gelar_belakang : ''));
+    $penugasan = !empty($p->penugasan) ? $p->penugasan : 'PTK';
+    $label = '[' . $penugasan . '] ' . $ptk_nama;
+    $id_val = (int)$p->id_ptk;
 ?>
-    { id_slip: <?php echo (int)$s->id_slip; ?>, label: <?php echo json_encode($label); ?> },
+    { id_ptk: <?php echo $id_val; ?>, label: <?php echo json_encode($label); ?> },
 <?php endforeach; ?>
 ];
 
 var kolektifRowCounter = 0;
 
-function addKolektifRow(idSlipDefault, nominalDefault, ketDefault) {
+function addKolektifRow(idPtkDefault, nominalDefault, ketDefault) {
     var tbody = document.getElementById('tableKolektifBody');
     var idx = kolektifRowCounter++;
     
     // Bangun opsi select
     var optionsHtml = '<option value="">-- Pilih Guru / Pegawai --</option>';
     kolektifPtkOptions.forEach(function(item) {
-        var selected = (idSlipDefault && idSlipDefault == item.id_slip) ? ' selected' : '';
-        optionsHtml += '<option value="' + item.id_slip + '"' + selected + '>' + escapeHtml(item.label) + '</option>';
+        var selected = (idPtkDefault && (idPtkDefault == item.id_ptk || idPtkDefault == item.id_slip)) ? ' selected' : '';
+        optionsHtml += '<option value="' + item.id_ptk + '"' + selected + '>' + escapeHtml(item.label) + '</option>';
     });
 
     var tr = document.createElement('tr');
@@ -1089,14 +1249,14 @@ function addKolektifRow(idSlipDefault, nominalDefault, ketDefault) {
     tr.innerHTML = 
         '<td class="text-center fw-bold text-muted row-number">' + (tbody.children.length + 1) + '</td>' +
         '<td>' +
-            '<select name="rows[' + idx + '][id_slip]" class="form-select form-select-sm kolektif-select-ptk" required onchange="updateKolektifSummary()">' +
+            '<select name="rows[' + idx + '][id_ptk]" class="form-select form-select-sm kolektif-select-ptk" required onchange="updateKolektifSummary()">' +
                 optionsHtml +
             '</select>' +
         '</td>' +
         '<td>' +
             '<div class="input-group input-group-sm">' +
                 '<span class="input-group-text bg-white px-2 text-xs">Rp</span>' +
-                '<input type="number" name="rows[' + idx + '][nominal]" class="form-control form-control-sm text-end kolektif-nominal-input" placeholder="0" min="1" step="1000" value="' + (nominalDefault || '') + '" required oninput="updateKolektifSummary()">' +
+                '<input type="text" inputmode="numeric" name="rows[' + idx + '][nominal]" class="form-control form-control-sm text-end kolektif-nominal-input fw-semibold" placeholder="0" value="' + (nominalDefault ? formatNominalRupiahClean(nominalDefault) : '') + '" required oninput="formatInputNominalLive(this); updateKolektifSummary();" autocomplete="off">' +
             '</div>' +
         '</td>' +
         '<td>' +
@@ -1111,6 +1271,35 @@ function addKolektifRow(idSlipDefault, nominalDefault, ketDefault) {
     tbody.appendChild(tr);
     reindexKolektifRows();
     updateKolektifSummary();
+}
+
+function addAllActivePtkRows() {
+    var tbody = document.getElementById('tableKolektifBody');
+    if (!tbody) return;
+    
+    // Jika hanya ada 1 baris dan belum ada PTK dipilih, bersihkan dulu
+    var existingRows = tbody.querySelectorAll('tr.kolektif-row');
+    if (existingRows.length === 1) {
+        var firstSelect = existingRows[0].querySelector('.kolektif-select-ptk');
+        var firstNom = existingRows[0].querySelector('.kolektif-nominal-input');
+        if ((!firstSelect || !firstSelect.value) && (!firstNom || !firstNom.value)) {
+            tbody.innerHTML = '';
+        }
+    }
+
+    var quickInp = document.getElementById('quickNominalInput');
+    var defaultNom = quickInp ? quickInp.value : '';
+
+    var selectedPtkSet = new Set();
+    tbody.querySelectorAll('.kolektif-select-ptk').forEach(function(sel) {
+        if (sel.value) selectedPtkSet.add(sel.value);
+    });
+
+    kolektifPtkOptions.forEach(function(item) {
+        if (!selectedPtkSet.has(String(item.id_ptk))) {
+            addKolektifRow(item.id_ptk, defaultNom, '');
+        }
+    });
 }
 
 function removeKolektifRow(btn) {
@@ -1136,17 +1325,23 @@ function reindexKolektifRows() {
     });
 }
 
-function terapkanNominalSemua() {
-    var quickVal = document.getElementById('quickNominalInput').value;
-    if (!quickVal || parseFloat(quickVal) <= 0) {
+function terapkanNominalSemua(presetVal) {
+    var quickInp = document.getElementById('quickNominalInput');
+    var valToApply = presetVal !== undefined ? presetVal : (quickInp ? quickInp.value : 0);
+    var parsed = parseNominal(valToApply);
+    if (!parsed || parsed <= 0) {
         alert('Silakan masukkan nominal serentak yang valid terlebih dahulu.');
-        document.getElementById('quickNominalInput').focus();
+        if (quickInp) quickInp.focus();
         return;
+    }
+    var formatted = parsed.toLocaleString('id-ID');
+    if (quickInp) {
+        quickInp.value = formatted;
     }
     
     var inputs = document.querySelectorAll('#tableKolektifBody .kolektif-nominal-input');
     inputs.forEach(function(inp) {
-        inp.value = quickVal;
+        inp.value = formatted;
     });
     updateKolektifSummary();
 }
@@ -1163,7 +1358,7 @@ function updateKolektifSummary() {
             totalPenerima++;
         }
         if (nominalInp && nominalInp.value) {
-            var val = parseFloat(nominalInp.value);
+            var val = parseNominal(nominalInp.value);
             if (!isNaN(val) && val > 0) {
                 totalNominal += val;
             }
@@ -1198,7 +1393,7 @@ function validateKolektifForm() {
             }
             ptkSet.add(selectPtk.value);
 
-            if (nominalInp && parseFloat(nominalInp.value) > 0) {
+            if (nominalInp && parseNominal(nominalInp.value) > 0) {
                 validRowsCount++;
             }
         }

@@ -5,21 +5,27 @@ $prev_date = date('Y-m-d', strtotime('-1 day', strtotime($tanggal)));
 $next_date = date('Y-m-d', strtotime('+1 day', strtotime($tanggal)));
 $today     = date('Y-m-d');
 
-$rate_literasi = (float)($tarif['rate_literasi_default'] ?? 7000);
-$rate_piket    = (float)($tarif['rate_piket_default'] ?? 7000);
+$rate_literasi_pagi  = (float)($tarif['rate_literasi_pagi_default'] ?? ($tarif['rate_literasi_default'] ?? 7000));
+$rate_literasi_siang = (float)($tarif['rate_literasi_siang_default'] ?? ($tarif['rate_literasi_default'] ?? 7000));
+$rate_literasi       = (float)($tarif['rate_literasi_default'] ?? 7000);
+$rate_piket          = (float)($tarif['rate_piket_default'] ?? 7000);
 
 // Hitung statistik ringkasan
-$count_ptk       = count($kehadiran_ptk);
-$count_fp_scan   = 0;
-$count_transport = 0;
-$count_piket     = 0;
-$count_literasi  = 0;
+$count_ptk            = count($kehadiran_ptk);
+$count_fp_scan        = 0;
+$count_transport      = 0;
+$count_piket          = 0;
+$count_literasi_pagi  = 0;
+$count_literasi_siang = 0;
+$count_literasi       = 0;
 
 foreach ($kehadiran_ptk as $p) {
     if (!empty($p->has_fingerprint)) $count_fp_scan++;
     if (!empty($p->hadir_transport)) $count_transport++;
     if (!empty($p->hadir_piket)) $count_piket++;
-    if (!empty($p->hadir_literasi)) $count_literasi++;
+    if (!empty($p->hadir_literasi_pagi)) $count_literasi_pagi++;
+    if (!empty($p->hadir_literasi_siang)) $count_literasi_siang++;
+    if (!empty($p->hadir_literasi) || !empty($p->hadir_literasi_pagi) || !empty($p->hadir_literasi_siang)) $count_literasi++;
 }
 ?>
 
@@ -101,8 +107,14 @@ foreach ($kehadiran_ptk as $p) {
                             <iconify-icon icon="solar:notebook-bold"></iconify-icon> Aksi Literasi
                         </button>
                         <ul class="dropdown-menu dropdown-menu-end shadow-sm">
-                            <li><a class="dropdown-item text-xs" href="javascript:void(0)" onclick="setAllLiterasi(true)"><iconify-icon icon="solar:check-circle-bold" class="text-success me-1"></iconify-icon> Centang Semua Literasi</a></li>
-                            <li><a class="dropdown-item text-xs" href="javascript:void(0)" onclick="setAllLiterasi(false)"><iconify-icon icon="solar:close-circle-bold" class="text-danger me-1"></iconify-icon> Hapus Semua Literasi</a></li>
+                            <li><a class="dropdown-item text-xs" href="javascript:void(0)" onclick="setAllLiterasiPagi(true)"><iconify-icon icon="solar:sun-2-bold" class="text-warning me-1"></iconify-icon> Centang Semua Literasi Pagi</a></li>
+                            <li><a class="dropdown-item text-xs" href="javascript:void(0)" onclick="setAllLiterasiPagi(false)"><iconify-icon icon="solar:close-circle-bold" class="text-danger me-1"></iconify-icon> Hapus Semua Literasi Pagi</a></li>
+                            <li><hr class="dropdown-divider my-1"></li>
+                            <li><a class="dropdown-item text-xs" href="javascript:void(0)" onclick="setAllLiterasiSiang(true)"><iconify-icon icon="solar:sun-fog-bold" class="text-info me-1"></iconify-icon> Centang Semua Literasi Siang</a></li>
+                            <li><a class="dropdown-item text-xs" href="javascript:void(0)" onclick="setAllLiterasiSiang(false)"><iconify-icon icon="solar:close-circle-bold" class="text-danger me-1"></iconify-icon> Hapus Semua Literasi Siang</a></li>
+                            <li><hr class="dropdown-divider my-1"></li>
+                            <li><a class="dropdown-item text-xs" href="javascript:void(0)" onclick="setAllLiterasi(true)"><iconify-icon icon="solar:check-circle-bold" class="text-success me-1"></iconify-icon> Centang Pagi & Siang</a></li>
+                            <li><a class="dropdown-item text-xs" href="javascript:void(0)" onclick="setAllLiterasi(false)"><iconify-icon icon="solar:close-circle-bold" class="text-danger me-1"></iconify-icon> Hapus Pagi & Siang</a></li>
                         </ul>
                     </div>
 
@@ -115,7 +127,7 @@ foreach ($kehadiran_ptk as $p) {
     </div>
 
     <!-- Ringkasan Statistik Ceklis -->
-    <div class="row row-cols-xxl-4 row-cols-md-2 row-cols-1 g-3 mb-24">
+    <div class="row row-cols-xxl-5 row-cols-md-3 row-cols-1 g-3 mb-24">
         <div class="col">
             <div class="card border p-16 h-100 shadow-none bg-white">
                 <div class="d-flex align-items-center justify-content-between">
@@ -159,11 +171,24 @@ foreach ($kehadiran_ptk as $p) {
             <div class="card border p-16 h-100 shadow-none bg-white">
                 <div class="d-flex align-items-center justify-content-between">
                     <div>
-                        <span class="text-secondary-light text-xs fw-semibold text-uppercase d-block mb-1">Petugas Literasi (Rp <?php echo number_format($rate_literasi, 0, ',', '.'); ?>)</span>
-                        <h5 class="fw-bold mb-0 text-info-600" id="stat-literasi"><?php echo $count_literasi; ?> <span class="fs-13 fw-normal text-muted">Petugas</span></h5>
+                        <span class="text-secondary-light text-xs fw-semibold text-uppercase d-block mb-1">Literasi Pagi (Rp <?php echo number_format($rate_literasi_pagi, 0, ',', '.'); ?>)</span>
+                        <h5 class="fw-bold mb-0 text-warning-700" id="stat-literasi-pagi"><?php echo $count_literasi_pagi; ?> <span class="fs-13 fw-normal text-muted">Petugas</span></h5>
+                    </div>
+                    <div class="w-44-px h-44-px rounded-circle bg-warning-50 text-warning-700 d-flex align-items-center justify-content-center fs-4">
+                        <iconify-icon icon="solar:sun-2-bold"></iconify-icon>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="card border p-16 h-100 shadow-none bg-white">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <span class="text-secondary-light text-xs fw-semibold text-uppercase d-block mb-1">Literasi Siang (Rp <?php echo number_format($rate_literasi_siang, 0, ',', '.'); ?>)</span>
+                        <h5 class="fw-bold mb-0 text-info-600" id="stat-literasi-siang"><?php echo $count_literasi_siang; ?> <span class="fs-13 fw-normal text-muted">Petugas</span></h5>
                     </div>
                     <div class="w-44-px h-44-px rounded-circle bg-info-50 text-info-600 d-flex align-items-center justify-content-center fs-4">
-                        <iconify-icon icon="solar:notebook-bold"></iconify-icon>
+                        <iconify-icon icon="solar:sun-fog-bold"></iconify-icon>
                     </div>
                 </div>
             </div>
@@ -194,34 +219,40 @@ foreach ($kehadiran_ptk as $p) {
                         <thead class="bg-neutral-200">
                             <tr>
                                 <th width="45" class="text-center">No</th>
-                                <th style="min-width: 220px;">Nama Guru / Pegawai (PTK)</th>
-                                <th width="110" class="text-center">Penugasan</th>
-                                <th style="min-width: 240px;">Status Fingerprint Hari Ini</th>
-                                <th width="160" class="text-center bg-success-50">
+                                <th style="min-width: 200px;">Nama Guru / Pegawai (PTK)</th>
+                                <th width="100" class="text-center">Penugasan</th>
+                                <th style="min-width: 220px;">Status Fingerprint Hari Ini</th>
+                                <th width="140" class="text-center bg-success-50">
                                     <div class="d-flex flex-column align-items-center">
                                         <span class="fw-bold text-success-800">Transport</span>
-                                        <small class="text-2xs text-muted">Otomatis / Manual</small>
+                                        <small class="text-2xs text-muted">Auto / Manual</small>
                                     </div>
                                 </th>
-                                <th width="160" class="text-center bg-warning-50">
+                                <th width="140" class="text-center bg-warning-50">
                                     <div class="d-flex flex-column align-items-center">
                                         <span class="fw-bold text-warning-900">Piket</span>
                                         <small class="text-2xs text-warning-700">Rp <?php echo number_format($rate_piket, 0, ',', '.'); ?></small>
                                     </div>
                                 </th>
-                                <th width="160" class="text-center bg-info-50">
+                                <th width="140" class="text-center" style="background-color: #fffbeb;">
                                     <div class="d-flex flex-column align-items-center">
-                                        <span class="fw-bold text-info-900">Literasi</span>
-                                        <small class="text-2xs text-info-700">Rp <?php echo number_format($rate_literasi, 0, ',', '.'); ?></small>
+                                        <span class="fw-bold" style="color: #78350f;">Literasi Pagi</span>
+                                        <small class="text-2xs" style="color: #92400e;">Rp <?php echo number_format($rate_literasi_pagi, 0, ',', '.'); ?></small>
                                     </div>
                                 </th>
-                                <th style="min-width: 200px;">Catatan Tambahan</th>
+                                <th width="140" class="text-center bg-info-50">
+                                    <div class="d-flex flex-column align-items-center">
+                                        <span class="fw-bold text-info-900">Literasi Siang</span>
+                                        <small class="text-2xs text-info-700">Rp <?php echo number_format($rate_literasi_siang, 0, ',', '.'); ?></small>
+                                    </div>
+                                </th>
+                                <th style="min-width: 180px;">Catatan Tambahan</th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php if (empty($kehadiran_ptk)): ?>
                                 <tr>
-                                    <td colspan="8" class="text-center py-32 text-secondary-light">
+                                    <td colspan="9" class="text-center py-32 text-secondary-light">
                                         Tidak ada data PTK aktif yang ditemukan.
                                     </td>
                                 </tr>
@@ -298,18 +329,34 @@ foreach ($kehadiran_ptk as $p) {
                                             </div>
                                         </td>
 
-                                        <!-- CHECKBOX LITERASI -->
+                                        <!-- CHECKBOX LITERASI PAGI -->
+                                        <td class="text-center" style="background-color: #fffbeb;">
+                                            <div class="form-check d-inline-flex align-items-center m-0">
+                                                <input class="form-check-input literasi-pagi-check cursor-pointer" 
+                                                       type="checkbox" 
+                                                       name="kehadiran[<?php echo $idx; ?>][hadir_literasi_pagi]" 
+                                                       value="1" 
+                                                       id="lit_pagi_<?php echo $idx; ?>" 
+                                                       <?php echo (!empty($p->hadir_literasi_pagi) || (empty($p->is_saved) && !empty($p->hadir_literasi))) ? 'checked' : ''; ?>
+                                                       onchange="recalculateStats()">
+                                                <label class="form-check-label fw-semibold text-xs ms-2 cursor-pointer" style="color: #78350f;" for="lit_pagi_<?php echo $idx; ?>">
+                                                    Pagi
+                                                </label>
+                                            </div>
+                                        </td>
+
+                                        <!-- CHECKBOX LITERASI SIANG -->
                                         <td class="text-center bg-info-50">
                                             <div class="form-check d-inline-flex align-items-center m-0">
-                                                <input class="form-check-input literasi-check cursor-pointer" 
+                                                <input class="form-check-input literasi-siang-check cursor-pointer" 
                                                        type="checkbox" 
-                                                       name="kehadiran[<?php echo $idx; ?>][hadir_literasi]" 
+                                                       name="kehadiran[<?php echo $idx; ?>][hadir_literasi_siang]" 
                                                        value="1" 
-                                                       id="lit_<?php echo $idx; ?>" 
-                                                       <?php echo ($p->hadir_literasi == 1) ? 'checked' : ''; ?>
+                                                       id="lit_siang_<?php echo $idx; ?>" 
+                                                       <?php echo (!empty($p->hadir_literasi_siang)) ? 'checked' : ''; ?>
                                                        onchange="recalculateStats()">
-                                                <label class="form-check-label fw-semibold text-xs ms-2 cursor-pointer text-info-900" for="lit_<?php echo $idx; ?>">
-                                                    Literasi
+                                                <label class="form-check-label fw-semibold text-xs ms-2 cursor-pointer text-info-900" for="lit_siang_<?php echo $idx; ?>">
+                                                    Siang
                                                 </label>
                                             </div>
                                         </td>
@@ -319,7 +366,7 @@ foreach ($kehadiran_ptk as $p) {
                                             <input type="text" 
                                                    name="kehadiran[<?php echo $idx; ?>][catatan]" 
                                                    class="form-control form-control-sm" 
-                                                   placeholder="Catatan opsional (misal: dinas luar, piket pagi, dll)" 
+                                                   placeholder="Catatan opsional (misal: dinas luar, dll)" 
                                                    value="<?php echo html_escape($p->catatan); ?>">
                                         </td>
                                     </tr>
@@ -333,7 +380,7 @@ foreach ($kehadiran_ptk as $p) {
                     <div class="d-flex align-items-center gap-2 text-secondary-light text-xs">
                         <iconify-icon icon="solar:info-circle-bold" class="fs-18 text-primary-600 flex-shrink-0"></iconify-icon>
                         <span>
-                            Ceklis ini akan langsung mempengaruhi komponen penggajian <strong>Uang Transport</strong>, <strong>Honor Piket</strong>, dan <strong>Honor Literasi</strong> pada periode penggajian berjalan.
+                            Ceklis ini akan langsung mempengaruhi komponen penggajian <strong>Uang Transport</strong>, <strong>Honor Piket</strong>, <strong>Honor Literasi Pagi</strong>, dan <strong>Honor Literasi Siang</strong> pada periode penggajian berjalan.
                         </span>
                     </div>
                     <button type="submit" class="btn btn-primary-600 px-24 py-10 radius-8 d-flex align-items-center gap-2 shadow-sm fw-semibold">
@@ -366,8 +413,25 @@ function setAllPiket(checked) {
     recalculateStats();
 }
 
+function setAllLiterasiPagi(checked) {
+    document.querySelectorAll('.literasi-pagi-check').forEach(function(chk) {
+        chk.checked = checked;
+    });
+    recalculateStats();
+}
+
+function setAllLiterasiSiang(checked) {
+    document.querySelectorAll('.literasi-siang-check').forEach(function(chk) {
+        chk.checked = checked;
+    });
+    recalculateStats();
+}
+
 function setAllLiterasi(checked) {
-    document.querySelectorAll('.literasi-check').forEach(function(chk) {
+    document.querySelectorAll('.literasi-pagi-check').forEach(function(chk) {
+        chk.checked = checked;
+    });
+    document.querySelectorAll('.literasi-siang-check').forEach(function(chk) {
         chk.checked = checked;
     });
     recalculateStats();
@@ -384,7 +448,8 @@ function resetTransportByFingerprint() {
 function recalculateStats() {
     var trCount = 0;
     var piketCount = 0;
-    var litCount = 0;
+    var litPagiCount = 0;
+    var litSiangCount = 0;
 
     document.querySelectorAll('.transport-check').forEach(function(chk) {
         if (chk.checked) trCount++;
@@ -392,17 +457,22 @@ function recalculateStats() {
     document.querySelectorAll('.piket-check').forEach(function(chk) {
         if (chk.checked) piketCount++;
     });
-    document.querySelectorAll('.literasi-check').forEach(function(chk) {
-        if (chk.checked) litCount++;
+    document.querySelectorAll('.literasi-pagi-check').forEach(function(chk) {
+        if (chk.checked) litPagiCount++;
+    });
+    document.querySelectorAll('.literasi-siang-check').forEach(function(chk) {
+        if (chk.checked) litSiangCount++;
     });
 
     var statTr = document.getElementById('stat-transport');
     var statPk = document.getElementById('stat-piket');
-    var statLt = document.getElementById('stat-literasi');
+    var statLp = document.getElementById('stat-literasi-pagi');
+    var statLs = document.getElementById('stat-literasi-siang');
 
     if (statTr) statTr.innerHTML = trCount + ' <span class="fs-13 fw-normal text-muted">Orang</span>';
     if (statPk) statPk.innerHTML = piketCount + ' <span class="fs-13 fw-normal text-muted">Petugas</span>';
-    if (statLt) statLt.innerHTML = litCount + ' <span class="fs-13 fw-normal text-muted">Petugas</span>';
+    if (statLp) statLp.innerHTML = litPagiCount + ' <span class="fs-13 fw-normal text-muted">Petugas</span>';
+    if (statLs) statLs.innerHTML = litSiangCount + ' <span class="fs-13 fw-normal text-muted">Petugas</span>';
 }
 </script>
 

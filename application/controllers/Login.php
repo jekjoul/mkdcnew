@@ -67,7 +67,11 @@ class Login extends CI_Controller {
 
 		// Handle callback untuk Otorisasi Google Drive Terpusat Sekolah (Admin)
 		$school_state = $this->session->userdata('google_drive_school_oauth_state');
-		if (!empty($school_state) && $state === $school_state) {
+		$is_school_oauth = (!empty($school_state) && $state === $school_state) 
+			|| (is_string($state) && strpos($state, 'gdrive_school_') === 0);
+
+		if ($is_school_oauth) {
+			$saved_redirect_uri = $this->session->userdata('google_drive_school_redirect_uri');
 			$this->session->unset_userdata('google_drive_school_oauth_state');
 			$this->session->unset_userdata('google_drive_school_redirect_uri');
 
@@ -78,10 +82,11 @@ class Login extends CI_Controller {
 				return;
 			}
 
-			$token = $this->exchangeGoogleCode($code);
+			$token = $this->exchangeGoogleCode($code, $saved_redirect_uri);
 			if (!$token || empty($token['access_token'])) {
+				$err_detail = isset($token['error_description']) ? (' (' . $token['error_description'] . ')') : (isset($token['error']) ? (' (' . $token['error'] . ')') : '');
 				$this->session->set_flashdata('alert-type', 'danger');
-				$this->session->set_flashdata('alert', 'Gagal menukarkan token Google Drive Sekolah. Periksa Client Secret di Pengaturan API.');
+				$this->session->set_flashdata('alert', 'Gagal menukarkan token Google Drive Sekolah' . $err_detail . '. Periksa Client Secret di Pengaturan API atau gunakan opsi input manual.');
 				redirect('settings/google_drive');
 				return;
 			}
@@ -103,7 +108,11 @@ class Login extends CI_Controller {
 
 			// Buat / pastikan folder root & subfolder tahun ajaran
 			$this->load->library('GoogleDrive_Helper');
-			$this->googledrive_helper->ensureSchoolRootFolder($token['access_token']);
+			try {
+				$this->googledrive_helper->ensureFolderStructure($token['access_token']);
+			} catch (\Exception $e) {
+				// Abaikan jika folder gagal dibuat sekarang, helper akan mencoba lagi saat upload berkas
+			}
 
 			$this->session->set_flashdata('alert-type', 'success');
 			$this->session->set_flashdata('alert', 'Akun Google Drive Sekolah (' . ($email ?: 'Terhubung') . ') berhasil ditautkan dan sentralisasi berkas aktif!');
@@ -395,20 +404,49 @@ class Login extends CI_Controller {
 		return site_url('login/google_callback');
 	}
 
-	private function exchangeGoogleCode($code)
+	private function exchangeGoogleCode($code, $preferred_redirect_uri = null)
 	{
 		$client = $this->googleClient();
 		if (empty($client['client_secret'])) {
 			return null;
 		}
 
-		return $this->httpPostJson($client['token_uri'], [
-			'code' => $code,
-			'client_id' => $client['client_id'],
-			'client_secret' => $client['client_secret'],
-			'redirect_uri' => $this->googleRedirectUri(),
-			'grant_type' => 'authorization_code',
-		]);
+		$candidates = [];
+		if (!empty($preferred_redirect_uri)) {
+			$candidates[] = $preferred_redirect_uri;
+		}
+		$candidates[] = $this->googleRedirectUri();
+		$candidates[] = site_url('login/google_callback');
+		$candidates[] = site_url('settings/google_drive_callback');
+		$candidates[] = 'http://localhost';
+		$candidates[] = 'http://localhost/mkdcnew/login/google_callback';
+		$candidates[] = 'http://localhost/mkdcnew/settings/google_drive_callback';
+		$candidates[] = 'https://datacenter.miftahulkhoer.org/login/google_callback';
+		$candidates[] = 'https://datacenter.miftahulkhoer.org/index.php/login/google_callback';
+		$candidates = array_unique(array_filter($candidates));
+
+		$last_res = null;
+		foreach ($candidates as $uri) {
+			$res = $this->httpPostJson($client['token_uri'], [
+				'code' => $code,
+				'client_id' => $client['client_id'],
+				'client_secret' => $client['client_secret'],
+				'redirect_uri' => $uri,
+				'grant_type' => 'authorization_code',
+			]);
+
+			$last_res = $res;
+			if (!empty($res['access_token'])) {
+				return $res;
+			}
+
+			// Lanjutkan mencoba URI lain hanya jika error adalah redirect_uri_mismatch
+			if (!isset($res['error']) || $res['error'] !== 'redirect_uri_mismatch') {
+				break;
+			}
+		}
+
+		return $last_res;
 	}
 
 	private function fetchGoogleProfile($access_token)

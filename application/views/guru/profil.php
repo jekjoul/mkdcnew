@@ -513,7 +513,25 @@ $foto_ptk = (!empty($row->foto) && $row->foto !== 'default.png') ? url('uploads/
                                             </div>
                                             <div class="col-md-4 mb-20">
                                                 <label class="form-label fw-semibold text-sm">Nama Bank</label>
-                                                <input type="text" class="form-control" name="nama_bank" placeholder="Contoh: BRI, BCA, Mandiri, BSI" value="<?php echo html_escape($row->nama_bank ?? '') ?>">
+                                                <select class="form-select" name="nama_bank">
+                                                    <option value="">-- Pilih Bank --</option>
+                                                    <?php
+                                                    $list_bank = function_exists('get_list_bank') ? get_list_bank() : [];
+                                                    $cur_bank  = trim($row->nama_bank ?? '');
+                                                    $is_matched = false;
+                                                    foreach ($list_bank as $b):
+                                                        $selected = '';
+                                                        if (!empty($cur_bank) && (strcasecmp($cur_bank, $b) === 0 || ($b === 'BSI' && stripos($cur_bank, 'BSI') !== false))) {
+                                                            $selected = 'selected';
+                                                            $is_matched = true;
+                                                        }
+                                                    ?>
+                                                        <option value="<?php echo html_escape($b); ?>" <?php echo $selected; ?>><?php echo html_escape($b); ?></option>
+                                                    <?php endforeach; ?>
+                                                    <?php if (!empty($cur_bank) && !$is_matched): ?>
+                                                        <option value="<?php echo html_escape($cur_bank); ?>" selected><?php echo html_escape($cur_bank); ?> (Lainnya)</option>
+                                                    <?php endif; ?>
+                                                </select>
                                             </div>
                                             <div class="col-md-4 mb-20">
                                                 <label class="form-label fw-semibold text-sm">Nomor Rekening</label>

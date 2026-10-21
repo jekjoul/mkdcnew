@@ -29,6 +29,135 @@ class GoogleDrive_Helper
     }
 
     /**
+     * Alias for ensureFolderStructure for backward and controller compatibility
+     */
+    public function ensureSchoolRootFolder($accessToken = null)
+    {
+        return $this->ensureFolderStructure($accessToken);
+    }
+
+    /**
+     * Dapatkan ringkasan status koneksi Google Drive Sekolah Terpusat
+     */
+    public function checkSchoolDriveStatus()
+    {
+        $refresh_token = setting('google_drive_school_refresh_token');
+        $access_token = setting('google_drive_school_access_token');
+        $expires_at = (int)setting('google_drive_school_token_expires_at');
+        $email = setting('google_drive_school_account_email');
+        $folder_id = setting('google_drive_school_root_folder_id');
+
+        $has_refresh = !empty($refresh_token);
+        $has_access = !empty($access_token);
+        $is_expired = empty($expires_at) || ($expires_at <= time());
+
+        if (!$has_refresh && !$has_access) {
+            return [
+                'connected' => false,
+                'status' => 'not_connected',
+                'badge_class' => 'bg-danger-600',
+                'badge_text' => 'Belum Terhubung',
+                'description' => 'Akun Google Drive Sekolah belum dihubungkan. Klik tombol Hubungkan untuk mengaktifkan sentralisasi berkas.',
+                'email' => $email,
+                'folder_id' => $folder_id,
+                'has_refresh' => false,
+                'token_valid' => false
+            ];
+        }
+
+        if ($has_refresh) {
+            return [
+                'connected' => true,
+                'status' => 'connected',
+                'badge_class' => 'bg-success-600',
+                'badge_text' => 'Terhubung',
+                'description' => 'Akun Google Drive Sekolah terhubung dengan otorisasi offline (auto-refresh token aktif).',
+                'email' => $email,
+                'folder_id' => $folder_id,
+                'has_refresh' => true,
+                'token_valid' => true
+            ];
+        }
+
+        if ($has_access && !$is_expired) {
+            return [
+                'connected' => true,
+                'status' => 'connected_temporary',
+                'badge_class' => 'bg-success-600',
+                'badge_text' => 'Terhubung (Sementara)',
+                'description' => 'Token akses aktif, namun refresh token belum tersimpan. Hubungkan ulang akun untuk otorisasi permanen.',
+                'email' => $email,
+                'folder_id' => $folder_id,
+                'has_refresh' => false,
+                'token_valid' => true
+            ];
+        }
+
+        return [
+            'connected' => false,
+            'status' => 'expired',
+            'badge_class' => 'bg-warning-600',
+            'badge_text' => 'Sesi Kedaluwarsa',
+            'description' => 'Token akses telah kedaluwarsa dan refresh token tidak ditemukan. Silakan hubungkan ulang akun.',
+            'email' => $email,
+            'folder_id' => $folder_id,
+            'has_refresh' => false,
+            'token_valid' => false
+        ];
+    }
+
+    /**
+     * Live test connection to Google Drive API
+     */
+    public function testConnection()
+    {
+        $accessToken = $this->getAccessToken();
+        if (!$accessToken) {
+            return [
+                'success' => false,
+                'error' => 'Token Google Drive Sekolah tidak tersedia atau sudah kedaluwarsa. Harap hubungkan ulang akun Google Drive Sekolah.'
+            ];
+        }
+
+        $ch = curl_init('https://www.googleapis.com/drive/v3/about?fields=user,storageQuota');
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Authorization: Bearer ' . $accessToken]);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+        $output = curl_exec($ch);
+        $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if (!$output || $http_code >= 400) {
+            $err = json_decode($output, true);
+            $msg = isset($err['error']['message']) ? $err['error']['message'] : ('HTTP ' . $http_code . ' gagal mengakses Google Drive API');
+            return [
+                'success' => false,
+                'error' => $msg
+            ];
+        }
+
+        $data = json_decode($output, true);
+        $user = isset($data['user']) ? $data['user'] : [];
+        $email = isset($user['emailAddress']) ? $user['emailAddress'] : '';
+        $displayName = isset($user['displayName']) ? $user['displayName'] : '';
+        $quota = isset($data['storageQuota']) ? $data['storageQuota'] : [];
+
+        if (!empty($email)) {
+            $this->CI->load->model('settings_model');
+            $this->CI->settings_model->updateByKey('google_drive_school_account_email', $email);
+        }
+
+        return [
+            'success' => true,
+            'email' => $email,
+            'name' => $displayName,
+            'quota' => $quota
+        ];
+    }
+
+    /**
      * Check if active Google OAuth access token is valid and not expired
      * Dalam mode sentralisasi: hanya memverifikasi koneksi Google Drive sekolah (guru tidak perlu login drive perorangan)
      */

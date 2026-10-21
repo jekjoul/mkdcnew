@@ -185,18 +185,18 @@
                         <div class="border radius-8 p-16 mb-4">
                             <h6 class="text-sm fw-bold text-dark mb-3 border-bottom pb-2">Tarif Kehadiran Transport, Piket & Literasi</h6>
                             <div class="row">
-                                <div class="col-md-4 mb-3">
+                                <div class="col-md-3 mb-3">
                                     <label class="form-label fw-semibold text-xs">
-                                        Honor Transport Kehadiran Default (Rp / Hari)
+                                        Honor Transport Kehadiran (Rp / Hari)
                                     </label>
                                     <div class="input-group input-group-sm">
                                         <span class="input-group-text">Rp</span>
                                         <input type="number" name="rate_transport_default" class="form-control" value="<?php echo (float)$tarif['rate_transport_default']; ?>" required min="0">
                                     </div>
-                                    <span class="text-xs text-muted">Dihitung otomatis dari presensi fingerprint.</span>
+                                    <span class="text-xs text-muted">Dihitung otomatis presensi fingerprint.</span>
                                 </div>
 
-                                <div class="col-md-4 mb-3">
+                                <div class="col-md-3 mb-3">
                                     <label class="form-label fw-semibold text-xs">
                                         Honor Petugas Piket (Rp / Hari)
                                     </label>
@@ -204,19 +204,31 @@
                                         <span class="input-group-text">Rp</span>
                                         <input type="number" name="rate_piket_default" class="form-control" value="<?php echo (float)($tarif['rate_piket_default'] ?? 7000); ?>" required min="0">
                                     </div>
-                                    <span class="text-xs text-muted">Honor ceklis piket harian seluruh guru & TAS.</span>
+                                    <span class="text-xs text-muted">Honor ceklis piket harian guru & TAS.</span>
                                 </div>
 
-                                <div class="col-md-4 mb-3">
+                                <div class="col-md-3 mb-3">
                                     <label class="form-label fw-semibold text-xs">
-                                        Honor Kegiatan Literasi (Rp / Sesi)
+                                        Honor Literasi Pagi (Rp / Sesi)
                                     </label>
                                     <div class="input-group input-group-sm">
                                         <span class="input-group-text">Rp</span>
-                                        <input type="number" name="rate_literasi_default" class="form-control" value="<?php echo (float)$tarif['rate_literasi_default']; ?>" required min="0">
+                                        <input type="number" name="rate_literasi_pagi_default" class="form-control" value="<?php echo (float)($tarif['rate_literasi_pagi_default'] ?? ($tarif['rate_literasi_default'] ?? 7000)); ?>" required min="0">
                                     </div>
-                                    <span class="text-xs text-muted">Honor literasi harian rata seluruh guru.</span>
+                                    <span class="text-xs text-muted">Honor sesi literasi pagi guru & pegawai.</span>
                                 </div>
+
+                                <div class="col-md-3 mb-3">
+                                    <label class="form-label fw-semibold text-xs">
+                                        Honor Literasi Siang (Rp / Sesi)
+                                    </label>
+                                    <div class="input-group input-group-sm">
+                                        <span class="input-group-text">Rp</span>
+                                        <input type="number" name="rate_literasi_siang_default" class="form-control" value="<?php echo (float)($tarif['rate_literasi_siang_default'] ?? ($tarif['rate_literasi_default'] ?? 7000)); ?>" required min="0">
+                                    </div>
+                                    <span class="text-xs text-muted">Honor sesi literasi siang guru & pegawai.</span>
+                                </div>
+                                <input type="hidden" name="rate_literasi_default" value="<?php echo (float)($tarif['rate_literasi_default'] ?? 7000); ?>">
                             </div>
                         </div>
 

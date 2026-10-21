@@ -149,16 +149,26 @@ class Profile extends MY_Controller
 		$user = $this->users_model->getById($id);
 		if ($user && !empty($user->id_ptk)) {
 			$ptk_rekening = [
-				'nama_bank'      => post('nama_bank') !== null ? trim(post('nama_bank')) : null,
-				'nomor_rekening' => post('nomor_rekening') !== null ? trim(post('nomor_rekening')) : null,
-				'atas_nama'      => post('atas_nama') !== null ? trim(post('atas_nama')) : null,
+				'nama_bank'      => post('nama_bank') !== null ? trim((string) post('nama_bank')) : null,
+				'nomor_rekening' => post('nomor_rekening') !== null ? trim((string) post('nomor_rekening')) : null,
+				'atas_nama'      => post('atas_nama') !== null ? trim((string) post('atas_nama')) : null,
 			];
-			$this->db->where('id_ptk', $user->id_ptk)->update('ptk', $ptk_rekening);
+
+			$ptk_fields = $this->db->list_fields('ptk');
+			$ptk_update_data = [];
+			if (in_array('nama_bank', $ptk_fields)) $ptk_update_data['nama_bank'] = $ptk_rekening['nama_bank'];
+			if (in_array('nomor_rekening', $ptk_fields)) $ptk_update_data['nomor_rekening'] = $ptk_rekening['nomor_rekening'];
+			if (in_array('atas_nama', $ptk_fields)) $ptk_update_data['atas_nama'] = $ptk_rekening['atas_nama'];
+
+			if (!empty($ptk_update_data)) {
+				$this->db->where('id_ptk', $user->id_ptk)->update('ptk', $ptk_update_data);
+			}
+
 			if ($this->db->table_exists('gaji_ptk_setting')) {
 				$gaji_setting = $this->db->get_where('gaji_ptk_setting', ['id_ptk' => $user->id_ptk])->row();
 				if ($gaji_setting) {
 					$this->db->where('id_ptk', $user->id_ptk)->update('gaji_ptk_setting', $ptk_rekening);
-				} else if (!empty($ptk_rekening['nomor_rekening']) || !empty($ptk_rekening['nama_bank'])) {
+				} else if (!empty($ptk_rekening['nomor_rekening']) || !empty($ptk_rekening['nama_bank']) || !empty($ptk_rekening['atas_nama'])) {
 					$ptk_rekening['id_ptk'] = $user->id_ptk;
 					$this->db->insert('gaji_ptk_setting', $ptk_rekening);
 				}
@@ -183,7 +193,11 @@ class Profile extends MY_Controller
 		$this->session->set_flashdata('alert-type', 'success');
 		$this->session->set_flashdata('alert', 'Profile has been Updated Successfully');
 
-		redirect('profile');
+		if (isset($_SERVER['HTTP_REFERER']) && strpos($_SERVER['HTTP_REFERER'], 'ptkDetail') !== false && !empty($user->id_ptk)) {
+			redirect('ptk/ptkDetail/' . $user->id_ptk . '#pills-setting');
+		} else {
+			redirect('profile#pills-setting');
+		}
 	}
 
 	public function updatePassword()

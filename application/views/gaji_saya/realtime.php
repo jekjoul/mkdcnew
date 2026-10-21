@@ -177,7 +177,7 @@
                         </div>
                         <div>
                             <span class="text-secondary-light text-xs d-block mb-1">Transport & Literasi</span>
-                            <h6 class="mb-0 fw-bold text-dark">Tap: <?php echo $realtime['tot_hari_transport']; ?> Hari | Lit: <?php echo $realtime['tot_hari_literasi']; ?></h6>
+                            <h6 class="mb-0 fw-bold text-dark">Tap: <?php echo $realtime['tot_hari_transport']; ?> Hari | Lit: <?php echo ($realtime['tot_hari_literasi_pagi'] ?? 0) . 'P/' . ($realtime['tot_hari_literasi_siang'] ?? 0) . 'S'; ?></h6>
                             <span class="text-xs text-info-600 fw-semibold">Rp <?php echo number_format($realtime['honor_transport'] + $realtime['honor_literasi'], 0, ',', '.'); ?></span>
                         </div>
                     </div>
@@ -356,9 +356,10 @@
                     <iconify-icon icon="solar:fingerprint-bold" class="text-info-600 text-xl"></iconify-icon>
                     <h6 class="text-dark mb-0">Log Kehadiran Fingerprint (Transport) & Literasi Bulan Ini</h6>
                 </div>
-                <div class="d-flex gap-2">
-                    <span class="badge bg-success-100 text-success-600">Total Transport: <?php echo $realtime['tot_hari_transport']; ?> Hari (Rp <?php echo number_format($realtime['honor_transport'], 0, ',', '.'); ?>)</span>
-                    <span class="badge bg-info-100 text-info-600">Total Literasi: <?php echo $realtime['tot_hari_literasi']; ?> Hari (Rp <?php echo number_format($realtime['honor_literasi'], 0, ',', '.'); ?>)</span>
+                <div class="d-flex flex-wrap gap-2">
+                    <span class="badge bg-success-100 text-success-600">Transport: <?php echo $realtime['tot_hari_transport']; ?> Hari (Rp <?php echo number_format($realtime['honor_transport'], 0, ',', '.'); ?>)</span>
+                    <span class="badge bg-warning-100 text-warning-800">Lit. Pagi: <?php echo $realtime['tot_hari_literasi_pagi'] ?? 0; ?> Sesi (Rp <?php echo number_format($realtime['honor_literasi_pagi'] ?? 0, 0, ',', '.'); ?>)</span>
+                    <span class="badge bg-info-100 text-info-700">Lit. Siang: <?php echo $realtime['tot_hari_literasi_siang'] ?? 0; ?> Sesi (Rp <?php echo number_format($realtime['honor_literasi_siang'] ?? 0, 0, ',', '.'); ?>)</span>
                 </div>
             </div>
             <div class="card-body p-0">
@@ -367,11 +368,12 @@
                         <thead class="bg-neutral-200">
                             <tr>
                                 <th width="40" class="text-center">No</th>
-                                <th width="140">Tanggal</th>
+                                <th width="130">Tanggal</th>
                                 <th>Hari</th>
-                                <th>Status Scan Mesin Fingerprint</th>
-                                <th width="150" class="text-center">Honor Transport</th>
-                                <th width="150" class="text-center">Honor Literasi</th>
+                                <th>Status Fingerprint</th>
+                                <th width="140" class="text-center">Honor Transport</th>
+                                <th width="130" class="text-center">Literasi Pagi</th>
+                                <th width="130" class="text-center">Literasi Siang</th>
                                 <th>Catatan</th>
                             </tr>
                         </thead>
@@ -415,9 +417,18 @@
                                         <?php endif; ?>
                                     </td>
                                     <td class="text-center">
-                                        <?php if ($kehadiran && $kehadiran->hadir_literasi == 1): ?>
-                                            <span class="fw-bold text-info-600">
-                                                Rp <?php echo number_format($realtime['rate_literasi'], 0, ',', '.'); ?>
+                                        <?php if ($kehadiran && (!empty($kehadiran->hadir_literasi_pagi) || (empty($kehadiran->hadir_literasi_siang) && !empty($kehadiran->hadir_literasi)))): ?>
+                                            <span class="fw-bold text-warning-800">
+                                                Rp <?php echo number_format($realtime['rate_literasi_pagi'] ?? $realtime['rate_literasi'], 0, ',', '.'); ?>
+                                            </span>
+                                        <?php else: ?>
+                                            <span class="text-muted">-</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="text-center">
+                                        <?php if ($kehadiran && !empty($kehadiran->hadir_literasi_siang)): ?>
+                                            <span class="fw-bold text-info-700">
+                                                Rp <?php echo number_format($realtime['rate_literasi_siang'] ?? $realtime['rate_literasi'], 0, ',', '.'); ?>
                                             </span>
                                         <?php else: ?>
                                             <span class="text-muted">-</span>
@@ -429,7 +440,7 @@
 
                             <?php if (!$has_rows): ?>
                                 <tr>
-                                    <td colspan="7" class="text-center py-3 text-muted">Belum ada data kehadiran bulan ini.</td>
+                                    <td colspan="8" class="text-center py-3 text-muted">Belum ada data kehadiran bulan ini.</td>
                                 </tr>
                             <?php endif; ?>
                         </tbody>

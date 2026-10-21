@@ -1207,6 +1207,12 @@ if (empty($row->id_ptk)) {
 
 <script>
     $(document).ready(function() {
+        // Auto active tab from window hash URL
+        var hash = window.location.hash;
+        if (hash) {
+            $('.nav-pills button[data-bs-target="' + hash + '"]').tab('show');
+        }
+
         if ($.fn.dataTable) {
             $.fn.dataTable.ext.errMode = 'none';
         }

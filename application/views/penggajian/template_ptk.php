@@ -179,7 +179,15 @@
                             <div class="row">
                                 <div class="col-md-4 mb-3">
                                     <label class="form-label fw-semibold">Nama Bank</label>
-                                    <input type="text" name="nama_bank" id="ptk_nama_bank" class="form-control" placeholder="Contoh: BSI / BRI / Mandiri">
+                                    <select name="nama_bank" id="ptk_nama_bank" class="form-select">
+                                        <option value="">-- Pilih Bank --</option>
+                                        <?php
+                                        $list_bank = function_exists('get_list_bank') ? get_list_bank() : [];
+                                        foreach ($list_bank as $b):
+                                        ?>
+                                            <option value="<?php echo html_escape($b); ?>"><?php echo html_escape($b); ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
                                 </div>
                                 <div class="col-md-4 mb-3">
                                     <label class="form-label fw-semibold">Nomor Rekening</label>
@@ -247,7 +255,26 @@ function editTemplatePtk(ptk) {
     document.getElementById('modalPtkTitle').innerText = 'Setting Template: ' + ptk.nama_ptk;
     document.getElementById('ptk_gaji_pokok').value = ptk.gaji_pokok || 0;
     document.getElementById('ptk_rate_transport').value = ptk.rate_transport || '';
-    document.getElementById('ptk_nama_bank').value = ptk.nama_bank || '';
+
+    var selBank = document.getElementById('ptk_nama_bank');
+    var bankVal = (ptk.nama_bank || '').trim();
+    selBank.value = bankVal;
+    if (bankVal && selBank.value !== bankVal) {
+        var matched = false;
+        for (var i = 0; i < selBank.options.length; i++) {
+            if (selBank.options[i].value.toLowerCase() === bankVal.toLowerCase() || 
+               (selBank.options[i].value === 'BSI' && bankVal.toUpperCase().indexOf('BSI') !== -1)) {
+                selBank.selectedIndex = i;
+                matched = true;
+                break;
+            }
+        }
+        if (!matched) {
+            var customOpt = new Option(bankVal + ' (Lainnya)', bankVal, true, true);
+            selBank.add(customOpt);
+        }
+    }
+
     document.getElementById('ptk_nomor_rekening').value = ptk.nomor_rekening || '';
     document.getElementById('ptk_atas_nama').value = ptk.atas_nama || '';
 

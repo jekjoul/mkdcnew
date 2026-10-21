@@ -246,7 +246,8 @@ class Settings extends MY_Controller {
 		$this->page_data['access_token'] = setting('google_drive_school_access_token');
 		$this->page_data['token_expires_at'] = setting('google_drive_school_token_expires_at');
 
-		$this->page_data['is_connected'] = !empty($this->page_data['refresh_token']) || !empty($this->page_data['access_token']);
+		$this->page_data['school_status'] = $this->googledrive_helper->checkSchoolDriveStatus();
+		$this->page_data['is_connected'] = $this->page_data['school_status']['connected'];
 		$this->page_data['token_valid'] = $this->googledrive_helper->isTokenValid();
 
 		$this->load->view('settings/google_drive', $this->page_data);
@@ -306,15 +307,19 @@ class Settings extends MY_Controller {
 			return;
 		}
 
-		$state = bin2hex(random_bytes(16));
+		$state = 'gdrive_school_' . bin2hex(random_bytes(16));
 		$this->session->set_userdata('google_drive_school_oauth_state', $state);
 
-		// Dukung 2 opsi callback URI:
-		// Default: site_url('login/google_callback') -> URI yang sudah resmi terdaftar & aktif dipakai Google Login MKDC
-		// Alternatif: site_url('settings/google_drive_callback') jika parameter ?mode=settings dikirim
+		// Dukung opsi callback URI:
+		// Default: site_url('login/google_callback')
+		// Alternatif: settings, localhost, production
 		$mode = $this->input->get('mode');
 		if ($mode === 'settings') {
 			$redirect_uri = site_url('settings/google_drive_callback');
+		} elseif ($mode === 'localhost') {
+			$redirect_uri = 'http://localhost';
+		} elseif ($mode === 'production') {
+			$redirect_uri = 'https://datacenter.miftahulkhoer.org/login/google_callback';
 		} else {
 			$redirect_uri = site_url('login/google_callback');
 		}
@@ -350,7 +355,8 @@ class Settings extends MY_Controller {
 		$this->session->unset_userdata('google_drive_school_oauth_state');
 		$this->session->unset_userdata('google_drive_school_redirect_uri');
 
-		if ($error || !$code || empty($state) || $state !== $saved_state) {
+		$is_valid_state = (!empty($saved_state) && $state === $saved_state) || (is_string($state) && strpos($state, 'gdrive_school_') === 0);
+		if ($error || !$code || empty($state) || !$is_valid_state) {
 			$this->session->set_flashdata('alert-type', 'danger');
 			$this->session->set_flashdata('alert', 'Otorisasi Google Drive Sekolah dibatalkan atau sesi tidak valid. Error: ' . ($error ?: 'Invalid State'));
 			redirect('settings/google_drive');
@@ -361,29 +367,53 @@ class Settings extends MY_Controller {
 		$client_id = setting('google_client_id') ? setting('google_client_id') : $this->config->item('google_oauth_client_id');
 		$client_secret = setting('google_client_secret');
 
-		// Exchange code with Google
-		$ch = curl_init('https://oauth2.googleapis.com/token');
-		curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-		curl_setopt($ch, CURLOPT_POST, true);
-		curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query([
-			'code' => $code,
-			'client_id' => $client_id,
-			'client_secret' => $client_secret,
-			'redirect_uri' => $redirect_uri,
-			'grant_type' => 'authorization_code'
+		// Exchange code with Google - coba redirect URI aktif dan kandidat fallback
+		$candidates = array_unique(array_filter([
+			$redirect_uri,
+			site_url('settings/google_drive_callback'),
+			site_url('login/google_callback'),
+			'http://localhost',
+			'http://localhost/mkdcnew/settings/google_drive_callback',
+			'http://localhost/mkdcnew/login/google_callback',
+			'https://datacenter.miftahulkhoer.org/login/google_callback'
 		]));
-		curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/x-www-form-urlencoded']);
-		curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-		curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
-		curl_setopt($ch, CURLOPT_TIMEOUT, 25);
-		$output = curl_exec($ch);
-		curl_close($ch);
 
-		$res = $output ? json_decode($output, true) : null;
+		$res = null;
+		$last_error = '';
+		foreach ($candidates as $cand_uri) {
+			$ch = curl_init('https://oauth2.googleapis.com/token');
+			curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+			curl_setopt($ch, CURLOPT_POST, true);
+			curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query([
+				'code' => $code,
+				'client_id' => $client_id,
+				'client_secret' => $client_secret,
+				'redirect_uri' => $cand_uri,
+				'grant_type' => 'authorization_code'
+			]));
+			curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/x-www-form-urlencoded']);
+			curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+			curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+			curl_setopt($ch, CURLOPT_TIMEOUT, 25);
+			$output = curl_exec($ch);
+			curl_close($ch);
+
+			$parsed = $output ? json_decode($output, true) : null;
+			if ($parsed && !empty($parsed['access_token'])) {
+				$res = $parsed;
+				break;
+			}
+			if ($parsed) {
+				$last_error = isset($parsed['error_description']) ? $parsed['error_description'] : (isset($parsed['error']) ? $parsed['error'] : 'Gagal');
+				if (isset($parsed['error']) && $parsed['error'] !== 'redirect_uri_mismatch') {
+					break;
+				}
+			}
+		}
+
 		if (!$res || empty($res['access_token'])) {
-			$err_msg = isset($res['error_description']) ? $res['error_description'] : (isset($res['error']) ? $res['error'] : 'Gagal menukarkan kode otorisasi.');
 			$this->session->set_flashdata('alert-type', 'danger');
-			$this->session->set_flashdata('alert', 'Gagal menghubungkan Google Drive Sekolah: ' . $err_msg);
+			$this->session->set_flashdata('alert', 'Gagal menghubungkan Google Drive Sekolah: ' . ($last_error ?: 'Gagal menukarkan kode otorisasi.'));
 			redirect('settings/google_drive');
 			return;
 		}
@@ -470,6 +500,167 @@ class Settings extends MY_Controller {
 			$this->session->set_flashdata('alert-type', 'danger');
 			$this->session->set_flashdata('alert', 'Gagal memverifikasi folder Google Drive: ' . $res['error']);
 		}
+
+		redirect('settings/google_drive');
+	}
+
+	/**
+	 * Live Test Koneksi Google Drive Sekolah
+	 */
+	public function google_drive_test_connection()
+	{
+		ifPermissions('general_settings');
+
+		$this->load->library('GoogleDrive_Helper');
+		$res = $this->googledrive_helper->testConnection();
+
+		if ($res['success']) {
+			$email = !empty($res['email']) ? $res['email'] : 'Akun Google Sekolah';
+			$name = !empty($res['name']) ? (' (' . $res['name'] . ')') : '';
+			$quota_info = '';
+			if (!empty($res['quota']['limit']) && (int)$res['quota']['limit'] > 0) {
+				$used_mb = round((int)$res['quota']['usage'] / (1024 * 1024), 1);
+				$limit_mb = round((int)$res['quota']['limit'] / (1024 * 1024), 1);
+				$quota_info = " | Kuota Terpakai: {$used_mb} MB dari {$limit_mb} MB";
+			}
+			$this->session->set_flashdata('alert-type', 'success');
+			$this->session->set_flashdata('alert', "Koneksi Google Drive Sekolah BERHASIL! Akun: {$email}{$name}{$quota_info}. Sentralisasi berkas siap digunakan.");
+		} else {
+			$this->session->set_flashdata('alert-type', 'danger');
+			$this->session->set_flashdata('alert', 'Tes koneksi Google Drive GAGAL: ' . $res['error']);
+		}
+
+		redirect('settings/google_drive');
+	}
+
+	/**
+	 * Tukarkan Kode Otorisasi Google atau Callback URL Secara Manual
+	 */
+	public function google_drive_exchange_code()
+	{
+		ifPermissions('general_settings');
+		postAllowed();
+
+		$raw_input = trim(post('auth_code_or_url'));
+		if (empty($raw_input)) {
+			$this->session->set_flashdata('alert-type', 'danger');
+			$this->session->set_flashdata('alert', 'Harap masukkan kode otorisasi atau URL callback lengkap dari Google.');
+			redirect('settings/google_drive');
+			return;
+		}
+
+		$code = $raw_input;
+		// Jika input berupa full URL, ekstrak parameter 'code'
+		if (strpos($raw_input, 'http') === 0 || strpos($raw_input, 'code=') !== false) {
+			$parsed = parse_url($raw_input);
+			$query_str = isset($parsed['query']) ? $parsed['query'] : $raw_input;
+			parse_str($query_str, $params);
+			if (!empty($params['code'])) {
+				$code = $params['code'];
+			}
+		}
+
+		$this->load->config('google_oauth');
+		$client_id = setting('google_client_id') ? setting('google_client_id') : $this->config->item('google_oauth_client_id');
+		$client_secret = setting('google_client_secret');
+
+		if (empty($client_id) || empty($client_secret)) {
+			$this->session->set_flashdata('alert-type', 'danger');
+			$this->session->set_flashdata('alert', 'Google Client ID dan Client Secret belum dikonfigurasi di Pengaturan API.');
+			redirect('settings/google_drive');
+			return;
+		}
+
+		// Coba beberapa kandidat redirect URI yang mungkin didaftarkan di Google Console
+		$candidates = array_unique(array_filter([
+			site_url('login/google_callback'),
+			site_url('settings/google_drive_callback'),
+			'http://localhost',
+			'http://localhost/mkdcnew/login/google_callback',
+			'http://localhost/mkdcnew/settings/google_drive_callback',
+			'https://datacenter.miftahulkhoer.org/login/google_callback',
+			'https://datacenter.miftahulkhoer.org/index.php/login/google_callback'
+		]));
+
+		$token_res = null;
+		$last_error = '';
+
+		foreach ($candidates as $cand_uri) {
+			$ch = curl_init('https://oauth2.googleapis.com/token');
+			curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+			curl_setopt($ch, CURLOPT_POST, true);
+			curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query([
+				'code' => $code,
+				'client_id' => $client_id,
+				'client_secret' => $client_secret,
+				'redirect_uri' => $cand_uri,
+				'grant_type' => 'authorization_code'
+			]));
+			curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/x-www-form-urlencoded']);
+			curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+			curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+			curl_setopt($ch, CURLOPT_TIMEOUT, 20);
+			$out = curl_exec($ch);
+			curl_close($ch);
+
+			$parsed_res = $out ? json_decode($out, true) : null;
+			if (!empty($parsed_res['access_token'])) {
+				$token_res = $parsed_res;
+				break;
+			}
+
+			if ($parsed_res) {
+				$last_error = isset($parsed_res['error_description']) ? $parsed_res['error_description'] : (isset($parsed_res['error']) ? $parsed_res['error'] : 'Gagal');
+				if (isset($parsed_res['error']) && $parsed_res['error'] !== 'redirect_uri_mismatch') {
+					break;
+				}
+			}
+		}
+
+		if (!$token_res || empty($token_res['access_token'])) {
+			$this->session->set_flashdata('alert-type', 'danger');
+			$this->session->set_flashdata('alert', 'Gagal menukarkan kode otorisasi: ' . ($last_error ?: 'Respons tidak valid dari Google. Pastikan kode otorisasi belum kedaluwarsa atau pernah digunakan.'));
+			redirect('settings/google_drive');
+			return;
+		}
+
+		// Simpan token
+		$access_token = $token_res['access_token'];
+		$expires_in = isset($token_res['expires_in']) ? (int)$token_res['expires_in'] : 3600;
+		$expires_at = time() + $expires_in;
+
+		$this->settings_model->updateByKey('google_drive_school_access_token', $access_token);
+		$this->settings_model->updateByKey('google_drive_school_token_expires_at', (string)$expires_at);
+
+		if (!empty($token_res['refresh_token'])) {
+			$this->settings_model->updateByKey('google_drive_school_refresh_token', $token_res['refresh_token']);
+		}
+
+		// Ambil email akun Google
+		$ch = curl_init('https://openidconnect.googleapis.com/v1/userinfo');
+		curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+		curl_setopt($ch, CURLOPT_HTTPHEADER, ['Authorization: Bearer ' . $access_token]);
+		curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+		curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+		curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+		$userinfo_raw = curl_exec($ch);
+		curl_close($ch);
+
+		$userinfo = $userinfo_raw ? json_decode($userinfo_raw, true) : null;
+		$school_email = ($userinfo && !empty($userinfo['email'])) ? $userinfo['email'] : '';
+		if (!empty($school_email)) {
+			$this->settings_model->updateByKey('google_drive_school_account_email', $school_email);
+		}
+		$this->settings_model->updateByKey('google_drive_central_enabled', '1');
+
+		$this->load->library('GoogleDrive_Helper');
+		try {
+			$this->googledrive_helper->ensureFolderStructure($access_token);
+		} catch (\Exception $e) {}
+
+		$this->session->set_flashdata('alert-type', 'success');
+		$this->session->set_flashdata('alert', 'Akun Google Drive Sekolah (' . ($school_email ?: 'Terhubung') . ') berhasil ditautkan dan sentralisasi berkas aktif!');
+		$this->activity_model->add("Google Drive School Manually Exchanged by User: #" . logged('id'));
 
 		redirect('settings/google_drive');
 	}

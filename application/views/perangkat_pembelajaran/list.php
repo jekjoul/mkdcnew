@@ -41,6 +41,35 @@
             </div>
         </div>
         <div class="card-body">
+            <?php 
+                $ci =& get_instance();
+                $ci->load->library('GoogleDrive_Helper');
+                $is_central_active = $ci->googledrive_helper->isCentralEnabled();
+                $drive_status = $ci->googledrive_helper->checkSchoolDriveStatus();
+            ?>
+            <?php if ($is_central_active): ?>
+                <div class="alert <?php echo $drive_status['connected'] ? 'alert-success border-success-subtle bg-success-50' : 'alert-danger border-danger-subtle bg-danger-50'; ?> d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 radius-8 p-12" role="alert">
+                    <div class="d-flex align-items-center gap-2">
+                        <iconify-icon icon="<?php echo $drive_status['connected'] ? 'solar:cloud-check-bold' : 'solar:shield-warning-bold'; ?>" class="text-2xl <?php echo $drive_status['connected'] ? 'text-success-600' : 'text-danger-600'; ?>"></iconify-icon>
+                        <div>
+                            <span class="fw-bold text-xs">Penyimpanan Terpusat Google Drive Sekolah:</span>
+                            <span class="badge <?php echo $drive_status['badge_class']; ?> text-white ms-1"><?php echo $drive_status['badge_text']; ?></span>
+                            <?php if ($drive_status['connected'] && !empty($drive_status['email'])): ?>
+                                <span class="text-xs text-secondary-light ms-1 d-block d-md-inline">• Akun: <code><?php echo html_escape($drive_status['email']); ?></code> (Folder: <em>Datacenter Jangan dihapus</em>)</span>
+                            <?php elseif (!$drive_status['connected']): ?>
+                                <span class="text-xs text-danger-main ms-1 d-block d-md-inline">• Akun Google Drive Sekolah belum dihubungkan oleh Administrator.</span>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                    <?php if (hasPermissions('general_settings')): ?>
+                        <a href="<?php echo site_url('settings/google_drive'); ?>" class="btn btn-xs btn-outline-primary radius-6 px-12 py-6 text-2xs fw-bold">
+                            <iconify-icon icon="solar:settings-minimalistic-bold" class="align-middle me-1"></iconify-icon>
+                            Kelola Drive Sekolah
+                        </a>
+                    <?php endif; ?>
+                </div>
+            <?php endif; ?>
+
             <!-- TAMPILAN DESKTOP (Tabel) -->
             <div class="table-responsive d-none d-md-block">
                 <table class="table bordered-table" id="dataTable">

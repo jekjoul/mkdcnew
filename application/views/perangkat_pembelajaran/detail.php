@@ -97,7 +97,7 @@ $CI =& get_instance();
 $CI->load->library('GoogleDrive_Helper');
 $is_central = $CI->googledrive_helper->isCentralEnabled();
 $is_school_connected = $CI->googledrive_helper->isSchoolConnected();
-$is_google_connected = $CI->googledrive_helper->isTokenValid();
+$is_google_connected = $is_central ? $is_school_connected : $CI->googledrive_helper->isTokenValid();
 $token_remaining = $CI->googledrive_helper->getTokenRemainingSeconds();
 $school_email = setting('google_drive_school_account_email');
 $drive_disabled_msg = $is_central 
@@ -106,18 +106,18 @@ $drive_disabled_msg = $is_central
 ?>
 
     <?php if ($is_central): ?>
-        <?php if ($is_google_connected): ?>
+        <?php if ($is_school_connected): ?>
             <div class="alert alert-success bg-success-50 border-success-200 radius-8 p-12 mb-24 d-flex flex-wrap flex-md-nowrap align-items-center justify-content-between gap-2" role="alert">
                 <div class="d-flex align-items-center gap-2 text-xs text-success-900">
                     <iconify-icon icon="solar:cloud-check-bold" class="text-xl text-success-600 flex-shrink-0"></iconify-icon>
                     <span><strong>Google Drive Sekolah Terpusat Aktif:</strong> Berkas perangkat dan dokumen AI otomatis tersimpan ke Google Drive Sekolah<?php echo !empty($school_email) ? ' (<code>' . html_escape($school_email) . '</code>)' : ''; ?> dalam folder <em>Datacenter Jangan dihapus</em>. Anda dapat mengunggah, membuat dokumen AI, serta mengedit langsung menggunakan akun Google masing-masing tanpa batasan sesi Google login.</span>
                 </div>
-                <span class="badge bg-success-600 text-white radius-4 px-8 py-4 text-2xs fw-semibold flex-shrink-0 text-nowrap">Drive Sekolah Aktif</span>
+                <span class="badge bg-success-600 text-white radius-4 px-8 py-4 text-2xs fw-semibold flex-shrink-0 text-nowrap">Drive Sekolah Terhubung</span>
             </div>
         <?php else: ?>
-            <div class="alert alert-warning bg-warning-50 border-warning-200 radius-8 p-12 mb-24 d-flex flex-wrap flex-md-nowrap align-items-center justify-content-between gap-3" role="alert">
-                <div class="d-flex align-items-center gap-2 text-xs text-warning-900">
-                    <iconify-icon icon="solar:shield-warning-bold" class="text-xl text-warning-600 flex-shrink-0"></iconify-icon>
+            <div class="alert alert-danger bg-danger-50 border-danger-200 radius-8 p-12 mb-24 d-flex flex-wrap flex-md-nowrap align-items-center justify-content-between gap-3" role="alert">
+                <div class="d-flex align-items-center gap-2 text-xs text-danger-900">
+                    <iconify-icon icon="solar:shield-warning-bold" class="text-xl text-danger-600 flex-shrink-0"></iconify-icon>
                     <span><strong>Google Drive Sekolah Belum Terhubung:</strong> Penyimpanan berkas terpusat aktif, namun akun Google Drive Sekolah belum dihubungkan oleh Administrator. Harap hubungi Administrator untuk menghubungkan akun di menu Pengaturan Sistem agar fitur unggah dan generate AI dapat digunakan.</span>
                 </div>
                 <?php if (hasPermissions('general_settings')): ?>

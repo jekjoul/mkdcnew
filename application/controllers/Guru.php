@@ -1666,10 +1666,18 @@ class Guru extends MY_Controller
             'kecamatan' => $this->wilayahName('reg_kecamatan', 'id_kec', post('kecamatan'), post('kecamatan')),
             'kelurahan_desa' => $this->wilayahName('reg_kelurahan', 'id_kel', post('kelurahan_desa'), post('kelurahan_desa')),
             'status_keaktifan' => $ptk->status_keaktifan,
-            'nama_bank' => post('nama_bank') !== null ? trim(post('nama_bank')) : null,
-            'nomor_rekening' => post('nomor_rekening') !== null ? trim(post('nomor_rekening')) : null,
-            'atas_nama' => post('atas_nama') !== null ? trim(post('atas_nama')) : null,
         ];
+
+        $rekening_data = [
+            'nama_bank'      => post('nama_bank') !== null ? trim((string) post('nama_bank')) : null,
+            'nomor_rekening' => post('nomor_rekening') !== null ? trim((string) post('nomor_rekening')) : null,
+            'atas_nama'      => post('atas_nama') !== null ? trim((string) post('atas_nama')) : null,
+        ];
+
+        $ptk_fields = $this->db->list_fields('ptk');
+        if (in_array('nama_bank', $ptk_fields)) $data['nama_bank'] = $rekening_data['nama_bank'];
+        if (in_array('nomor_rekening', $ptk_fields)) $data['nomor_rekening'] = $rekening_data['nomor_rekening'];
+        if (in_array('atas_nama', $ptk_fields)) $data['atas_nama'] = $rekening_data['atas_nama'];
 
         $password = post('password');
         if ($password) {
@@ -1682,14 +1690,9 @@ class Guru extends MY_Controller
         // Sinkronkan ke tabel gaji_ptk_setting jika ada
         if ($this->db->table_exists('gaji_ptk_setting')) {
             $gaji_setting = $this->db->get_where('gaji_ptk_setting', ['id_ptk' => $ptk->id_ptk])->row();
-            $rekening_data = [
-                'nama_bank'      => $data['nama_bank'],
-                'nomor_rekening' => $data['nomor_rekening'],
-                'atas_nama'      => $data['atas_nama'],
-            ];
             if ($gaji_setting) {
                 $this->db->where('id_ptk', $ptk->id_ptk)->update('gaji_ptk_setting', $rekening_data);
-            } else if (!empty($data['nomor_rekening']) || !empty($data['nama_bank'])) {
+            } else if (!empty($rekening_data['nomor_rekening']) || !empty($rekening_data['nama_bank']) || !empty($rekening_data['atas_nama'])) {
                 $rekening_data['id_ptk'] = $ptk->id_ptk;
                 $this->db->insert('gaji_ptk_setting', $rekening_data);
             }
