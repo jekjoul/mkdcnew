@@ -17,7 +17,8 @@ class Login extends CI_Controller {
 			die('Database is not configured');
 		}
 
-		if(is_logged()){
+		$current_method = $this->router->fetch_method();
+		if(is_logged() && $current_method !== 'google_callback' && $current_method !== 'logout'){
 			redirect('dashboard','refresh');
 		}
 
@@ -117,6 +118,11 @@ class Login extends CI_Controller {
 			$this->session->set_flashdata('alert-type', 'success');
 			$this->session->set_flashdata('alert', 'Akun Google Drive Sekolah (' . ($email ?: 'Terhubung') . ') berhasil ditautkan dan sentralisasi berkas aktif!');
 			redirect('settings/google_drive');
+			return;
+		}
+
+		if (is_logged()) {
+			redirect('dashboard', 'refresh');
 			return;
 		}
 
@@ -419,10 +425,21 @@ class Login extends CI_Controller {
 		$candidates[] = site_url('login/google_callback');
 		$candidates[] = site_url('settings/google_drive_callback');
 		$candidates[] = 'http://localhost';
+		$candidates[] = 'http://localhost/';
+		$candidates[] = 'https://localhost';
+		$candidates[] = 'https://localhost/';
+		$candidates[] = 'http://localhost/mkdc_new_draft/login/google_callback';
+		$candidates[] = 'https://localhost/mkdc_new_draft/login/google_callback';
+		$candidates[] = 'http://localhost/mkdc_new_draft/settings/google_drive_callback';
+		$candidates[] = 'https://localhost/mkdc_new_draft/settings/google_drive_callback';
 		$candidates[] = 'http://localhost/mkdcnew/login/google_callback';
 		$candidates[] = 'http://localhost/mkdcnew/settings/google_drive_callback';
+		$candidates[] = 'https://datacenter.miftahulkhoer.org';
+		$candidates[] = 'https://datacenter.miftahulkhoer.org/';
 		$candidates[] = 'https://datacenter.miftahulkhoer.org/login/google_callback';
 		$candidates[] = 'https://datacenter.miftahulkhoer.org/index.php/login/google_callback';
+		$candidates[] = 'https://datacenter.miftahulkhoer.org/settings/google_drive_callback';
+		$candidates[] = 'https://datacenter.miftahulkhoer.org/index.php/settings/google_drive_callback';
 		$candidates = array_unique(array_filter($candidates));
 
 		$last_res = null;

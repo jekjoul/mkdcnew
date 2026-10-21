@@ -118,12 +118,17 @@ defined('BASEPATH') OR exit('No direct script access allowed'); ?>
 
                             <!-- Tombol Aksi Hubungkan / Uji Koneksi -->
                             <div class="d-flex flex-wrap gap-2 pt-2">
-                                <a href="<?php echo site_url('settings/google_drive_connect'); ?>" class="btn btn-primary btn-sm radius-6 px-3 py-2 font-semibold d-inline-flex align-items-center gap-2 shadow-xs" title="Hubungkan menggunakan Redirect URI Login (Sudah Terdaftar di Google Console)">
+                                <a href="<?php echo site_url('settings/google_drive_connect'); ?>" class="btn btn-primary btn-sm radius-6 px-3 py-2 font-semibold d-inline-flex align-items-center gap-2 shadow-xs" title="Hubungkan menggunakan Redirect URI https://datacenter.miftahulkhoer.org">
                                     <iconify-icon icon="logos:google-icon" class="text-base"></iconify-icon>
-                                    <?php echo !empty($school_status['connected']) ? 'Hubungkan Ulang Akun Google Sekolah' : 'Hubungkan Akun Google Drive Sekolah (Utama)'; ?>
+                                    <?php echo !empty($school_status['connected']) ? 'Hubungkan Ulang (https://datacenter.miftahulkhoer.org)' : 'Hubungkan via https://datacenter.miftahulkhoer.org'; ?>
                                 </a>
 
-                                <a href="<?php echo site_url('settings/google_drive_connect?mode=localhost'); ?>" class="btn btn-outline-primary btn-sm radius-6 px-3 py-2" title="Gunakan opsi ini jika di Google Cloud Console hanya didaftarkan http://localhost">
+                                <a href="<?php echo site_url('settings/google_drive_connect?mode=production'); ?>" class="btn btn-outline-primary btn-sm radius-6 px-3 py-2" title="Gunakan jika di Google Console didaftarkan https://datacenter.miftahulkhoer.org/login/google_callback">
+                                    <iconify-icon icon="solar:global-bold" class="align-middle me-1"></iconify-icon>
+                                    Hubungkan via .../login/google_callback
+                                </a>
+
+                                <a href="<?php echo site_url('settings/google_drive_connect?mode=localhost'); ?>" class="btn btn-outline-secondary btn-sm radius-6 px-3 py-2" title="Gunakan jika di Google Console didaftarkan http://localhost">
                                     <iconify-icon icon="solar:laptop-bold" class="align-middle me-1"></iconify-icon>
                                     Hubungkan via http://localhost
                                 </a>
@@ -154,10 +159,10 @@ defined('BASEPATH') OR exit('No direct script access allowed'); ?>
                                 <h6 class="mb-0 font-bold text-dark">Solusi Praktis: Tukarkan Kode / Tempel URL Callback dari Google</h6>
                             </div>
                             <p class="text-xs text-secondary-light mb-3">
-                                Jika setelah login Google Anda diarahkan ke layar error, localhost kosong, atau muncul parameter <code>?code=4/0A...</code> di address bar browser, cukup <strong>salin seluruh alamat URL tersebut (atau kodenya saja)</strong> dan tempelkan pada kolom di bawah ini:
+                                Jika setelah verifikasi akun Google Anda diarahkan ke halaman utama MKDC (<code>https://datacenter.miftahulkhoer.org/?code=4/0A...</code>) atau halaman lain, cukup <strong>salin seluruh alamat URL dari address bar browser</strong> dan tempelkan di bawah ini:
                             </p>
                             <?php echo form_open('settings/google_drive_exchange_code', ['method' => 'post', 'class' => 'd-flex flex-column flex-sm-row gap-2']); ?>
-                                <input type="text" name="auth_code_or_url" class="form-control form-control-sm font-monospace text-xs" placeholder="Tempel URL lengkap (http://localhost/?code=...) atau kode otorisasi Google di sini..." required />
+                                <input type="text" name="auth_code_or_url" class="form-control form-control-sm font-monospace text-xs" placeholder="Tempel URL lengkap (https://datacenter.miftahulkhoer.org/?code=...) atau kodenya di sini..." required />
                                 <button type="submit" class="btn btn-info btn-sm text-white text-nowrap px-3 radius-6 font-semibold">
                                     <iconify-icon icon="solar:check-read-linear" class="align-middle me-1"></iconify-icon>
                                     Tukarkan Kode & Hubungkan
@@ -252,8 +257,14 @@ defined('BASEPATH') OR exit('No direct script access allowed'); ?>
                                 <iconify-icon icon="solar:copy-linear" class="align-middle"></iconify-icon> Salin
                             </button>
                         </div>
-                        <div class="text-xs text-muted mb-3">
-                            Production Server Domain: <code>https://datacenter.miftahulkhoer.org/login/google_callback</code>
+                        <div class="p-3 bg-light radius-8 border mb-3">
+                            <span class="fw-semibold text-secondary-light d-block mb-1">Daftar Redirect URI yang Didukung:</span>
+                            <ul class="mb-0 text-xs text-muted font-monospace ps-3">
+                                <li>https://datacenter.miftahulkhoer.org</li>
+                                <li>https://datacenter.miftahulkhoer.org/login/google_callback</li>
+                                <li>http://localhost</li>
+                                <li><?php echo site_url('login/google_callback'); ?></li>
+                            </ul>
                         </div>
                     </div>
 

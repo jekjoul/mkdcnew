@@ -312,16 +312,19 @@ class Settings extends MY_Controller {
 
 		// Dukung opsi callback URI:
 		// Default: site_url('login/google_callback')
-		// Alternatif: settings, localhost, production
+		// Dukung opsi callback URI:
+		// Default: https://datacenter.miftahulkhoer.org (atau opsi /login/google_callback, localhost)
 		$mode = $this->input->get('mode');
-		if ($mode === 'settings') {
-			$redirect_uri = site_url('settings/google_drive_callback');
+		if ($mode === 'production' || $mode === 'callback') {
+			$redirect_uri = 'https://datacenter.miftahulkhoer.org/login/google_callback';
 		} elseif ($mode === 'localhost') {
 			$redirect_uri = 'http://localhost';
-		} elseif ($mode === 'production') {
-			$redirect_uri = 'https://datacenter.miftahulkhoer.org/login/google_callback';
-		} else {
+		} elseif ($mode === 'settings') {
+			$redirect_uri = site_url('settings/google_drive_callback');
+		} elseif ($mode === 'local') {
 			$redirect_uri = site_url('login/google_callback');
+		} else {
+			$redirect_uri = 'https://datacenter.miftahulkhoer.org';
 		}
 		$this->session->set_userdata('google_drive_school_redirect_uri', $redirect_uri);
 
@@ -370,12 +373,24 @@ class Settings extends MY_Controller {
 		// Exchange code with Google - coba redirect URI aktif dan kandidat fallback
 		$candidates = array_unique(array_filter([
 			$redirect_uri,
+			'https://datacenter.miftahulkhoer.org',
+			'https://datacenter.miftahulkhoer.org/',
+			'https://datacenter.miftahulkhoer.org/login/google_callback',
+			'https://datacenter.miftahulkhoer.org/index.php/login/google_callback',
+			'https://datacenter.miftahulkhoer.org/settings/google_drive_callback',
+			'https://datacenter.miftahulkhoer.org/index.php/settings/google_drive_callback',
 			site_url('settings/google_drive_callback'),
 			site_url('login/google_callback'),
 			'http://localhost',
+			'http://localhost/',
+			'https://localhost',
+			'https://localhost/',
+			'http://localhost/mkdc_new_draft/settings/google_drive_callback',
+			'https://localhost/mkdc_new_draft/settings/google_drive_callback',
+			'http://localhost/mkdc_new_draft/login/google_callback',
+			'https://localhost/mkdc_new_draft/login/google_callback',
 			'http://localhost/mkdcnew/settings/google_drive_callback',
-			'http://localhost/mkdcnew/login/google_callback',
-			'https://datacenter.miftahulkhoer.org/login/google_callback'
+			'http://localhost/mkdcnew/login/google_callback'
 		]));
 
 		$res = null;
@@ -550,13 +565,18 @@ class Settings extends MY_Controller {
 		}
 
 		$code = $raw_input;
-		// Jika input berupa full URL, ekstrak parameter 'code'
+		$extracted_uri = null;
+		// Jika input berupa full URL, ekstrak parameter 'code' dan redirect_uri asal
 		if (strpos($raw_input, 'http') === 0 || strpos($raw_input, 'code=') !== false) {
 			$parsed = parse_url($raw_input);
 			$query_str = isset($parsed['query']) ? $parsed['query'] : $raw_input;
 			parse_str($query_str, $params);
 			if (!empty($params['code'])) {
 				$code = $params['code'];
+			}
+			if (!empty($parsed['scheme']) && !empty($parsed['host'])) {
+				$path = isset($parsed['path']) ? $parsed['path'] : '';
+				$extracted_uri = $parsed['scheme'] . '://' . $parsed['host'] . $path;
 			}
 		}
 
@@ -572,15 +592,33 @@ class Settings extends MY_Controller {
 		}
 
 		// Coba beberapa kandidat redirect URI yang mungkin didaftarkan di Google Console
-		$candidates = array_unique(array_filter([
+		$candidates = [];
+		if (!empty($extracted_uri)) {
+			$candidates[] = $extracted_uri;
+			$candidates[] = rtrim($extracted_uri, '/');
+			$candidates[] = rtrim($extracted_uri, '/') . '/';
+		}
+		$candidates = array_merge($candidates, [
+			'https://datacenter.miftahulkhoer.org',
+			'https://datacenter.miftahulkhoer.org/',
+			'https://datacenter.miftahulkhoer.org/login/google_callback',
+			'https://datacenter.miftahulkhoer.org/index.php/login/google_callback',
+			'https://datacenter.miftahulkhoer.org/settings/google_drive_callback',
+			'https://datacenter.miftahulkhoer.org/index.php/settings/google_drive_callback',
 			site_url('login/google_callback'),
 			site_url('settings/google_drive_callback'),
 			'http://localhost',
+			'http://localhost/',
+			'https://localhost',
+			'https://localhost/',
+			'http://localhost/mkdc_new_draft/login/google_callback',
+			'https://localhost/mkdc_new_draft/login/google_callback',
+			'http://localhost/mkdc_new_draft/settings/google_drive_callback',
+			'https://localhost/mkdc_new_draft/settings/google_drive_callback',
 			'http://localhost/mkdcnew/login/google_callback',
-			'http://localhost/mkdcnew/settings/google_drive_callback',
-			'https://datacenter.miftahulkhoer.org/login/google_callback',
-			'https://datacenter.miftahulkhoer.org/index.php/login/google_callback'
-		]));
+			'http://localhost/mkdcnew/settings/google_drive_callback'
+		]);
+		$candidates = array_unique(array_filter($candidates));
 
 		$token_res = null;
 		$last_error = '';
