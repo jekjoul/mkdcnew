@@ -360,6 +360,8 @@ $drive_disabled_msg = $is_central
                                                              <button type="button" 
                                                                  data-field="<?php echo html_escape($field) ?>"
                                                                  data-label="<?php echo html_escape($cfg['label']) ?>"
+                                                                 data-bs-toggle="modal"
+                                                                 data-bs-target="#modalAiGenerateConfig"
                                                                  class="btn btn-sm btn-success-100 text-success-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1 btn-trigger-ai-modal">
                                                                  <iconify-icon icon="logos:google-gemini" class="align-middle"></iconify-icon>
                                                                  Generate via AI
@@ -501,6 +503,8 @@ $drive_disabled_msg = $is_central
                                                         <button type="button" 
                                                             data-field="<?php echo html_escape($field) ?>"
                                                             data-label="<?php echo html_escape($cfg['label']) ?>"
+                                                            data-bs-toggle="modal"
+                                                            data-bs-target="#modalAiGenerateConfig"
                                                             class="btn btn-sm btn-success-100 text-success-600 radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 w-100 btn-trigger-ai-modal">
                                                             <iconify-icon icon="logos:google-gemini" class="align-middle"></iconify-icon>
                                                             Generate via AI
@@ -1246,6 +1250,130 @@ $drive_disabled_msg = $is_central
     </div>
 <?php endif; ?>
 
+<!-- Modal Preview Document Google Drive -->
+<div class="modal fade" id="modalPreviewDoc" tabindex="-1" aria-labelledby="previewDocTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content radius-16 border-0 shadow-lg">
+            <div class="modal-header border-bottom bg-light px-24 py-16">
+                <h6 class="modal-title fw-semibold text-primary-light" id="previewDocTitle">Pratinjau Dokumen</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-24" id="preview-doc-body">
+                <!-- Ajax content loads here -->
+            </div>
+            <div class="modal-footer border-top bg-light px-24 py-16">
+                <button type="button" class="btn btn-secondary radius-8 px-20 py-10" data-bs-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Konfigurasi AI Dokumen Pembelajaran (Default Prompt & Custom Prompt) -->
+<div class="modal fade" id="modalAiGenerateConfig" tabindex="-1" aria-labelledby="aiConfigTitle" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content radius-16 border-0 shadow-lg">
+            <div class="modal-header border-bottom bg-light px-24 py-16 d-flex align-items-center justify-content-between">
+                <div>
+                    <h6 class="modal-title fw-bold text-primary-light d-flex align-items-center gap-2 mb-1" id="aiConfigTitle">
+                        <iconify-icon icon="logos:google-gemini" class="align-middle"></iconify-icon>
+                        Konfigurasi AI Dokumen
+                    </h6>
+                    <div class="text-xs text-secondary-light">
+                        <span class="badge bg-primary-50 text-primary-700 border border-primary-200 radius-4 px-6 py-2 fw-semibold">
+                            <?php echo html_escape($item->nama_mapel); ?>
+                        </span>
+                        <span class="ms-1">Tingkat: <strong><?php echo html_escape($item->nama_tingkat); ?></strong></span>
+                        <span class="mx-1">•</span>
+                        <span>Semester: <strong><?php echo html_escape($item->semester); ?></strong></span>
+                        <span class="mx-1">•</span>
+                        <span>Kurikulum: <strong><?php echo html_escape(isset($item->kurikulum) ? $item->kurikulum : 'Kurikulum Merdeka'); ?></strong></span>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <?php echo form_open($generate_berkas_ai_url, ['id' => 'formAiGenerate']); ?>
+            <input type="hidden" name="field" id="ai-field-input" value="">
+            <span id="aiConfigDocLabel" class="d-none"></span>
+
+            <div class="modal-body p-24">
+                
+                <!-- Section Khusus Kisi-kisi (Muncul otomatis jika kisi_sts / kisi_sas) -->
+                <div id="kisi-parameters-section" class="d-none mb-20 p-16 bg-neutral-50 radius-12 border">
+                    <div id="kisi-ats-hint" class="alert alert-info py-10 px-16 text-xs mb-16 radius-8 d-flex align-items-center gap-2">
+                        <iconify-icon icon="solar:info-circle-bold" class="text-lg flex-shrink-0 text-info-600"></iconify-icon>
+                        <span><strong>Cakupan Asesmen Tengah Semester (ATS):</strong> AI otomatis membatasi materi pada <strong>setengah (50%) materi bab pertama</strong> semester ini.</span>
+                    </div>
+                    <div id="kisi-sas-hint" class="alert alert-success py-10 px-16 text-xs mb-16 radius-8 d-flex align-items-center gap-2 d-none">
+                        <iconify-icon icon="solar:check-circle-bold" class="text-lg flex-shrink-0 text-success-600"></iconify-icon>
+                        <span><strong>Cakupan Asesmen Akhir Semester (AAS):</strong> AI menyusun kisi-kisi penulisan soal yang mencakup <strong>seluruh materi semester</strong> secara komprehensif.</span>
+                    </div>
+
+                    <div class="mb-12">
+                        <label class="form-label text-xs fw-semibold text-secondary-light">Bentuk Soal</label>
+                        <select name="bentuk_soal" id="kisi-bentuk-soal" class="form-select radius-8 text-xs">
+                            <option value="Pilihan Ganda &amp; Essai">Pilihan Ganda &amp; Essai</option>
+                            <option value="Pilihan Ganda">Pilihan Ganda</option>
+                            <option value="Essai">Essai</option>
+                        </select>
+                    </div>
+
+                    <div class="row gy-3 mb-12">
+                        <div class="col-6" id="form-group-pg">
+                            <label class="form-label text-xs fw-semibold text-secondary-light">Jumlah Soal PG</label>
+                            <input type="number" name="jumlah_pg" id="kisi-jumlah-pg" value="20" min="0" max="100" class="form-control radius-8 text-xs">
+                        </div>
+                        <div class="col-6" id="form-group-essai">
+                            <label class="form-label text-xs fw-semibold text-secondary-light">Jumlah Soal Essai</label>
+                            <input type="number" name="jumlah_essai" id="kisi-jumlah-essai" value="5" min="0" max="100" class="form-control radius-8 text-xs">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="form-label text-xs fw-semibold text-secondary-light">Alokasi Waktu (Menit)</label>
+                        <input type="number" name="alokasi_waktu" id="kisi-alokasi-waktu" value="90" min="10" max="300" class="form-control radius-8 text-xs">
+                    </div>
+                </div>
+
+                <!-- Bagian 1: Prompt Default Sistem (Read-Only) -->
+                <div class="mb-20">
+                    <div class="d-flex align-items-center justify-content-between mb-8">
+                        <label class="form-label text-xs fw-bold text-secondary-light mb-0 d-inline-flex align-items-center gap-1">
+                            <iconify-icon icon="solar:document-text-bold" class="text-primary-600 text-sm"></iconify-icon>
+                            Prompt Default Sistem (Standar Kurikulum Nasional)
+                        </label>
+                        <span class="badge bg-neutral-200 text-secondary-light text-xs radius-4 px-6 py-2">Otomatis Aplikasi</span>
+                    </div>
+                    <textarea id="ai-default-prompt" class="form-control radius-8 text-xs bg-light font-monospace" rows="5" readonly style="resize: vertical; font-size: 11.5px; line-height: 1.5; color: #374151;"></textarea>
+                    <span class="text-xs text-muted mt-4 d-block">Prompt standar yang otomatis disiapkan sistem sesuai ketentuan kurikulum nasional.</span>
+                </div>
+
+                <!-- Bagian 2: Prompt Tambahan / Kustom dari Pengguna -->
+                <div class="mb-8">
+                    <div class="d-flex align-items-center justify-content-between mb-8">
+                        <label class="form-label text-xs fw-bold text-secondary-light mb-0 d-inline-flex align-items-center gap-1">
+                            <iconify-icon icon="solar:pen-new-square-bold" class="text-success-600 text-sm"></iconify-icon>
+                            Prompt Tambahan / Instruksi Khusus (Opsional)
+                        </label>
+                        <span class="badge bg-success-50 text-success-700 border border-success-200 text-xs radius-4 px-6 py-2">Personalisasi</span>
+                    </div>
+                    <textarea name="custom_prompt" id="ai-custom-prompt" class="form-control radius-8 text-xs" rows="3" placeholder="Contoh: Fokuskan materi pada logika pemrograman dasar dan pemecahan masalah. Berikan contoh kasus nyata etika bermedia sosial di lingkungan madrasah/sekolah..."></textarea>
+                    <span class="text-xs text-muted mt-4 d-block">
+                        Tambahkan instruksi spesifik di atas jika ingin menyempurnakan atau menyesuaikan dokumen agar lebih personal sesuai karakteristik kelas Anda.
+                    </span>
+                </div>
+
+            </div>
+            <div class="modal-footer border-top bg-light px-24 py-16">
+                <button type="button" class="btn btn-secondary radius-8 px-20 py-10 text-xs fw-bold" data-bs-dismiss="modal">Batal</button>
+                <button type="submit" id="btn-submit-ai-generate" class="btn btn-success radius-8 px-20 py-10 text-xs fw-bold d-inline-flex align-items-center gap-2">
+                    <iconify-icon icon="logos:google-gemini"></iconify-icon>
+                    <span>Mulai Generate Dokumen via AI</span>
+                </button>
+            </div>
+            <?php echo form_close(); ?>
+        </div>
+    </div>
+</div>
 
 <?php include viewPath('includes/footer'); ?>
 
@@ -1276,11 +1404,17 @@ $drive_disabled_msg = $is_central
         const activeTab = urlParams.get('tab');
         const hashTab = window.location.hash;
         if (activeTab === 'agenda') {
-            const agendaTabBtn = new bootstrap.Tab(document.querySelector('#agenda-tab'));
-            agendaTabBtn.show();
+            const el = document.querySelector('#agenda-tab');
+            if (el) {
+                const agendaTabBtn = new bootstrap.Tab(el);
+                agendaTabBtn.show();
+            }
         } else if (activeTab === 'modul') {
-            const modulTabBtn = new bootstrap.Tab(document.querySelector('#modul-tab'));
-            modulTabBtn.show();
+            const el = document.querySelector('#modul-tab');
+            if (el) {
+                const modulTabBtn = new bootstrap.Tab(el);
+                modulTabBtn.show();
+            }
         } else if (activeTab === 'rangkuman' || hashTab === '#tab-rangkuman') {
             const rangkumanTabEl = document.querySelector('#rangkuman-tab');
             if (rangkumanTabEl) {
@@ -1366,16 +1500,18 @@ $drive_disabled_msg = $is_central
         }
 
         // Initialize TinyMCE Rich Text Editor ala Google Docs inside modal
-        tinymce.init({
-            selector: 'textarea.tinymce-editor',
-            height: 380,
-            menubar: 'file edit view insert format tools table',
-            branding: false,
-            statusbar: true,
-            plugins: 'advlist autolink lists link image charmap preview anchor searchreplace visualblocks code fullscreen insertdatetime media table code help wordcount fontfamily fontsize blocks align forecolor backcolor',
-            toolbar: 'undo redo | blocks fontfamily fontsize | bold italic underline strikethrough | forecolor backcolor | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | table link image media | removeformat code fullscreen preview',
-            content_style: 'body { font-family:Inter,sans-serif; font-size:14px; line-height:1.6; }'
-        });
+        if (typeof tinymce !== 'undefined') {
+            tinymce.init({
+                selector: 'textarea.tinymce-editor',
+                height: 380,
+                menubar: 'file edit view insert format tools table',
+                branding: false,
+                statusbar: true,
+                plugins: 'advlist autolink lists link image charmap preview anchor searchreplace visualblocks code fullscreen insertdatetime media table code help wordcount fontfamily fontsize blocks align forecolor backcolor',
+                toolbar: 'undo redo | blocks fontfamily fontsize | bold italic underline strikethrough | forecolor backcolor | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | table link image media | removeformat code fullscreen preview',
+                content_style: 'body { font-family:Inter,sans-serif; font-size:14px; line-height:1.6; }'
+            });
+        }
 
         // Handle "Edit Agenda" button click
         $(document).on('click', '.edit-agenda-btn', function() {
@@ -1619,9 +1755,9 @@ $drive_disabled_msg = $is_central
             return "Anda adalah pakar kurikulum dan pendidik di Indonesia. Buatlah draft dokumen pembelajaran resmi yang mendalam dan komprehensif untuk mata pelajaran '" + subjectName + "', tingkat kelas '" + classLevel + "', semester '" + semesterName + "'. Gunakan kata 'murid' sebagai pengganti istilah 'peserta didik'.";
         }
 
-        $(document).on('click', '.btn-trigger-ai-modal', function() {
-            var field = $(this).data('field');
-            var label = $(this).data('label');
+        $(document).on('click', '.btn-trigger-ai-modal', function(e) {
+            var field = $(this).data('field') || $(this).attr('data-field');
+            var label = $(this).data('label') || $(this).attr('data-label') || 'Dokumen';
             
             $('#ai-field-input').val(field);
             $('#aiConfigDocLabel').text(label);
@@ -1640,11 +1776,48 @@ $drive_disabled_msg = $is_central
                 $('#kisi-parameters-section').addClass('d-none');
             }
 
-            $('#ai-default-prompt').val(getPromptDefaultByField(field));
+            if (typeof getPromptDefaultByField === 'function') {
+                $('#ai-default-prompt').val(getPromptDefaultByField(field));
+            }
             $('#ai-custom-prompt').val('');
 
-            var modalAi = new bootstrap.Modal(document.getElementById('modalAiGenerateConfig'));
-            modalAi.show();
+            var modalEl = document.getElementById('modalAiGenerateConfig');
+            if (modalEl) {
+                if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+                    var modalAi = bootstrap.Modal.getOrCreateInstance(modalEl);
+                    modalAi.show();
+                } else if (typeof $ !== 'undefined' && typeof $('#modalAiGenerateConfig').modal === 'function') {
+                    $('#modalAiGenerateConfig').modal('show');
+                }
+            }
+        });
+
+        $('#modalAiGenerateConfig').on('show.bs.modal', function(e) {
+            var btn = $(e.relatedTarget);
+            if (btn && btn.length && btn.hasClass('btn-trigger-ai-modal')) {
+                var field = btn.data('field') || btn.attr('data-field');
+                var label = btn.data('label') || btn.attr('data-label') || 'Dokumen';
+                if (field) {
+                    $('#ai-field-input').val(field);
+                    $('#aiConfigDocLabel').text(label);
+                    $('#aiConfigTitle').html('<iconify-icon icon="logos:google-gemini" class="align-middle me-1"></iconify-icon> Konfigurasi AI: ' + label);
+                    if (field === 'file_kisi_sts' || field === 'file_kisi_sas') {
+                        $('#kisi-parameters-section').removeClass('d-none');
+                        if (field === 'file_kisi_sts') {
+                            $('#kisi-ats-hint').removeClass('d-none');
+                            $('#kisi-sas-hint').addClass('d-none');
+                        } else {
+                            $('#kisi-ats-hint').addClass('d-none');
+                            $('#kisi-sas-hint').removeClass('d-none');
+                        }
+                    } else {
+                        $('#kisi-parameters-section').addClass('d-none');
+                    }
+                    if (typeof getPromptDefaultByField === 'function') {
+                        $('#ai-default-prompt').val(getPromptDefaultByField(field));
+                    }
+                }
+            }
         });
 
         // Dynamic toggle pg / essai inputs based on select box
@@ -1688,128 +1861,3 @@ $drive_disabled_msg = $is_central
 
     });
 </script>
-
-<!-- Modal Preview Document Google Drive -->
-<div class="modal fade" id="modalPreviewDoc" tabindex="-1" aria-labelledby="previewDocTitle" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
-        <div class="modal-content radius-16 border-0 shadow-lg">
-            <div class="modal-header border-bottom bg-light px-24 py-16">
-                <h6 class="modal-title fw-semibold text-primary-light" id="previewDocTitle">Pratinjau Dokumen</h6>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body p-24" id="preview-doc-body">
-                <!-- Ajax content loads here -->
-            </div>
-            <div class="modal-footer border-top bg-light px-24 py-16">
-                <button type="button" class="btn btn-secondary radius-8 px-20 py-10" data-bs-dismiss="modal">Tutup</button>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Modal Konfigurasi AI Dokumen Pembelajaran (Default Prompt & Custom Prompt) -->
-<div class="modal fade" id="modalAiGenerateConfig" tabindex="-1" aria-labelledby="aiConfigTitle" aria-hidden="true" data-bs-backdrop="static">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-        <div class="modal-content radius-16 border-0 shadow-lg">
-            <div class="modal-header border-bottom bg-light px-24 py-16 d-flex align-items-center justify-content-between">
-                <div>
-                    <h6 class="modal-title fw-bold text-primary-light d-flex align-items-center gap-2 mb-1" id="aiConfigTitle">
-                        <iconify-icon icon="logos:google-gemini" class="align-middle"></iconify-icon>
-                        Konfigurasi AI Dokumen
-                    </h6>
-                    <div class="text-xs text-secondary-light">
-                        <span class="badge bg-primary-50 text-primary-700 border border-primary-200 radius-4 px-6 py-2 fw-semibold">
-                            <?php echo html_escape($item->nama_mapel); ?>
-                        </span>
-                        <span class="ms-1">Tingkat: <strong><?php echo html_escape($item->nama_tingkat); ?></strong></span>
-                        <span class="mx-1">•</span>
-                        <span>Semester: <strong><?php echo html_escape($item->semester); ?></strong></span>
-                        <span class="mx-1">•</span>
-                        <span>Kurikulum: <strong><?php echo html_escape(isset($item->kurikulum) ? $item->kurikulum : 'Kurikulum Merdeka'); ?></strong></span>
-                    </div>
-                </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <?php echo form_open($generate_berkas_ai_url, ['id' => 'formAiGenerate']); ?>
-            <input type="hidden" name="field" id="ai-field-input" value="">
-            <span id="aiConfigDocLabel" class="d-none"></span>
-
-            <div class="modal-body p-24">
-                
-                <!-- Section Khusus Kisi-kisi (Muncul otomatis jika kisi_sts / kisi_sas) -->
-                <div id="kisi-parameters-section" class="d-none mb-20 p-16 bg-neutral-50 radius-12 border">
-                    <div id="kisi-ats-hint" class="alert alert-info py-10 px-16 text-xs mb-16 radius-8 d-flex align-items-center gap-2">
-                        <iconify-icon icon="solar:info-circle-bold" class="text-lg flex-shrink-0 text-info-600"></iconify-icon>
-                        <span><strong>Cakupan Asesmen Tengah Semester (ATS):</strong> AI otomatis membatasi materi pada <strong>setengah (50%) materi bab pertama</strong> semester ini.</span>
-                    </div>
-                    <div id="kisi-sas-hint" class="alert alert-success py-10 px-16 text-xs mb-16 radius-8 d-flex align-items-center gap-2 d-none">
-                        <iconify-icon icon="solar:check-circle-bold" class="text-lg flex-shrink-0 text-success-600"></iconify-icon>
-                        <span><strong>Cakupan Asesmen Akhir Semester (AAS):</strong> AI menyusun kisi-kisi penulisan soal yang mencakup <strong>seluruh materi semester</strong> secara komprehensif.</span>
-                    </div>
-
-                    <div class="mb-12">
-                        <label class="form-label text-xs fw-semibold text-secondary-light">Bentuk Soal</label>
-                        <select name="bentuk_soal" id="kisi-bentuk-soal" class="form-select radius-8 text-xs">
-                            <option value="Pilihan Ganda &amp; Essai">Pilihan Ganda &amp; Essai</option>
-                            <option value="Pilihan Ganda">Pilihan Ganda</option>
-                            <option value="Essai">Essai</option>
-                        </select>
-                    </div>
-
-                    <div class="row gy-3 mb-12">
-                        <div class="col-6" id="form-group-pg">
-                            <label class="form-label text-xs fw-semibold text-secondary-light">Jumlah Soal PG</label>
-                            <input type="number" name="jumlah_pg" id="kisi-jumlah-pg" value="20" min="0" max="100" class="form-control radius-8 text-xs">
-                        </div>
-                        <div class="col-6" id="form-group-essai">
-                            <label class="form-label text-xs fw-semibold text-secondary-light">Jumlah Soal Essai</label>
-                            <input type="number" name="jumlah_essai" id="kisi-jumlah-essai" value="5" min="0" max="100" class="form-control radius-8 text-xs">
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="form-label text-xs fw-semibold text-secondary-light">Alokasi Waktu (Menit)</label>
-                        <input type="number" name="alokasi_waktu" id="kisi-alokasi-waktu" value="90" min="10" max="300" class="form-control radius-8 text-xs">
-                    </div>
-                </div>
-
-                <!-- Bagian 1: Prompt Default Sistem (Read-Only) -->
-                <div class="mb-20">
-                    <div class="d-flex align-items-center justify-content-between mb-8">
-                        <label class="form-label text-xs fw-bold text-secondary-light mb-0 d-inline-flex align-items-center gap-1">
-                            <iconify-icon icon="solar:document-text-bold" class="text-primary-600 text-sm"></iconify-icon>
-                            Prompt Default Sistem (Standar Kurikulum Nasional)
-                        </label>
-                        <span class="badge bg-neutral-200 text-secondary-light text-xs radius-4 px-6 py-2">Otomatis Aplikasi</span>
-                    </div>
-                    <textarea id="ai-default-prompt" class="form-control radius-8 text-xs bg-light font-monospace" rows="5" readonly style="resize: vertical; font-size: 11.5px; line-height: 1.5; color: #374151;"></textarea>
-                    <span class="text-xs text-muted mt-4 d-block">Prompt standar yang otomatis disiapkan sistem sesuai ketentuan kurikulum nasional.</span>
-                </div>
-
-                <!-- Bagian 2: Prompt Tambahan / Kustom dari Pengguna -->
-                <div class="mb-8">
-                    <div class="d-flex align-items-center justify-content-between mb-8">
-                        <label class="form-label text-xs fw-bold text-secondary-light mb-0 d-inline-flex align-items-center gap-1">
-                            <iconify-icon icon="solar:pen-new-square-bold" class="text-success-600 text-sm"></iconify-icon>
-                            Prompt Tambahan / Instruksi Khusus (Opsional)
-                        </label>
-                        <span class="badge bg-success-50 text-success-700 border border-success-200 text-xs radius-4 px-6 py-2">Personalisasi</span>
-                    </div>
-                    <textarea name="custom_prompt" id="ai-custom-prompt" class="form-control radius-8 text-xs" rows="3" placeholder="Contoh: Fokuskan materi pada logika pemrograman dasar dan pemecahan masalah. Berikan contoh kasus nyata etika bermedia sosial di lingkungan madrasah/sekolah..."></textarea>
-                    <span class="text-xs text-muted mt-4 d-block">
-                        Tambahkan instruksi spesifik di atas jika ingin menyempurnakan atau menyesuaikan dokumen agar lebih personal sesuai karakteristik kelas Anda.
-                    </span>
-                </div>
-
-            </div>
-            <div class="modal-footer border-top bg-light px-24 py-16">
-                <button type="button" class="btn btn-secondary radius-8 px-20 py-10 text-xs fw-bold" data-bs-dismiss="modal">Batal</button>
-                <button type="submit" id="btn-submit-ai-generate" class="btn btn-success radius-8 px-20 py-10 text-xs fw-bold d-inline-flex align-items-center gap-2">
-                    <iconify-icon icon="logos:google-gemini"></iconify-icon>
-                    <span>Mulai Generate Dokumen via AI</span>
-                </button>
-            </div>
-            <?php echo form_close(); ?>
-        </div>
-    </div>
-</div>

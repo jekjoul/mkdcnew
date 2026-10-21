@@ -619,6 +619,7 @@ class Settings extends MY_Controller {
 			'http://localhost/mkdcnew/settings/google_drive_callback'
 		]);
 		$candidates = array_unique(array_filter($candidates));
+		@file_put_contents(APPPATH . 'logs/oauth_debug.log', date('[Y-m-d H:i:s] ') . "Exchange start. Code len: " . strlen($code) . " | Candidates: " . implode(' | ', $candidates) . "\n", FILE_APPEND);
 
 		$token_res = null;
 		$last_error = '';
@@ -644,11 +645,13 @@ class Settings extends MY_Controller {
 			$parsed_res = $out ? json_decode($out, true) : null;
 			if (!empty($parsed_res['access_token'])) {
 				$token_res = $parsed_res;
+				@file_put_contents(APPPATH . 'logs/oauth_debug.log', date('[Y-m-d H:i:s] ') . "SUCCESS with URI: " . $cand_uri . "\n", FILE_APPEND);
 				break;
 			}
 
 			if ($parsed_res) {
 				$last_error = isset($parsed_res['error_description']) ? $parsed_res['error_description'] : (isset($parsed_res['error']) ? $parsed_res['error'] : 'Gagal');
+				@file_put_contents(APPPATH . 'logs/oauth_debug.log', date('[Y-m-d H:i:s] ') . "URI failed: " . $cand_uri . " => " . json_encode($parsed_res) . "\n", FILE_APPEND);
 				if (isset($parsed_res['error']) && $parsed_res['error'] !== 'redirect_uri_mismatch') {
 					break;
 				}
