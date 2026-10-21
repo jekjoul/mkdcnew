@@ -45,13 +45,13 @@ defined('BASEPATH') OR exit('No direct script access allowed'); ?>
                                             <?php echo !empty($school_status['connected']) ? 'Google Drive Sekolah Berhasil Terhubung' : 'Google Drive Sekolah Belum Terhubung'; ?>
                                         </h5>
                                         <p class="mb-0 text-xs <?php echo !empty($school_status['connected']) ? 'text-success-800' : 'text-danger-800'; ?>">
-                                            <?php echo html_escape($school_status['message']); ?>
+                                            <?php echo html_escape($school_status['message'] ?? $school_status['description'] ?? ''); ?>
                                         </p>
                                     </div>
                                 </div>
                                 <div class="text-md-end">
-                                    <span class="badge <?php echo $school_status['badge_class']; ?> text-white px-3 py-2 radius-6 font-bold text-xs">
-                                        Status: <?php echo $school_status['badge_text']; ?>
+                                    <span class="badge <?php echo $school_status['badge_class'] ?? 'bg-secondary'; ?> text-white px-3 py-2 radius-6 font-bold text-xs">
+                                        Status: <?php echo $school_status['badge_text'] ?? '-'; ?>
                                     </span>
                                 </div>
                             </div>
@@ -104,7 +104,7 @@ defined('BASEPATH') OR exit('No direct script access allowed'); ?>
                                         <div>
                                             <?php if (!empty($school_status['access_token_valid'])): ?>
                                                 <span class="badge bg-success-100 text-success-800 font-semibold px-2 py-1 radius-4">
-                                                    <iconify-icon icon="solar:hourglass-bold" class="align-middle"></iconify-icon> Aktif (Sisa <?php echo $school_status['token_remaining_seconds']; ?> detik)
+                                                    <iconify-icon icon="solar:hourglass-bold" class="align-middle"></iconify-icon> Aktif (Sisa <?php echo $school_status['token_remaining_seconds'] ?? 0; ?> detik)
                                                 </span>
                                             <?php else: ?>
                                                 <span class="badge bg-warning-100 text-warning-800 font-semibold px-2 py-1 radius-4">

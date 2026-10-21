@@ -50,58 +50,80 @@ class GoogleDrive_Helper
         $has_refresh = !empty($refresh_token);
         $has_access = !empty($access_token);
         $is_expired = empty($expires_at) || ($expires_at <= time());
+        $remaining = max(0, $expires_at - time());
+        $access_token_valid = $has_access && !$is_expired;
 
         if (!$has_refresh && !$has_access) {
+            $desc = 'Akun Google Drive Sekolah belum dihubungkan. Klik tombol Hubungkan untuk mengaktifkan sentralisasi berkas.';
             return [
                 'connected' => false,
                 'status' => 'not_connected',
                 'badge_class' => 'bg-danger-600',
                 'badge_text' => 'Belum Terhubung',
-                'description' => 'Akun Google Drive Sekolah belum dihubungkan. Klik tombol Hubungkan untuk mengaktifkan sentralisasi berkas.',
+                'description' => $desc,
+                'message' => $desc,
                 'email' => $email,
                 'folder_id' => $folder_id,
                 'has_refresh' => false,
+                'has_refresh_token' => false,
+                'access_token_valid' => false,
+                'token_remaining_seconds' => 0,
                 'token_valid' => false
             ];
         }
 
         if ($has_refresh) {
+            $desc = 'Akun Google Drive Sekolah terhubung dengan otorisasi offline (auto-refresh token aktif).';
             return [
                 'connected' => true,
                 'status' => 'connected',
                 'badge_class' => 'bg-success-600',
                 'badge_text' => 'Terhubung',
-                'description' => 'Akun Google Drive Sekolah terhubung dengan otorisasi offline (auto-refresh token aktif).',
+                'description' => $desc,
+                'message' => $desc,
                 'email' => $email,
                 'folder_id' => $folder_id,
                 'has_refresh' => true,
+                'has_refresh_token' => true,
+                'access_token_valid' => $access_token_valid,
+                'token_remaining_seconds' => $remaining,
                 'token_valid' => true
             ];
         }
 
         if ($has_access && !$is_expired) {
+            $desc = 'Token akses aktif, namun refresh token belum tersimpan. Hubungkan ulang akun untuk otorisasi permanen.';
             return [
                 'connected' => true,
                 'status' => 'connected_temporary',
                 'badge_class' => 'bg-success-600',
                 'badge_text' => 'Terhubung (Sementara)',
-                'description' => 'Token akses aktif, namun refresh token belum tersimpan. Hubungkan ulang akun untuk otorisasi permanen.',
+                'description' => $desc,
+                'message' => $desc,
                 'email' => $email,
                 'folder_id' => $folder_id,
                 'has_refresh' => false,
+                'has_refresh_token' => false,
+                'access_token_valid' => true,
+                'token_remaining_seconds' => $remaining,
                 'token_valid' => true
             ];
         }
 
+        $desc = 'Token akses telah kedaluwarsa dan refresh token tidak ditemukan. Silakan hubungkan ulang akun.';
         return [
             'connected' => false,
             'status' => 'expired',
             'badge_class' => 'bg-warning-600',
             'badge_text' => 'Sesi Kedaluwarsa',
-            'description' => 'Token akses telah kedaluwarsa dan refresh token tidak ditemukan. Silakan hubungkan ulang akun.',
+            'description' => $desc,
+            'message' => $desc,
             'email' => $email,
             'folder_id' => $folder_id,
             'has_refresh' => false,
+            'has_refresh_token' => false,
+            'access_token_valid' => false,
+            'token_remaining_seconds' => 0,
             'token_valid' => false
         ];
     }
