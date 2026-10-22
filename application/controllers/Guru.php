@@ -1899,7 +1899,8 @@ class Guru extends MY_Controller
 
     private function getNilaiMapel($id_ptk)
     {
-        $this->db->select('pm.id_pembelajaran_mapel, l.nama_lembaga, l.nama_lembaga_singkat, t.nama_tingkat, r.nama_rombel, tp.tahun_pelajaran, tp.semester, m.nama_mapel, m.mapel_singkat, COUNT(DISTINCT ps.peserta_didik_id) AS jumlah_siswa, COUNT(DISTINCT ns.id_nilai_siswa) AS jumlah_dinilai');
+        $select = 'pm.id_pembelajaran_mapel, l.nama_lembaga, l.nama_lembaga_singkat, t.nama_tingkat, r.nama_rombel, tp.tahun_pelajaran, tp.semester, m.nama_mapel, m.mapel_singkat, COUNT(DISTINCT ps.peserta_didik_id) AS jumlah_siswa, COUNT(DISTINCT ns.id_nilai_siswa) AS jumlah_dinilai, (SELECT COUNT(DISTINCT rpc.id_siswa) FROM rapor_pts_capaian rpc JOIN pembelajaran_siswa ps2 ON ps2.id_pembelajaran = pm.id_pembelajaran AND ps2.peserta_didik_id = rpc.id_siswa WHERE rpc.id_pembelajaran_mapel = pm.id_pembelajaran_mapel AND rpc.capaian_kompetensi IS NOT NULL AND TRIM(rpc.capaian_kompetensi) != "") AS jumlah_deskripsi_pts';
+        $this->db->select($select, false);
         $this->db->from('pembelajaran_mapel pm');
         $this->db->join('pembelajaran p', 'p.id_pembelajaran = pm.id_pembelajaran');
         $this->db->join('lembaga l', 'l.id_lembaga = p.id_lembaga');

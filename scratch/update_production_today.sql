@@ -1,0 +1,97 @@
+-- ============================================================================
+-- SCRIPT UPDATE DATABASE PRODUCTION (SHARED HOSTING / phpMyAdmin)
+-- Tanggal: 2026-10-21
+-- Lingkup: 
+--   1. Kolom rekening bank di tabel ptk & sinkronisasi data
+--   2. Normalisasi penamaan bank ke standar perbankan nasional
+--   3. Pemisahan literasi pagi & siang (ceklis, slip, tarif)
+--   4. Sinkronisasi data historis literasi & total pengeluaran periode
+-- ============================================================================
+
+-- ----------------------------------------------------------------------------
+-- BAGIAN 1: KOLOM REKENING PADA TABEL ptk (JIKA BELUM ADA)
+-- ----------------------------------------------------------------------------
+-- Catatan: Jika kolom sudah ada, phpMyAdmin akan mengabaikan/beri pesan 'Duplicate column'
+-- MariaDB 10.2+ mendukung klausa IF NOT EXISTS:
+ALTER TABLE `ptk` 
+  ADD COLUMN IF NOT EXISTS `nama_bank` VARCHAR(50) DEFAULT NULL AFTER `status_keaktifan`,
+  ADD COLUMN IF NOT EXISTS `nomor_rekening` VARCHAR(50) DEFAULT NULL AFTER `nama_bank`,
+  ADD COLUMN IF NOT EXISTS `atas_nama` VARCHAR(100) DEFAULT NULL AFTER `nomor_rekening`;
+
+-- Sinkronkan data rekening yang pernah tersimpan di gaji_ptk_setting ke ptk:
+UPDATE `ptk` p
+JOIN `gaji_ptk_setting` g ON g.id_ptk = p.id_ptk
+SET 
+  p.nama_bank = COALESCE(NULLIF(p.nama_bank, ''), NULLIF(g.nama_bank, '')),
+  p.nomor_rekening = COALESCE(NULLIF(p.nomor_rekening, ''), NULLIF(g.nomor_rekening, '')),
+  p.atas_nama = COALESCE(NULLIF(p.atas_nama, ''), NULLIF(g.atas_nama, ''))
+WHERE (p.nama_bank IS NULL OR p.nama_bank = '')
+   OR (p.nomor_rekening IS NULL OR p.nomor_rekening = '')
+   OR (p.atas_nama IS NULL OR p.atas_nama = '');
+
+-- ----------------------------------------------------------------------------
+-- BAGIAN 2: NORMALISASI NAMA BANK SESUAI LIST PERBANKAN BARU
+-- ----------------------------------------------------------------------------
+UPDATE `ptk` 
+SET `nama_bank` = 'BSI' 
+WHERE `nama_bank` = 'Bank Syariah Indonesia (BSI)';
+
+UPDATE `gaji_ptk_setting` 
+SET `nama_bank` = 'BSI' 
+WHERE `nama_bank` = 'Bank Syariah Indonesia (BSI)';
+
+-- ----------------------------------------------------------------------------
+-- BAGIAN 3: KOLOM CEKLIS LITERASI PAGI & SIANG PADA gaji_ceklis_harian_kehadiran
+-- ----------------------------------------------------------------------------
+ALTER TABLE `gaji_ceklis_harian_kehadiran` 
+  ADD COLUMN IF NOT EXISTS `hadir_literasi_pagi` TINYINT(1) NOT NULL DEFAULT 0 AFTER `hadir_piket`,
+  ADD COLUMN IF NOT EXISTS `hadir_literasi_siang` TINYINT(1) NOT NULL DEFAULT 0 AFTER `hadir_literasi_pagi`;
+
+-- ----------------------------------------------------------------------------
+-- BAGIAN 4: KOLOM RINCIAN LITERASI PAGI & SIANG PADA gaji_slip
+-- ----------------------------------------------------------------------------
+ALTER TABLE `gaji_slip` 
+  ADD COLUMN IF NOT EXISTS `total_hari_literasi_pagi` INT(11) NOT NULL DEFAULT 0 AFTER `honor_piket`,
+  ADD COLUMN IF NOT EXISTS `rate_literasi_pagi` DECIMAL(15,2) NOT NULL DEFAULT 0.00 AFTER `total_hari_literasi_pagi`,
+  ADD COLUMN IF NOT EXISTS `honor_literasi_pagi` DECIMAL(15,2) NOT NULL DEFAULT 0.00 AFTER `rate_literasi_pagi`,
+  ADD COLUMN IF NOT EXISTS `total_hari_literasi_siang` INT(11) NOT NULL DEFAULT 0 AFTER `honor_literasi_pagi`,
+  ADD COLUMN IF NOT EXISTS `rate_literasi_siang` DECIMAL(15,2) NOT NULL DEFAULT 0.00 AFTER `total_hari_literasi_siang`,
+  ADD COLUMN IF NOT EXISTS `honor_literasi_siang` DECIMAL(15,2) NOT NULL DEFAULT 0.00 AFTER `rate_literasi_siang`;
+
+-- ----------------------------------------------------------------------------
+-- BAGIAN 5: TARIF DEFAULT LITERASI PAGI & SIANG PADA gaji_pengaturan
+-- ----------------------------------------------------------------------------
+INSERT INTO `gaji_pengaturan` (`key_name`, `value`, `keterangan`)
+VALUES 
+  ('rate_literasi_pagi_default', '7000', 'Tarif honor literasi pagi per sesi/kehadiran'),
+  ('rate_literasi_siang_default', '7000', 'Tarif honor literasi siang per sesi/kehadiran')
+ON DUPLICATE KEY UPDATE `keterangan` = VALUES(`keterangan`);
+
+-- ----------------------------------------------------------------------------
+-- BAGIAN 6: MIGRASI DATA HISTORIS LITERASI (BACKWARD COMPATIBILITY)
+-- ----------------------------------------------------------------------------
+-- Migrasi kehadiran harian: jika sebelumnya ada hadir_literasi=1, arahkan ke literasi_pagi
+UPDATE `gaji_ceklis_harian_kehadiran`
+SET `hadir_literasi_pagi` = 1
+WHERE `hadir_literasi` = 1 
+  AND `hadir_literasi_pagi` = 0 
+  AND `hadir_literasi_siang` = 0;
+
+-- Migrasi slip: jika slip lama sudah ada hitungan literasi, arahkan ke literasi_pagi
+UPDATE `gaji_slip` 
+SET 
+  `total_hari_literasi_pagi` = `total_hari_literasi`,
+  `rate_literasi_pagi`        = `rate_literasi`,
+  `honor_literasi_pagi`       = `honor_literasi`
+WHERE `total_hari_literasi` > 0 
+  AND `total_hari_literasi_pagi` = 0 
+  AND `total_hari_literasi_siang` = 0;
+
+-- ----------------------------------------------------------------------------
+-- BAGIAN 7: SINKRONISASI TOTAL PENGELUARAN PERIODE PENGGAJIAN
+-- ----------------------------------------------------------------------------
+UPDATE `gaji_periode` p
+SET p.total_pengeluaran = COALESCE(
+  (SELECT SUM(s.gaji_bersih) FROM gaji_slip s WHERE s.id_periode = p.id_periode), 
+  0
+);

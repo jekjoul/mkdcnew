@@ -227,6 +227,34 @@
     .persentase-header-info strong {
         color: #ffffff !important;
     }
+
+    /* Row styling berdasarkan status kelengkapan rapor PTS */
+    .bordered-table tbody tr.row-status-lengkap > td,
+    .bordered-table tbody tr.row-status-lengkap {
+        background-color: #e8f5e9 !important; /* Hijau muda */
+    }
+    .bordered-table tbody tr.row-status-lengkap:hover > td,
+    .bordered-table tbody tr.row-status-lengkap:hover {
+        background-color: #d4edda !important;
+    }
+
+    .bordered-table tbody tr.row-status-proses > td,
+    .bordered-table tbody tr.row-status-proses {
+        background-color: #fff9c4 !important; /* Kuning muda */
+    }
+    .bordered-table tbody tr.row-status-proses:hover > td,
+    .bordered-table tbody tr.row-status-proses:hover {
+        background-color: #fff3cd !important;
+    }
+
+    .bordered-table tbody tr.row-status-belum > td,
+    .bordered-table tbody tr.row-status-belum {
+        background-color: #ffebee !important; /* Merah muda */
+    }
+    .bordered-table tbody tr.row-status-belum:hover > td,
+    .bordered-table tbody tr.row-status-belum:hover {
+        background-color: #f8d7da !important;
+    }
 </style>
 
 <div class="dashboard-main-body">
@@ -597,7 +625,15 @@
                                 <tbody>
                                     <?php if (!empty($rekap_mapel)): ?>
                                         <?php foreach ($rekap_mapel as $idx => $m): ?>
-                                            <tr>
+                                            <?php
+                                            $row_class = 'row-status-belum';
+                                            if ($m->status === 'Lengkap') {
+                                                $row_class = 'row-status-lengkap';
+                                            } elseif ($m->status === 'Proses') {
+                                                $row_class = 'row-status-proses';
+                                            }
+                                            ?>
+                                            <tr class="<?php echo $row_class; ?>">
                                                 <td class="text-center fw-semibold text-secondary-light"><?php echo $idx + 1; ?></td>
                                                 <td>
                                                     <?php $display_mapel = !empty($m->mapel_singkat) ? $m->mapel_singkat : $m->nama_mapel; ?>
@@ -666,7 +702,7 @@
                                                         </span>
                                                     <?php else: ?>
                                                         <span class="badge bg-danger-50 text-danger-600 border border-danger-200 px-8 py-4 radius-4 text-2xs fw-bold">
-                                                            <iconify-icon icon="solar:close-circle-bold" class="me-1"></iconify-icon> Kosong
+                                                            <iconify-icon icon="solar:close-circle-bold" class="me-1"></iconify-icon> Belum
                                                         </span>
                                                     <?php endif; ?>
                                                 </td>
@@ -709,7 +745,16 @@
                                 <tbody>
                                     <?php if (!empty($rekap_siswa)): ?>
                                         <?php foreach ($rekap_siswa as $idx => $s): ?>
-                                            <tr>
+                                            <?php
+                                            if ($s->is_siap_cetak) {
+                                                $row_class_siswa = 'row-status-lengkap';
+                                            } elseif ($s->mapel_lengkap_count > 0 || $s->has_catatan_wali) {
+                                                $row_class_siswa = 'row-status-proses';
+                                            } else {
+                                                $row_class_siswa = 'row-status-belum';
+                                            }
+                                            ?>
+                                            <tr class="<?php echo $row_class_siswa; ?>">
                                                 <td class="text-center fw-semibold text-secondary-light"><?php echo $idx + 1; ?></td>
                                                 <td>
                                                     <span class="fw-bold text-neutral-800 text-sm d-block"><?php echo html_escape($s->nama_siswa); ?></span>
