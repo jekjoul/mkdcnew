@@ -734,6 +734,36 @@ class Guru extends MY_Controller
                     $data['created_at'] = date('Y-m-d H:i:s');
                     $this->db->insert('nilai_siswa', $data);
                 }
+
+                // Sinkronisasi otomatis ke Rapor PTS Capaian jika belum ada deskripsi
+                if ($nilai_harian !== null || $nilai_psts !== null) {
+                    $capaian_exist = $this->db->get_where('rapor_pts_capaian', [
+                        'id_pembelajaran' => (int) $item->id_pembelajaran,
+                        'id_pembelajaran_mapel' => (int) $id_pembelajaran_mapel,
+                        'id_siswa' => $id_siswa
+                    ])->row();
+
+                    if (!$capaian_exist || empty(trim((string)$capaian_exist->capaian_kompetensi))) {
+                        $nilai_akhir_pts = $this->hitungNilaiAkhirPTSGuru($nilai_harian, $nilai_psts, $setting);
+                        $rekomendasi_narasi = $this->generateCapaianNarasiGuru($item->nama_mapel, $nilai_akhir_pts);
+                        if (!empty($rekomendasi_narasi)) {
+                            $cap_data = [
+                                'id_pembelajaran' => (int) $item->id_pembelajaran,
+                                'id_pembelajaran_mapel' => (int) $id_pembelajaran_mapel,
+                                'id_siswa' => $id_siswa,
+                                'capaian_kompetensi' => $rekomendasi_narasi,
+                                'updated_at' => date('Y-m-d H:i:s'),
+                            ];
+                            if ($capaian_exist) {
+                                $this->db->where('id_rapor_capaian', $capaian_exist->id_rapor_capaian);
+                                $this->db->update('rapor_pts_capaian', $cap_data);
+                            } else {
+                                $cap_data['created_at'] = date('Y-m-d H:i:s');
+                                $this->db->insert('rapor_pts_capaian', $cap_data);
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -1899,7 +1929,39 @@ class Guru extends MY_Controller
 
     private function getNilaiMapel($id_ptk)
     {
-        $select = 'pm.id_pembelajaran_mapel, l.nama_lembaga, l.nama_lembaga_singkat, t.nama_tingkat, r.nama_rombel, tp.tahun_pelajaran, tp.semester, m.nama_mapel, m.mapel_singkat, COUNT(DISTINCT ps.peserta_didik_id) AS jumlah_siswa, COUNT(DISTINCT ns.id_nilai_siswa) AS jumlah_dinilai, (SELECT COUNT(DISTINCT rpc.id_siswa) FROM rapor_pts_capaian rpc JOIN pembelajaran_siswa ps2 ON ps2.id_pembelajaran = pm.id_pembelajaran AND ps2.peserta_didik_id = rpc.id_siswa WHERE rpc.id_pembelajaran_mapel = pm.id_pembelajaran_mapel AND rpc.capaian_kompetensi IS NOT NULL AND TRIM(rpc.capaian_kompetensi) != "") AS jumlah_deskripsi_pts';
+        $select = 'pm.id_pembelajaran_mapel, l.nama_lembaga, l.nama_lembaga_singkat, t.nama_tingkat, r.nama_rombel, tp.tahun_pelajaran, tp.semester, m.nama_mapel, m.mapel_singkat,
+            (
+                SELECT COUNT(DISTINCT ps1.peserta_didik_id)
+                FROM pembelajaran_siswa ps1
+                JOIN siswa s1 ON s1.id_siswa = ps1.peserta_didik_id
+                LEFT JOIN kelas_jauh_siswa kjs1 ON kjs1.id_siswa = ps1.peserta_didik_id
+                WHERE ps1.id_pembelajaran = pm.id_pembelajaran
+                  AND s1.status_keaktifan = "Aktif"
+                  AND kjs1.id_siswa IS NULL
+            ) AS jumlah_siswa,
+            (
+                SELECT COUNT(DISTINCT ns1.id_siswa)
+                FROM nilai_siswa ns1
+                JOIN pembelajaran_siswa ps2 ON ps2.id_pembelajaran = pm.id_pembelajaran AND ps2.peserta_didik_id = ns1.id_siswa
+                JOIN siswa s2 ON s2.id_siswa = ns1.id_siswa
+                LEFT JOIN kelas_jauh_siswa kjs2 ON kjs2.id_siswa = ns1.id_siswa
+                WHERE ns1.id_pembelajaran_mapel = pm.id_pembelajaran_mapel
+                  AND s2.status_keaktifan = "Aktif"
+                  AND kjs2.id_siswa IS NULL
+                  AND (ns1.nilai_harian IS NOT NULL OR ns1.nilai_psts IS NOT NULL OR ns1.nilai_rapor IS NOT NULL)
+            ) AS jumlah_dinilai,
+            (
+                SELECT COUNT(DISTINCT rpc.id_siswa)
+                FROM rapor_pts_capaian rpc
+                JOIN pembelajaran_siswa ps3 ON ps3.id_pembelajaran = pm.id_pembelajaran AND ps3.peserta_didik_id = rpc.id_siswa
+                JOIN siswa s3 ON s3.id_siswa = rpc.id_siswa
+                LEFT JOIN kelas_jauh_siswa kjs3 ON kjs3.id_siswa = rpc.id_siswa
+                WHERE rpc.id_pembelajaran_mapel = pm.id_pembelajaran_mapel
+                  AND s3.status_keaktifan = "Aktif"
+                  AND kjs3.id_siswa IS NULL
+                  AND rpc.capaian_kompetensi IS NOT NULL
+                  AND TRIM(rpc.capaian_kompetensi) != ""
+            ) AS jumlah_deskripsi_pts';
         $this->db->select($select, false);
         $this->db->from('pembelajaran_mapel pm');
         $this->db->join('pembelajaran p', 'p.id_pembelajaran = pm.id_pembelajaran');
@@ -1908,11 +1970,8 @@ class Guru extends MY_Controller
         $this->db->join('rombel r', 'r.id_rombel = p.id_rombel');
         $this->db->join('pembelajaran_tahun_pelajaran tp', 'tp.id_tahun_pelajaran = p.id_tahun_pelajaran');
         $this->db->join('mapel m', 'm.id_mapel = pm.id_mapel');
-        $this->db->join('pembelajaran_siswa ps', 'ps.id_pembelajaran = p.id_pembelajaran', 'left');
-        $this->db->join('nilai_siswa ns', 'ns.id_pembelajaran_mapel = pm.id_pembelajaran_mapel', 'left');
         $this->db->where('pm.id_ptk', (int) $id_ptk);
         $this->db->where('tp.status', 'Aktif');
-        $this->db->group_by('pm.id_pembelajaran_mapel');
         $this->db->order_by('t.tingkat_angka', 'ASC');
         $this->db->order_by('r.nama_rombel', 'ASC');
         $this->db->order_by('m.nama_mapel', 'ASC');
@@ -1949,6 +2008,7 @@ class Guru extends MY_Controller
         $this->db->from('pembelajaran_siswa ps');
         $this->db->join('siswa s', 's.id_siswa = ps.peserta_didik_id');
         $this->db->where('ps.id_pembelajaran', (int) $id_pembelajaran);
+        $this->db->where('s.status_keaktifan', 'Aktif');
 
         if (!empty($menginduk_ids)) {
             $this->db->where_not_in('s.id_siswa', $menginduk_ids);

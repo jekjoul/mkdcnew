@@ -95,13 +95,25 @@ class Nilai_siswa_model extends MY_Model
             'gelar_belakang' => $pembelajaran->gelar_belakang_wali
         ]);
 
-        // 2. Daftar Siswa Rombel
-        $siswa_list = $this->db->select('s.id_siswa, s.nama_siswa, s.nisn, s.nipd, s.jenis_kelamin')
-            ->from('pembelajaran_siswa ps')
-            ->join('siswa s', 's.id_siswa = ps.peserta_didik_id')
-            ->where('ps.id_pembelajaran', $id_pembelajaran)
-            ->order_by('s.nama_siswa', 'ASC')
-            ->get()->result();
+        // 2. Daftar Siswa Rombel (hanya siswa aktif & reguler non-menginduk)
+        $menginduk_ids = [];
+        if ($this->db->table_exists('kelas_jauh_siswa')) {
+            $q_kj = $this->db->select('id_siswa')->get('kelas_jauh_siswa');
+            if ($q_kj && $q_kj->num_rows() > 0) {
+                $menginduk_ids = array_column($q_kj->result_array(), 'id_siswa');
+            }
+        }
+
+        $this->db->select('s.id_siswa, s.nama_siswa, s.nisn, s.nipd, s.jenis_kelamin');
+        $this->db->from('pembelajaran_siswa ps');
+        $this->db->join('siswa s', 's.id_siswa = ps.peserta_didik_id');
+        $this->db->where('ps.id_pembelajaran', $id_pembelajaran);
+        $this->db->where('s.status_keaktifan', 'Aktif');
+        if (!empty($menginduk_ids)) {
+            $this->db->where_not_in('s.id_siswa', $menginduk_ids);
+        }
+        $this->db->order_by('s.nama_siswa', 'ASC');
+        $siswa_list = $this->db->get()->result();
 
         $total_siswa = count($siswa_list);
 

@@ -25,9 +25,27 @@
                     <tbody>
                         <?php foreach ($items as $row): ?>
                             <?php
-                            $jml_siswa = (int) $row->jumlah_siswa;
-                            $jml_desc  = (int) (isset($row->jumlah_deskripsi_pts) ? $row->jumlah_deskripsi_pts : 0);
+                            $jml_siswa   = (int) $row->jumlah_siswa;
+                            $jml_dinilai = (int) $row->jumlah_dinilai;
+                            $jml_desc    = (int) (isset($row->jumlah_deskripsi_pts) ? $row->jumlah_deskripsi_pts : 0);
 
+                            // Status Nilai Terisi
+                            if ($jml_siswa <= 0) {
+                                $badge_nilai_class = 'bg-neutral-100 text-neutral-600 border border-neutral-200';
+                                $label_nilai = '0 / 0';
+                            } elseif ($jml_dinilai >= $jml_siswa) {
+                                $badge_nilai_class = 'bg-success-50 text-success-700 border border-success-200';
+                                $label_nilai = $jml_dinilai . ' / ' . $jml_siswa . ' (100%)';
+                            } elseif ($jml_dinilai > 0) {
+                                $pct_nilai = round(($jml_dinilai / $jml_siswa) * 100);
+                                $badge_nilai_class = 'bg-warning-50 text-warning-700 border border-warning-200';
+                                $label_nilai = $jml_dinilai . ' / ' . $jml_siswa . ' (' . $pct_nilai . '%)';
+                            } else {
+                                $badge_nilai_class = 'bg-danger-50 text-danger-700 border border-danger-200';
+                                $label_nilai = '0 / ' . $jml_siswa . ' (0%)';
+                            }
+
+                            // Status Deskripsi Rapor PTS
                             if ($jml_siswa <= 0) {
                                 $badge_class = 'bg-neutral-100 text-neutral-600 border border-neutral-200';
                                 $icon = 'solar:info-circle-bold';
@@ -52,8 +70,8 @@
                                 <td><?php echo html_escape($row->nama_mapel) ?> </td>
                                 <td class="text-center"><?php echo $jml_siswa ?></td>
                                 <td class="text-center">
-                                    <span class="badge bg-info-50 text-info-700 border border-info-200 px-8 py-4 radius-4 text-xs fw-semibold">
-                                        <?php echo (int) $row->jumlah_dinilai ?> / <?php echo $jml_siswa ?>
+                                    <span class="badge <?php echo $badge_nilai_class; ?> px-8 py-4 radius-4 text-xs fw-semibold">
+                                        <?php echo $label_nilai; ?>
                                     </span>
                                 </td>
                                 <td class="text-center">
@@ -102,15 +120,33 @@
                     <div class="accordion custom-accordion" id="accordionNilaiSelectMobile">
                         <?php foreach ($items as $i => $row): ?>
                             <?php
-                            $jml_siswa = (int) $row->jumlah_siswa;
-                            $jml_desc  = (int) (isset($row->jumlah_deskripsi_pts) ? $row->jumlah_deskripsi_pts : 0);
+                            $jml_siswa   = (int) $row->jumlah_siswa;
+                            $jml_dinilai = (int) $row->jumlah_dinilai;
+                            $jml_desc    = (int) (isset($row->jumlah_deskripsi_pts) ? $row->jumlah_deskripsi_pts : 0);
 
+                            // Status Nilai Terisi
+                            if ($jml_siswa <= 0) {
+                                $badge_nilai_class = 'bg-neutral-100 text-neutral-600 border border-neutral-200';
+                                $label_nilai = '0 / 0';
+                            } elseif ($jml_dinilai >= $jml_siswa) {
+                                $badge_nilai_class = 'bg-success-50 text-success-700 border border-success-200';
+                                $label_nilai = $jml_dinilai . ' / ' . $jml_siswa . ' (100%)';
+                            } elseif ($jml_dinilai > 0) {
+                                $pct_nilai = round(($jml_dinilai / $jml_siswa) * 100);
+                                $badge_nilai_class = 'bg-warning-50 text-warning-700 border border-warning-200';
+                                $label_nilai = $jml_dinilai . ' / ' . $jml_siswa . ' (' . $pct_nilai . '%)';
+                            } else {
+                                $badge_nilai_class = 'bg-danger-50 text-danger-700 border border-danger-200';
+                                $label_nilai = '0 / ' . $jml_siswa . ' (0%)';
+                            }
+
+                            // Status Deskripsi Rapor PTS
                             if ($jml_siswa <= 0) {
                                 $badge_class = 'bg-neutral-100 text-neutral-600 border border-neutral-200';
                                 $icon = 'solar:info-circle-bold';
                                 $label = 'Kosong';
                                 $status_text = 'Kosong';
-                                $short_badge = 'Kosong';
+                                $short_badge = 'PTS: Kosong';
                             } elseif ($jml_desc >= $jml_siswa) {
                                 $badge_class = 'bg-success-50 text-success-700 border border-success-200';
                                 $icon = 'solar:check-circle-bold';
@@ -142,7 +178,7 @@
                                         <div class="d-flex flex-column gap-1 w-100 me-12">
                                             <div class="d-flex align-items-center justify-content-between">
                                                 <span class="text-primary-600 fw-bold"><?php echo html_escape($row->nama_mapel); ?></span>
-                                                <span class="badge bg-info-100 text-info-700 px-8 py-2 radius-4 text-xs">Nilai: <?php echo (int)$row->jumlah_dinilai; ?>/<?php echo $jml_siswa; ?></span>
+                                                <span class="badge <?php echo $badge_nilai_class; ?> px-8 py-2 radius-4 text-xs"><?php echo $label_nilai; ?></span>
                                             </div>
                                             <div class="d-flex align-items-center justify-content-between gap-12 text-xs text-secondary-light mt-4">
                                                 <span><iconify-icon icon="solar:users-group-two-rounded-linear" class="me-4"></iconify-icon><?php echo html_escape($nama_kelas); ?></span>
@@ -163,8 +199,8 @@
                                                 <span class="fw-semibold text-primary-light"><?php echo html_escape($nama_kelas); ?></span>
                                             </div>
                                             <div class="col-6 mt-8">
-                                                <span class="text-secondary-light d-block mb-2">Progres Nilai</span>
-                                                <span class="fw-semibold text-primary-light"><?php echo (int)$row->jumlah_dinilai; ?> dari <?php echo $jml_siswa; ?> Siswa</span>
+                                                <span class="text-secondary-light d-block mb-2">Nilai Terisi</span>
+                                                <span class="badge <?php echo $badge_nilai_class; ?> px-8 py-4 radius-4 text-xs fw-semibold"><?php echo $label_nilai; ?></span>
                                             </div>
                                             <div class="col-6 mt-8">
                                                 <span class="text-secondary-light d-block mb-2">Deskripsi Rapor PTS</span>

@@ -95,3 +95,39 @@ SET p.total_pengeluaran = COALESCE(
   (SELECT SUM(s.gaji_bersih) FROM gaji_slip s WHERE s.id_periode = p.id_periode), 
   0
 );
+
+-- ----------------------------------------------------------------------------
+-- BAGIAN 8: INISIALISASI CAPAIAN RAPOR PTS UNTUK NILAI SISWA YANG SUDAH TERISI
+-- ----------------------------------------------------------------------------
+-- Mengisi rapor_pts_capaian dengan narasi default capaian pembelajaran bagi siswa
+-- aktif yang sudah memiliki nilai di nilai_siswa namun belum memiliki record capaian.
+INSERT INTO `rapor_pts_capaian` (`id_pembelajaran`, `id_pembelajaran_mapel`, `id_siswa`, `capaian_kompetensi`, `created_at`, `updated_at`)
+SELECT 
+    pm.id_pembelajaran,
+    ns.id_pembelajaran_mapel,
+    ns.id_siswa,
+    CASE 
+        WHEN COALESCE(ns.nilai_rapor, ns.nilai_psts, ns.nilai_harian, 0) >= 85 THEN 
+            CONCAT('Sangat baik dalam penguasaan seluruh materi pembelajaran ', m.nama_mapel, ' dan menunjukkan pemahaman konsep yang mendalam.')
+        WHEN COALESCE(ns.nilai_rapor, ns.nilai_psts, ns.nilai_harian, 0) >= 75 THEN 
+            CONCAT('Mampu memahami materi pembelajaran ', m.nama_mapel, ' dengan baik, perlu sedikit penguatan pada latihan terapan.')
+        WHEN COALESCE(ns.nilai_rapor, ns.nilai_psts, ns.nilai_harian, 0) >= 65 THEN 
+            CONCAT('Cukup menguasai materi pokok pembelajaran ', m.nama_mapel, ', disarankan meningkatkan frekuensi latihan mandiri.')
+        ELSE 
+            CONCAT('Perlu bimbingan dan pendampingan berkelanjutan dalam menguasai konsep dasar materi ', m.nama_mapel, '.')
+    END AS capaian_kompetensi,
+    NOW(),
+    NOW()
+FROM `nilai_siswa` ns
+JOIN `pembelajaran_mapel` pm ON pm.id_pembelajaran_mapel = ns.id_pembelajaran_mapel
+JOIN `mapel` m ON m.id_mapel = pm.id_mapel
+JOIN `pembelajaran` p ON p.id_pembelajaran = pm.id_pembelajaran
+JOIN `pembelajaran_tahun_pelajaran` tp ON tp.id_tahun_pelajaran = p.id_tahun_pelajaran
+JOIN `siswa` s ON s.id_siswa = ns.id_siswa
+LEFT JOIN `kelas_jauh_siswa` kjs ON kjs.id_siswa = ns.id_siswa
+LEFT JOIN `rapor_pts_capaian` rpc ON rpc.id_pembelajaran_mapel = ns.id_pembelajaran_mapel AND rpc.id_siswa = ns.id_siswa
+WHERE tp.status = 'Aktif'
+  AND s.status_keaktifan = 'Aktif'
+  AND kjs.id_siswa IS NULL
+  AND (ns.nilai_harian IS NOT NULL OR ns.nilai_psts IS NOT NULL OR ns.nilai_rapor IS NOT NULL)
+  AND rpc.id_rapor_capaian IS NULL;
