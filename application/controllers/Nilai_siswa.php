@@ -706,10 +706,15 @@ class Nilai_siswa extends MY_Controller
     // PENGATURAN CEKLIS MAPEL RAPOR PTS (GLOBAL & PER ROMBEL)
     // ==========================================
 
+    private function ensureRaporPTSTablesExist()
+    {
+        $this->ensureTables();
+    }
+
     public function setting_mapel_rapor_pts($id_pembelajaran = 0)
     {
         ifPermissions('nilai_siswa_list');
-        $this->ensureRaporPTSTablesExist();
+        $this->ensureTables();
 
         $daftar_pembelajaran = $this->getPembelajaranListAktif();
         $id_pembelajaran = (int) $id_pembelajaran;
@@ -761,7 +766,7 @@ class Nilai_siswa extends MY_Controller
     {
         ifPermissions('nilai_siswa_list');
         postAllowed();
-        $this->ensureRaporPTSTablesExist();
+        $this->ensureTables();
 
         $scope = $this->input->post('scope');
 
@@ -828,7 +833,7 @@ class Nilai_siswa extends MY_Controller
     public function reset_setting_mapel_rapor_pts($id_pembelajaran)
     {
         ifPermissions('nilai_siswa_list');
-        $this->ensureRaporPTSTablesExist();
+        $this->ensureTables();
 
         $id_pembelajaran = (int) $id_pembelajaran;
         if ($id_pembelajaran > 0) {
