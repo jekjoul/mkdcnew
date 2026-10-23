@@ -508,26 +508,42 @@
                         </thead>
                         <tbody>
                             <?php if (!empty($ekskul)): ?>
-                                <?php $no_e = 1; foreach ($ekskul as $ek): ?>
+                                <?php 
+                                $no_e = 1; 
+                                foreach ($ekskul as $ek): 
+                                    $predikat_ekskul = trim((string)$ek->nilai);
+                                    if ($predikat_ekskul === 'Sanga') {
+                                        $predikat_ekskul = 'Sangat Baik';
+                                    }
+                                    $catatan_ekskul = trim((string)$ek->catatan);
+                                ?>
                                     <tr>
                                         <td class="text-center"><?php echo $no_e++; ?></td>
                                         <td><?php echo html_escape($ek->nama_ekskul); ?></td>
-                                        <td class="text-center" style="font-weight: bold;"><?php echo html_escape($ek->nilai ?: 'B'); ?></td>
-                                        <td style="font-size: 7.5pt;"><?php echo html_escape($ek->catatan ?: 'Aktif & Terampil'); ?></td>
+                                        <td class="text-center" style="font-weight: bold;"><?php echo html_escape($predikat_ekskul !== '' ? $predikat_ekskul : '-'); ?></td>
+                                        <td style="font-size: 7.5pt;"><?php echo html_escape($catatan_ekskul !== '' ? $catatan_ekskul : '-'); ?></td>
                                     </tr>
                                 <?php endforeach; ?>
+                                <?php if (count($ekskul) < 2): ?>
+                                    <tr>
+                                        <td class="text-center"><?php echo $no_e++; ?></td>
+                                        <td class="text-center">-</td>
+                                        <td class="text-center">-</td>
+                                        <td class="text-center">-</td>
+                                    </tr>
+                                <?php endif; ?>
                             <?php else: ?>
                                 <tr>
                                     <td class="text-center">1</td>
-                                    <td>Pramuka (Wajib)</td>
-                                    <td class="text-center" style="font-weight: bold;">A</td>
-                                    <td style="font-size: 7.5pt;">Sangat Aktif</td>
+                                    <td class="text-center">-</td>
+                                    <td class="text-center">-</td>
+                                    <td class="text-center">-</td>
                                 </tr>
                                 <tr>
                                     <td class="text-center">2</td>
-                                    <td>-</td>
                                     <td class="text-center">-</td>
-                                    <td style="font-size: 7.5pt;">-</td>
+                                    <td class="text-center">-</td>
+                                    <td class="text-center">-</td>
                                 </tr>
                             <?php endif; ?>
                         </tbody>

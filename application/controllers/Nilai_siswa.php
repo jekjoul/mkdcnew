@@ -1112,13 +1112,22 @@ class Nilai_siswa extends MY_Controller
                 ];
             }
 
-            // 2. Ekstrakurikuler Siswa (Tabel B)
-            $ekskul_rows = $this->db->select('e.nama_ekskul, es.nilai, es.catatan')
-                ->from('ekstrakurikuler_siswa es')
-                ->join('ekstrakurikuler e', 'e.id_ekskul = es.id_ekskul')
-                ->where('es.id_siswa', $siswa_id)
-                ->where('e.id_tahun_pelajaran', (int) $pembelajaran->id_tahun_pelajaran)
-                ->get()->result();
+            // 2. Ekstrakurikuler Siswa (Tabel B) - Hanya yang terdaftar sebagai anggota ekskul
+            $ekskul_rows = [];
+            if ($this->db->table_exists('ekstrakurikuler_siswa') && $this->db->table_exists('ekstrakurikuler')) {
+                $ekskul_query = $this->db->select('e.nama_ekskul, es.nilai, es.catatan')
+                    ->from('ekstrakurikuler_siswa es')
+                    ->join('ekstrakurikuler e', 'e.id_ekskul = es.id_ekskul')
+                    ->where('es.id_siswa', $siswa_id);
+                if (!empty($pembelajaran->id_tahun_pelajaran)) {
+                    $ekskul_query->group_start()
+                        ->where('e.id_tahun_pelajaran', (int) $pembelajaran->id_tahun_pelajaran)
+                        ->or_where('e.id_tahun_pelajaran IS NULL', null, false)
+                        ->or_where('e.id_tahun_pelajaran', 0)
+                        ->group_end();
+                }
+                $ekskul_rows = $ekskul_query->get()->result();
+            }
 
             // 3. Catatan & Ketidakhadiran (Tabel C & D)
             $cat_row = $this->db->get_where('rapor_pts_siswa', [

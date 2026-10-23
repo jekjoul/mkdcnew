@@ -153,3 +153,15 @@ UPDATE `pembelajaran_mapel` pm
 JOIN `mapel` m ON m.id_mapel = pm.id_mapel
 SET pm.cetak_rapor_pts = m.cetak_rapor_pts;
 
+-- ----------------------------------------------------------------------------
+-- BAGIAN 10: PERBAIKAN KOLOM NILAI EKSTRAKURIKULER SISWA
+-- ----------------------------------------------------------------------------
+-- Perlebar kolom nilai agar predikat panjang (Sangat Baik) tidak terpotong (Sanga):
+ALTER TABLE `ekstrakurikuler_siswa` 
+  MODIFY COLUMN `nilai` VARCHAR(50) NULL;
+
+UPDATE `ekstrakurikuler_siswa` 
+SET `nilai` = 'Sangat Baik' 
+WHERE `nilai` = 'Sanga';
+
+
