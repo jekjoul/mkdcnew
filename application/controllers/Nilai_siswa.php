@@ -552,6 +552,32 @@ class Nilai_siswa extends MY_Controller
                 'cetak_rapor_pts' => ['type' => 'TINYINT', 'constraint' => 1, 'default' => 1]
             ]);
         }
+
+        // Kolom sakelar cetak tanda tangan digital dan stempel di rapor_pts_setting
+        if (!$this->db->field_exists('pakai_ttd', 'rapor_pts_setting')) {
+            $this->dbforge->add_column('rapor_pts_setting', [
+                'pakai_ttd' => ['type' => 'TINYINT', 'constraint' => 1, 'default' => 1]
+            ]);
+        }
+        if (!$this->db->field_exists('pakai_stempel', 'rapor_pts_setting')) {
+            $this->dbforge->add_column('rapor_pts_setting', [
+                'pakai_stempel' => ['type' => 'TINYINT', 'constraint' => 1, 'default' => 1]
+            ]);
+        }
+
+        // Kolom ttd_digital pada PTK
+        if (!$this->db->field_exists('ttd_digital', 'ptk')) {
+            $this->dbforge->add_column('ptk', [
+                'ttd_digital' => ['type' => 'VARCHAR', 'constraint' => 255, 'null' => true]
+            ]);
+        }
+
+        // Kolom stempel pada lembaga
+        if (!$this->db->field_exists('stempel', 'lembaga')) {
+            $this->dbforge->add_column('lembaga', [
+                'stempel' => ['type' => 'VARCHAR', 'constraint' => 255, 'null' => true]
+            ]);
+        }
     }
 
     // ==========================================
@@ -670,9 +696,12 @@ class Nilai_siswa extends MY_Controller
     public function simpan_setting_rapor($id_pembelajaran)
     {
         postAllowed();
+        $this->ensureTables();
         $id_pembelajaran = (int) $id_pembelajaran;
         $tempat_terbit = trim($this->input->post('tempat_terbit'));
         $tanggal_rapor = $this->input->post('tanggal_rapor');
+        $pakai_ttd     = $this->input->post('pakai_ttd') !== null ? (int)$this->input->post('pakai_ttd') : 1;
+        $pakai_stempel = $this->input->post('pakai_stempel') !== null ? (int)$this->input->post('pakai_stempel') : 1;
 
         if (empty($tempat_terbit)) {
             $tempat_terbit = 'Ciamis';
@@ -683,9 +712,11 @@ class Nilai_siswa extends MY_Controller
 
         $data = [
             'id_pembelajaran' => $id_pembelajaran,
-            'tempat_terbit' => $tempat_terbit,
-            'tanggal_rapor' => $tanggal_rapor,
-            'updated_at' => date('Y-m-d H:i:s'),
+            'tempat_terbit'   => $tempat_terbit,
+            'tanggal_rapor'   => $tanggal_rapor,
+            'pakai_ttd'       => $pakai_ttd,
+            'pakai_stempel'   => $pakai_stempel,
+            'updated_at'      => date('Y-m-d H:i:s'),
         ];
 
         $existing = $this->db->get_where('rapor_pts_setting', ['id_pembelajaran' => $id_pembelajaran])->row();
@@ -698,7 +729,7 @@ class Nilai_siswa extends MY_Controller
         }
 
         $this->session->set_flashdata('alert-type', 'success');
-        $this->session->set_flashdata('alert', 'Pengaturan tanggal cetak dan titimangsa berhasil disimpan');
+        $this->session->set_flashdata('alert', 'Pengaturan tanggal cetak, format tanda tangan, dan titimangsa berhasil disimpan');
         redirect('nilai_siswa/rapor_tengah_semester/' . $id_pembelajaran);
     }
 
@@ -849,6 +880,283 @@ class Nilai_siswa extends MY_Controller
         } else {
             redirect('nilai_siswa/setting_mapel_rapor_pts');
         }
+    }
+
+    // ==========================================
+    // PENGATURAN TANDA TANGAN & STEMPEL DIGITAL
+    // ==========================================
+
+    public function setting_ttd_stempel($id_lembaga = null)
+    {
+        ifPermissions('nilai_siswa_list');
+        $this->ensureTables();
+
+        $daftar_lembaga = $this->db->get('lembaga')->result();
+        $id_lembaga = (int) $id_lembaga;
+        if (empty($id_lembaga) && !empty($daftar_lembaga)) {
+            $id_lembaga = (int) $daftar_lembaga[0]->id_lembaga;
+        }
+
+        $lembaga_selected = null;
+        foreach ($daftar_lembaga as $l) {
+            if ($l->id_lembaga == $id_lembaga) {
+                $lembaga_selected = $l;
+                break;
+            }
+        }
+        if (!$lembaga_selected && !empty($daftar_lembaga)) {
+            $lembaga_selected = $daftar_lembaga[0];
+            $id_lembaga = (int) $lembaga_selected->id_lembaga;
+        }
+
+        // Cari Kepala Sekolah lembaga ini
+        $kepsek = null;
+        if (!empty($lembaga_selected)) {
+            if (!empty($lembaga_selected->id_ptk_kepsek) && is_numeric($lembaga_selected->id_ptk_kepsek)) {
+                $kepsek = $this->db->get_where('ptk', ['id_ptk' => (int)$lembaga_selected->id_ptk_kepsek])->row();
+            }
+            if (!$kepsek) {
+                $kepsek = $this->db->get_where('ptk', ['penugasan' => 'Kepala Sekolah', 'status_keaktifan' => 'Aktif'])->row();
+            }
+        }
+
+        // Daftar Wali Kelas dari rombel aktif di lembaga ini
+        $wali_kelas_list = [];
+        if (!empty($id_lembaga)) {
+            $q_wali = $this->db->select('p.id_pembelajaran, r.nama_rombel, t.nama_tingkat, tp.tahun_pelajaran, tp.semester, ptk.id_ptk, ptk.nama_ptk, ptk.gelar_depan, ptk.gelar_belakang, ptk.niy, ptk.nik, ptk.ttd_digital, rps.pakai_ttd, rps.pakai_stempel')
+                ->from('pembelajaran p')
+                ->join('master_tingkat_sekolah t', 't.id_tingkat_sekolah = p.id_tingkat_sekolah', 'left')
+                ->join('rombel r', 'r.id_rombel = p.id_rombel', 'left')
+                ->join('pembelajaran_tahun_pelajaran tp', 'tp.id_tahun_pelajaran = p.id_tahun_pelajaran', 'left')
+                ->join('ptk', 'ptk.id_ptk = p.id_ptk_wali', 'left')
+                ->join('rapor_pts_setting rps', 'rps.id_pembelajaran = p.id_pembelajaran', 'left')
+                ->where('p.id_lembaga', $id_lembaga)
+                ->where('p.status', 'Aktif')
+                ->where('tp.status', 'Aktif')
+                ->order_by('CAST(t.tingkat_angka AS UNSIGNED)', 'ASC')
+                ->order_by('r.nama_rombel', 'ASC')
+                ->get();
+            $wali_kelas_list = ($q_wali && is_object($q_wali)) ? $q_wali->result() : [];
+        }
+
+        // Setting default global dari id_pembelajaran = 0
+        $global_setting = $this->db->get_where('rapor_pts_setting', ['id_pembelajaran' => 0])->row();
+        if (!$global_setting) {
+            $global_setting = (object)[
+                'pakai_ttd' => 1,
+                'pakai_stempel' => 1,
+            ];
+        }
+
+        $this->page_data = [
+            'daftar_lembaga'   => $daftar_lembaga,
+            'id_lembaga'       => $id_lembaga,
+            'lembaga_selected' => $lembaga_selected,
+            'kepsek'           => $kepsek,
+            'wali_kelas_list'  => $wali_kelas_list,
+            'global_setting'   => $global_setting,
+        ];
+
+        $this->load->view('nilai_siswa/setting_ttd_stempel', $this->page_data);
+    }
+
+    public function simpan_stempel_lembaga()
+    {
+        ifPermissions('nilai_siswa_list');
+        postAllowed();
+        $this->ensureTables();
+
+        $id_lembaga = (int) $this->input->post('id_lembaga');
+        if (empty($id_lembaga)) {
+            redirect('nilai_siswa/setting_ttd_stempel');
+        }
+
+        if (!empty($_FILES['stempel']['name'])) {
+            $upload_path = FCPATH . 'uploads/stempel/';
+            if (!is_dir($upload_path)) {
+                mkdir($upload_path, 0777, true);
+            }
+
+            $config = [
+                'upload_path'   => $upload_path,
+                'allowed_types' => 'png|jpg|jpeg|webp',
+                'max_size'      => 3072, // 3MB
+                'file_name'     => 'stempel_' . $id_lembaga . '_' . time(),
+                'overwrite'     => true,
+            ];
+
+            $this->load->library('upload');
+            $this->upload->initialize($config);
+
+            if ($this->upload->do_upload('stempel')) {
+                $upload_data = $this->upload->data();
+                $file_stempel = $upload_data['file_name'];
+
+                $lembaga = $this->db->get_where('lembaga', ['id_lembaga' => $id_lembaga])->row();
+                if ($lembaga && !empty($lembaga->stempel) && $lembaga->stempel !== $file_stempel) {
+                    $old_file = $upload_path . $lembaga->stempel;
+                    if (file_exists($old_file)) {
+                        @unlink($old_file);
+                    }
+                }
+
+                $this->db->where('id_lembaga', $id_lembaga)->update('lembaga', ['stempel' => $file_stempel]);
+                $this->session->set_flashdata('alert-type', 'success');
+                $this->session->set_flashdata('alert', 'Stempel resmi lembaga berhasil diunggah.');
+            } else {
+                $this->session->set_flashdata('alert-type', 'danger');
+                $this->session->set_flashdata('alert', 'Gagal mengunggah stempel: ' . strip_tags($this->upload->display_errors()));
+            }
+        }
+
+        redirect('nilai_siswa/setting_ttd_stempel/' . $id_lembaga);
+    }
+
+    public function hapus_stempel_lembaga($id_lembaga)
+    {
+        ifPermissions('nilai_siswa_list');
+        $id_lembaga = (int) $id_lembaga;
+        $lembaga = $this->db->get_where('lembaga', ['id_lembaga' => $id_lembaga])->row();
+        if ($lembaga && !empty($lembaga->stempel)) {
+            $file = FCPATH . 'uploads/stempel/' . $lembaga->stempel;
+            if (file_exists($file)) {
+                @unlink($file);
+            }
+            $this->db->where('id_lembaga', $id_lembaga)->update('lembaga', ['stempel' => null]);
+            $this->session->set_flashdata('alert-type', 'success');
+            $this->session->set_flashdata('alert', 'Stempel lembaga berhasil dihapus.');
+        }
+        redirect('nilai_siswa/setting_ttd_stempel/' . $id_lembaga);
+    }
+
+    public function simpan_ttd_ptk()
+    {
+        ifPermissions('nilai_siswa_list');
+        postAllowed();
+        $this->ensureTables();
+
+        $id_ptk = (int) $this->input->post('id_ptk');
+        $id_lembaga_redirect = (int) $this->input->post('id_lembaga_redirect');
+
+        if (empty($id_ptk)) {
+            redirect('nilai_siswa/setting_ttd_stempel');
+        }
+
+        if (!empty($_FILES['ttd_digital']['name'])) {
+            $upload_path = FCPATH . 'uploads/ttd/';
+            if (!is_dir($upload_path)) {
+                mkdir($upload_path, 0777, true);
+            }
+
+            $config = [
+                'upload_path'   => $upload_path,
+                'allowed_types' => 'png|jpg|jpeg|webp',
+                'max_size'      => 2048, // 2MB
+                'file_name'     => 'ttd_' . $id_ptk . '_' . time(),
+                'overwrite'     => true,
+            ];
+
+            $this->load->library('upload');
+            $this->upload->initialize($config);
+
+            if ($this->upload->do_upload('ttd_digital')) {
+                $upload_data = $this->upload->data();
+                $file_ttd = $upload_data['file_name'];
+
+                $ptk = $this->db->get_where('ptk', ['id_ptk' => $id_ptk])->row();
+                if ($ptk && !empty($ptk->ttd_digital) && $ptk->ttd_digital !== $file_ttd) {
+                    $old_file = $upload_path . $ptk->ttd_digital;
+                    if (file_exists($old_file)) {
+                        @unlink($old_file);
+                    }
+                }
+
+                $this->db->where('id_ptk', $id_ptk)->update('ptk', ['ttd_digital' => $file_ttd]);
+                $this->session->set_flashdata('alert-type', 'success');
+                $this->session->set_flashdata('alert', 'Tanda tangan digital berhasil diunggah.');
+            } else {
+                $this->session->set_flashdata('alert-type', 'danger');
+                $this->session->set_flashdata('alert', 'Gagal mengunggah tanda tangan: ' . strip_tags($this->upload->display_errors()));
+            }
+        }
+
+        redirect('nilai_siswa/setting_ttd_stempel/' . $id_lembaga_redirect);
+    }
+
+    public function hapus_ttd_ptk($id_ptk, $id_lembaga_redirect = 0)
+    {
+        ifPermissions('nilai_siswa_list');
+        $id_ptk = (int) $id_ptk;
+        $ptk = $this->db->get_where('ptk', ['id_ptk' => $id_ptk])->row();
+        if ($ptk && !empty($ptk->ttd_digital)) {
+            $file = FCPATH . 'uploads/ttd/' . $ptk->ttd_digital;
+            if (file_exists($file)) {
+                @unlink($file);
+            }
+            $this->db->where('id_ptk', $id_ptk)->update('ptk', ['ttd_digital' => null]);
+            $this->session->set_flashdata('alert-type', 'success');
+            $this->session->set_flashdata('alert', 'Tanda tangan digital berhasil dihapus.');
+        }
+        redirect('nilai_siswa/setting_ttd_stempel/' . (int)$id_lembaga_redirect);
+    }
+
+    public function simpan_setting_mode_ttd()
+    {
+        ifPermissions('nilai_siswa_list');
+        postAllowed();
+        $this->ensureTables();
+
+        $id_lembaga = (int) $this->input->post('id_lembaga');
+        $pakai_ttd = $this->input->post('pakai_ttd') ? 1 : 0;
+        $pakai_stempel = $this->input->post('pakai_stempel') ? 1 : 0;
+        $terapkan_semua = (int) $this->input->post('terapkan_semua');
+
+        // Simpan setting global di id_pembelajaran = 0
+        $global = $this->db->get_where('rapor_pts_setting', ['id_pembelajaran' => 0])->row();
+        $data_global = [
+            'id_pembelajaran' => 0,
+            'tempat_terbit'   => 'Ciamis',
+            'tanggal_rapor'   => date('Y-m-d'),
+            'pakai_ttd'       => $pakai_ttd,
+            'pakai_stempel'   => $pakai_stempel,
+            'updated_at'      => date('Y-m-d H:i:s'),
+        ];
+        if ($global) {
+            $this->db->where('id_rapor_setting', $global->id_rapor_setting)->update('rapor_pts_setting', $data_global);
+        } else {
+            $data_global['created_at'] = date('Y-m-d H:i:s');
+            $this->db->insert('rapor_pts_setting', $data_global);
+        }
+
+        // Jika terapkan_semua aktif, update seluruh rombel pada lembaga ini
+        if ($terapkan_semua === 1 && !empty($id_lembaga)) {
+            $pemb_list = $this->db->select('id_pembelajaran')->where('id_lembaga', $id_lembaga)->get('pembelajaran')->result();
+            foreach ($pemb_list as $pb) {
+                $pid = (int) $pb->id_pembelajaran;
+                $ex = $this->db->get_where('rapor_pts_setting', ['id_pembelajaran' => $pid])->row();
+                if ($ex) {
+                    $this->db->where('id_rapor_setting', $ex->id_rapor_setting)->update('rapor_pts_setting', [
+                        'pakai_ttd'     => $pakai_ttd,
+                        'pakai_stempel' => $pakai_stempel,
+                        'updated_at'    => date('Y-m-d H:i:s'),
+                    ]);
+                } else {
+                    $this->db->insert('rapor_pts_setting', [
+                        'id_pembelajaran' => $pid,
+                        'tempat_terbit'   => 'Ciamis',
+                        'tanggal_rapor'   => date('Y-m-d'),
+                        'pakai_ttd'       => $pakai_ttd,
+                        'pakai_stempel'   => $pakai_stempel,
+                        'created_at'      => date('Y-m-d H:i:s'),
+                        'updated_at'      => date('Y-m-d H:i:s'),
+                    ]);
+                }
+            }
+        }
+
+        $this->session->set_flashdata('alert-type', 'success');
+        $this->session->set_flashdata('alert', 'Pengaturan mode tanda tangan dan stempel digital berhasil disimpan.');
+        redirect('nilai_siswa/setting_ttd_stempel/' . $id_lembaga);
     }
 
     public function input_rapor_siswa($id_pembelajaran, $id_siswa)
@@ -1164,6 +1472,16 @@ class Nilai_siswa extends MY_Controller
         // Format tanggal titimangsa Indonesia
         $tgl_indo = $this->formatTanggalIndo($setting_rapor->tanggal_rapor);
 
+        // Ambil data stempel lembaga & tanda tangan digital
+        $lembaga_obj = !empty($pembelajaran->id_lembaga) ? $this->db->get_where('lembaga', ['id_lembaga' => (int)$pembelajaran->id_lembaga])->row() : null;
+
+        $pakai_ttd = isset($_GET['pakai_ttd']) ? (int)$_GET['pakai_ttd'] : (isset($setting_rapor->pakai_ttd) ? (int)$setting_rapor->pakai_ttd : 1);
+        $pakai_stempel = isset($_GET['pakai_stempel']) ? (int)$_GET['pakai_stempel'] : (isset($setting_rapor->pakai_stempel) ? (int)$setting_rapor->pakai_stempel : 1);
+
+        $file_ttd_kepsek = (!empty($kepsek_ptk) && !empty($kepsek_ptk->ttd_digital) && file_exists(FCPATH . 'uploads/ttd/' . $kepsek_ptk->ttd_digital)) ? $kepsek_ptk->ttd_digital : null;
+        $file_ttd_wali = (!empty($wali_ptk) && !empty($wali_ptk->ttd_digital) && file_exists(FCPATH . 'uploads/ttd/' . $wali_ptk->ttd_digital)) ? $wali_ptk->ttd_digital : null;
+        $file_stempel = (!empty($lembaga_obj) && !empty($lembaga_obj->stempel) && file_exists(FCPATH . 'uploads/stempel/' . $lembaga_obj->stempel)) ? $lembaga_obj->stempel : null;
+
         $this->page_data['pembelajaran']  = $pembelajaran;
         $this->page_data['kop_surat']     = $kop_surat;
         $this->page_data['setting_rapor'] = $setting_rapor;
@@ -1175,6 +1493,11 @@ class Nilai_siswa extends MY_Controller
         $this->page_data['tanggal_rapor_indo'] = $tgl_indo;
         $this->page_data['rapor_data']    = $rapor_data;
         $this->page_data['is_batch']      = empty($id_siswa) || $id_siswa === 'all';
+        $this->page_data['pakai_ttd']       = $pakai_ttd;
+        $this->page_data['pakai_stempel']   = $pakai_stempel;
+        $this->page_data['file_ttd_kepsek'] = $file_ttd_kepsek;
+        $this->page_data['file_ttd_wali']   = $file_ttd_wali;
+        $this->page_data['file_stempel']    = $file_stempel;
 
         $this->load->view('nilai_siswa/cetak_rapor_pts', $this->page_data);
     }
@@ -1245,6 +1568,12 @@ class Nilai_siswa extends MY_Controller
     {
         $row = $this->db->get_where('rapor_pts_setting', ['id_pembelajaran' => (int) $id_pembelajaran])->row();
         if ($row) {
+            if (!isset($row->pakai_ttd)) {
+                $row->pakai_ttd = 1;
+            }
+            if (!isset($row->pakai_stempel)) {
+                $row->pakai_stempel = 1;
+            }
             return $row;
         }
 
@@ -1258,6 +1587,8 @@ class Nilai_siswa extends MY_Controller
             'id_pembelajaran' => (int) $id_pembelajaran,
             'tempat_terbit' => ucwords(strtolower($clean_kota)),
             'tanggal_rapor' => date('Y-m-d'),
+            'pakai_ttd' => 1,
+            'pakai_stempel' => 1,
         ];
         return $def;
     }

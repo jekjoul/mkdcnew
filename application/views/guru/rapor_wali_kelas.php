@@ -76,6 +76,25 @@
                             <label class="form-label fw-semibold text-sm">Tanggal Rapor:</label>
                             <input type="date" form="formRaporMassal" name="tanggal_rapor" class="form-control form-control-sm" value="<?php echo html_escape($setting_rapor->tanggal_rapor); ?>" required>
                         </div>
+                        <input type="hidden" form="formRaporMassal" name="mode_ttd_submitted" value="1">
+                        <div class="col-sm-6">
+                            <div class="form-check form-switch mt-1">
+                                <input class="form-check-input" type="checkbox" form="formRaporMassal" name="pakai_ttd" id="switch_pakai_ttd" value="1" <?php echo (!isset($setting_rapor->pakai_ttd) || $setting_rapor->pakai_ttd == 1) ? 'checked' : ''; ?>>
+                                <label class="form-check-label fw-semibold text-xs" for="switch_pakai_ttd">
+                                    Tanda Tangan Digital (Wali & Kamad)
+                                </label>
+                            </div>
+                            <small class="text-muted d-block" style="font-size: 11px;">Otomatis tempel tanda tangan saat cetak.</small>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="form-check form-switch mt-1">
+                                <input class="form-check-input" type="checkbox" form="formRaporMassal" name="pakai_stempel" id="switch_pakai_stempel" value="1" <?php echo (!isset($setting_rapor->pakai_stempel) || $setting_rapor->pakai_stempel == 1) ? 'checked' : ''; ?>>
+                                <label class="form-check-label fw-semibold text-xs" for="switch_pakai_stempel">
+                                    Stempel Resmi Madrasah
+                                </label>
+                            </div>
+                            <small class="text-muted d-block" style="font-size: 11px;">Otomatis tempel stempel resmi madrasah.</small>
+                        </div>
                         <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2 pt-2 border-top">
                             <button type="submit" form="formRaporMassal" class="btn btn-sm btn-primary-600 d-inline-flex align-items-center gap-2">
                                 <iconify-icon icon="solar:diskette-bold" class="text-lg"></iconify-icon> Simpan Semua Perubahan

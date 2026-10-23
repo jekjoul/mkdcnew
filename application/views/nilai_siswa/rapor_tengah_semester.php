@@ -71,9 +71,27 @@
                                     <label class="form-label fw-semibold">Tanggal Pembagian Rapor:</label>
                                     <input type="date" name="tanggal_rapor" class="form-control form-control-sm" value="<?php echo html_escape($setting_rapor->tanggal_rapor); ?>" required>
                                 </div>
+                                <div class="col-sm-6">
+                                    <div class="form-check form-switch mt-2">
+                                        <input class="form-check-input" type="checkbox" name="pakai_ttd" id="switch_pakai_ttd" value="1" <?php echo (!isset($setting_rapor->pakai_ttd) || $setting_rapor->pakai_ttd == 1) ? 'checked' : ''; ?>>
+                                        <label class="form-check-label fw-semibold" for="switch_pakai_ttd">
+                                            Tanda Tangan Digital (Wali & Kamad)
+                                        </label>
+                                    </div>
+                                    <small class="text-muted d-block" style="font-size: 11px;">Jika aktif, tanda tangan digital otomatis dicetak.</small>
+                                </div>
+                                <div class="col-sm-6">
+                                    <div class="form-check form-switch mt-2">
+                                        <input class="form-check-input" type="checkbox" name="pakai_stempel" id="switch_pakai_stempel" value="1" <?php echo (!isset($setting_rapor->pakai_stempel) || $setting_rapor->pakai_stempel == 1) ? 'checked' : ''; ?>>
+                                        <label class="form-check-label fw-semibold" for="switch_pakai_stempel">
+                                            Stempel Resmi Lembaga
+                                        </label>
+                                    </div>
+                                    <small class="text-muted d-block" style="font-size: 11px;">Jika aktif, stempel madrasah ikut dicetak.</small>
+                                </div>
                                 <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-2 border-top">
                                     <button type="submit" class="btn btn-sm btn-primary-600 d-inline-flex align-items-center gap-2">
-                                        <iconify-icon icon="solar:diskette-bold"></iconify-icon> Simpan Titimangsa
+                                        <iconify-icon icon="solar:diskette-bold"></iconify-icon> Simpan Pengaturan
                                     </button>
                                     <a href="<?php echo url('nilai_siswa/cetak_rapor_pts/' . $id_pembelajaran . '/all'); ?>" target="_blank" class="btn btn-sm btn-success-600 d-inline-flex align-items-center gap-2">
                                         <iconify-icon icon="solar:printer-bold" class="text-lg"></iconify-icon> Cetak Rapor Satu Kelas (Semua Siswa)
@@ -101,6 +119,9 @@
                 Daftar Siswa - Rapor Tengah Semester (PTS/STS)
             </h6>
             <div class="d-flex align-items-center gap-2">
+                <a href="<?php echo url('nilai_siswa/setting_ttd_stempel/' . (isset($pembelajaran->id_lembaga) ? $pembelajaran->id_lembaga : '')); ?>" class="btn btn-sm btn-info text-white fw-semibold d-inline-flex align-items-center gap-1" title="Pengaturan Tanda Tangan & Stempel Digital">
+                    <iconify-icon icon="solar:pen-bold" class="text-base"></iconify-icon> TTD & Stempel
+                </a>
                 <a href="<?php echo url('nilai_siswa/setting_mapel_rapor_pts/' . $id_pembelajaran); ?>" class="btn btn-sm btn-warning text-dark fw-semibold d-inline-flex align-items-center gap-1" title="Atur Mapel Dicetak">
                     <iconify-icon icon="solar:checklist-minimalistic-bold" class="text-base"></iconify-icon> Ceklis Mapel Rapor PTS
                 </a>

@@ -249,9 +249,67 @@
             padding: 0 4px;
             text-align: center;
             vertical-align: top;
+            position: relative;
+        }
+        .ttd-text,
+        .ttd-name,
+        .ttd-nip {
+            position: relative;
+            z-index: 2;
         }
         .ttd-space {
             height: 48px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .ttd-img {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            height: 3cm;
+            max-height: 3cm;
+            width: auto;
+            max-width: 95%;
+            object-fit: contain;
+            z-index: 3;
+            pointer-events: none;
+            mix-blend-mode: multiply;
+        }
+        .stempel-img {
+            position: absolute;
+            left: -6px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 4cm;
+            height: 4cm;
+            max-width: 4cm;
+            max-height: 4cm;
+            object-fit: contain;
+            z-index: 1;
+            opacity: 0.88;
+            pointer-events: none;
+            mix-blend-mode: multiply;
+        }
+        .dense-mode .ttd-space {
+            height: 38px !important;
+        }
+        .dense-mode .ttd-img {
+            height: 2.8cm;
+            max-height: 2.8cm;
+        }
+        .dense-mode .stempel-img {
+            width: 3.8cm;
+            height: 3.8cm;
+            max-width: 3.8cm;
+            max-height: 3.8cm;
+            left: -8px;
+        }
+        body.hide-ttd .ttd-img,
+        body.hide-ttd .stempel-img {
+            display: none !important;
         }
         .ttd-name {
             font-weight: bold;
@@ -360,7 +418,15 @@
         }
     </style>
 </head>
-<body>
+<?php
+// Fallback & sanitasi parameter tanda tangan & stempel
+$pakai_ttd = isset($pakai_ttd) ? (int)$pakai_ttd : (isset($setting_rapor->pakai_ttd) ? (int)$setting_rapor->pakai_ttd : 1);
+$pakai_stempel = isset($pakai_stempel) ? (int)$pakai_stempel : (isset($setting_rapor->pakai_stempel) ? (int)$setting_rapor->pakai_stempel : 1);
+$file_ttd_kepsek = isset($file_ttd_kepsek) ? $file_ttd_kepsek : null;
+$file_ttd_wali = isset($file_ttd_wali) ? $file_ttd_wali : null;
+$file_stempel = isset($file_stempel) ? $file_stempel : null;
+?>
+<body class="<?php echo empty($pakai_ttd) ? 'hide-ttd' : ''; ?>">
 
     <!-- Toolbar Layar Browser -->
     <div class="screen-toolbar">
@@ -369,8 +435,12 @@
             <span><?php echo html_escape($pembelajaran->nama_lembaga); ?> &mdash; <?php echo html_escape($pembelajaran->nama_tingkat . ' ' . $pembelajaran->nama_rombel); ?></span>
             <span class="text-muted" style="margin-left: 8px;">(<?php echo count($rapor_data); ?> Siswa)</span>
         </div>
-        <div style="display: flex; gap: 8px;">
-            <a href="<?php echo url('nilai_siswa/rapor_tengah_semester/' . $pembelajaran->id_pembelajaran); ?>" class="btn-action btn-back">
+        <div style="display: flex; gap: 8px; align-items: center;">
+            <button type="button" id="btnToggleTTD" onclick="toggleTTDDigital()" class="btn-action" style="background: <?php echo !empty($pakai_ttd) ? '#0d9488' : '#475569'; ?>; color: #fff; font-weight: 600;" title="Beralih cepat antara cetak dengan tanda tangan digital & stempel atau cetak manual">
+                <span id="ttdIcon"><?php echo !empty($pakai_ttd) ? '✍️' : '📄'; ?></span>
+                <span id="ttdLabel"><?php echo !empty($pakai_ttd) ? 'TTD & Stempel: ON (Digital)' : 'TTD & Stempel: OFF (Manual)'; ?></span>
+            </button>
+            <a href="<?php echo isset($back_url) ? $back_url : (logged('role') == 'ptk' ? url('guru/rapor_tengah_semester') : url('nilai_siswa/rapor_tengah_semester/' . $pembelajaran->id_pembelajaran)); ?>" class="btn-action btn-back">
                 &larr; Kembali
             </a>
             <button onclick="window.print();" class="btn-action btn-print">
@@ -588,23 +658,34 @@
             <table class="ttd-table">
                 <tr>
                     <td>
-                        <div>Mengetahui,</div>
-                        <div>Orang Tua / Wali Siswa</div>
+                        <div class="ttd-text">Mengetahui,</div>
+                        <div class="ttd-text">Orang Tua / Wali Siswa</div>
                         <div class="ttd-space"></div>
                         <div class="ttd-name">( .................................................. )</div>
                         <div class="ttd-nip">&nbsp;</div>
                     </td>
-                    <td>
-                        <div>Mengetahui,</div>
-                        <div>Kepala <?php echo html_escape($pembelajaran->nama_lembaga); ?></div>
-                        <div class="ttd-space"></div>
+                    <td class="ttd-col-kepsek">
+                        <div class="ttd-text">Mengetahui,</div>
+                        <div class="ttd-text">Kepala <?php echo html_escape($pembelajaran->nama_lembaga); ?></div>
+                        <div class="ttd-space">
+                            <?php if (!empty($pakai_stempel) && !empty($file_stempel)): ?>
+                                <img src="<?php echo base_url('uploads/stempel/' . $file_stempel); ?>" class="stempel-img" alt="Stempel">
+                            <?php endif; ?>
+                            <?php if (!empty($file_ttd_kepsek)): ?>
+                                <img src="<?php echo base_url('uploads/ttd/' . $file_ttd_kepsek); ?>" class="ttd-img" alt="TTD Kepala Sekolah">
+                            <?php endif; ?>
+                        </div>
                         <div class="ttd-name"><u><?php echo html_escape($nama_kepsek); ?></u></div>
                         <div class="ttd-nip">NIY. <?php echo html_escape($niy_kepsek); ?></div>
                     </td>
-                    <td>
-                        <div><?php echo html_escape($setting_rapor->tempat_terbit); ?>, <?php echo $tanggal_rapor_indo; ?></div>
-                        <div>Wali Kelas,</div>
-                        <div class="ttd-space"></div>
+                    <td class="ttd-col-wali">
+                        <div class="ttd-text"><?php echo html_escape($setting_rapor->tempat_terbit); ?>, <?php echo $tanggal_rapor_indo; ?></div>
+                        <div class="ttd-text">Wali Kelas,</div>
+                        <div class="ttd-space">
+                            <?php if (!empty($file_ttd_wali)): ?>
+                                <img src="<?php echo base_url('uploads/ttd/' . $file_ttd_wali); ?>" class="ttd-img" alt="TTD Wali Kelas">
+                            <?php endif; ?>
+                        </div>
                         <div class="ttd-name"><u><?php echo html_escape($nama_wali); ?></u></div>
                         <div class="ttd-nip">NIY. <?php echo html_escape($niy_wali); ?></div>
                     </td>
@@ -621,5 +702,24 @@
     </div>
     <?php endforeach; ?>
 
+    <script>
+    function toggleTTDDigital() {
+        var isHidden = document.body.classList.toggle('hide-ttd');
+        var label = document.getElementById('ttdLabel');
+        var icon = document.getElementById('ttdIcon');
+        var btn = document.getElementById('btnToggleTTD');
+        if (btn && label && icon) {
+            if (isHidden) {
+                label.innerText = 'TTD & Stempel: OFF (Manual)';
+                icon.innerText = '📄';
+                btn.style.background = '#475569';
+            } else {
+                label.innerText = 'TTD & Stempel: ON (Digital)';
+                icon.innerText = '✍️';
+                btn.style.background = '#0d9488';
+            }
+        }
+    }
+    </script>
 </body>
 </html>

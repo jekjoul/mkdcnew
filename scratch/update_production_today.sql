@@ -164,4 +164,28 @@ UPDATE `ekstrakurikuler_siswa`
 SET `nilai` = 'Sangat Baik' 
 WHERE `nilai` = 'Sanga';
 
+-- ----------------------------------------------------------------------------
+-- BAGIAN 11: PENGATURAN TANDA TANGAN & STEMPEL DIGITAL RAPOR PTS
+-- ----------------------------------------------------------------------------
+-- Kolom sakelar cetak tanda tangan digital dan stempel pada pengaturan rapor PTS:
+ALTER TABLE `rapor_pts_setting` 
+  ADD COLUMN IF NOT EXISTS `pakai_ttd` TINYINT(1) NOT NULL DEFAULT 1 AFTER `tanggal_rapor`,
+  ADD COLUMN IF NOT EXISTS `pakai_stempel` TINYINT(1) NOT NULL DEFAULT 1 AFTER `pakai_ttd`;
+
+-- Kolom file tanda tangan digital pada PTK (Kepala Sekolah & Guru / Wali Kelas):
+ALTER TABLE `ptk` 
+  ADD COLUMN IF NOT EXISTS `ttd_digital` VARCHAR(255) NULL AFTER `foto`;
+
+-- Kolom file stempel resmi pada profil lembaga:
+ALTER TABLE `lembaga` 
+  ADD COLUMN IF NOT EXISTS `stempel` VARCHAR(255) NULL AFTER `logo`;
+
+-- Inisialisasi pengaturan default global (id_pembelajaran = 0) jika belum ada:
+INSERT INTO `rapor_pts_setting` (`id_pembelajaran`, `tempat_terbit`, `tanggal_rapor`, `pakai_ttd`, `pakai_stempel`, `created_at`, `updated_at`)
+SELECT 0, 'Ciamis', CURDATE(), 1, 1, NOW(), NOW()
+FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM `rapor_pts_setting` WHERE `id_pembelajaran` = 0);
+
+
+
 

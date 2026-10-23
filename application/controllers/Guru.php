@@ -1040,6 +1040,12 @@ class Guru extends MY_Controller
             'tanggal_rapor' => $tanggal_rapor,
             'updated_at' => date('Y-m-d H:i:s'),
         ];
+
+        if ($this->input->post('mode_ttd_submitted')) {
+            $set_data['pakai_ttd'] = $this->input->post('pakai_ttd') ? 1 : 0;
+            $set_data['pakai_stempel'] = $this->input->post('pakai_stempel') ? 1 : 0;
+        }
+
         $exist_setting = $this->db->get_where('rapor_pts_setting', ['id_pembelajaran' => $id_pembelajaran])->row();
         if ($exist_setting) {
             $this->db->where('id_rapor_setting', $exist_setting->id_rapor_setting)->update('rapor_pts_setting', $set_data);
@@ -1373,6 +1379,16 @@ class Guru extends MY_Controller
 
         $tgl_indo = $this->formatTanggalIndo($setting_rapor->tanggal_rapor);
 
+        // Ambil data stempel lembaga & tanda tangan digital
+        $lembaga_obj = !empty($pembelajaran->id_lembaga) ? $this->db->get_where('lembaga', ['id_lembaga' => (int)$pembelajaran->id_lembaga])->row() : null;
+
+        $pakai_ttd = isset($_GET['pakai_ttd']) ? (int)$_GET['pakai_ttd'] : (isset($setting_rapor->pakai_ttd) ? (int)$setting_rapor->pakai_ttd : 1);
+        $pakai_stempel = isset($_GET['pakai_stempel']) ? (int)$_GET['pakai_stempel'] : (isset($setting_rapor->pakai_stempel) ? (int)$setting_rapor->pakai_stempel : 1);
+
+        $file_ttd_kepsek = (!empty($kepsek_ptk) && !empty($kepsek_ptk->ttd_digital) && file_exists(FCPATH . 'uploads/ttd/' . $kepsek_ptk->ttd_digital)) ? $kepsek_ptk->ttd_digital : null;
+        $file_ttd_wali = (!empty($wali_ptk) && !empty($wali_ptk->ttd_digital) && file_exists(FCPATH . 'uploads/ttd/' . $wali_ptk->ttd_digital)) ? $wali_ptk->ttd_digital : null;
+        $file_stempel = (!empty($lembaga_obj) && !empty($lembaga_obj->stempel) && file_exists(FCPATH . 'uploads/stempel/' . $lembaga_obj->stempel)) ? $lembaga_obj->stempel : null;
+
         $this->page_data['pembelajaran']  = $pembelajaran;
         $this->page_data['kop_surat']     = $kop_surat;
         $this->page_data['setting_rapor'] = $setting_rapor;
@@ -1384,6 +1400,11 @@ class Guru extends MY_Controller
         $this->page_data['tanggal_rapor_indo'] = $tgl_indo;
         $this->page_data['rapor_data']    = $rapor_data;
         $this->page_data['is_batch']      = empty($id_siswa) || $id_siswa === 'all';
+        $this->page_data['pakai_ttd']       = $pakai_ttd;
+        $this->page_data['pakai_stempel']   = $pakai_stempel;
+        $this->page_data['file_ttd_kepsek'] = $file_ttd_kepsek;
+        $this->page_data['file_ttd_wali']   = $file_ttd_wali;
+        $this->page_data['file_stempel']    = $file_stempel;
 
         $this->load->view('nilai_siswa/cetak_rapor_pts', $this->page_data);
     }
@@ -1454,6 +1475,12 @@ class Guru extends MY_Controller
     {
         $row = $this->db->get_where('rapor_pts_setting', ['id_pembelajaran' => (int) $id_pembelajaran])->row();
         if ($row) {
+            if (!isset($row->pakai_ttd)) {
+                $row->pakai_ttd = 1;
+            }
+            if (!isset($row->pakai_stempel)) {
+                $row->pakai_stempel = 1;
+            }
             return $row;
         }
 
@@ -1467,6 +1494,8 @@ class Guru extends MY_Controller
             'id_pembelajaran' => (int) $id_pembelajaran,
             'tempat_terbit' => ucwords(strtolower($clean_kota)),
             'tanggal_rapor' => date('Y-m-d'),
+            'pakai_ttd' => 1,
+            'pakai_stempel' => 1,
         ];
         return $def;
     }

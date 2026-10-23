@@ -572,7 +572,7 @@
                 <?php endif; ?>
 
                 <!-- 5. PEMBELAJARAN (UNGU) -->
-                <?php if (hasPermissions('pembelajaran_list') || hasPermissions('menu_jadwal_pelajaran') || hasPermissions('menu_perangkat_pembelajaran') || hasPermissions('menu_agenda_pembelajaran') || hasPermissions('menu_nilai_siswa') || hasPermissions('menu_ekstrakurikuler') || hasPermissions('menu_kokurikuler') || hasPermissions('menu_kelas_jauh') || hasPermissions('menu_tahun_pelajaran')): ?>
+                <?php if (hasPermissions('pembelajaran_list') || hasPermissions('menu_jadwal_pelajaran') || hasPermissions('menu_perangkat_pembelajaran') || hasPermissions('menu_agenda_pembelajaran') || hasPermissions('menu_ekstrakurikuler') || hasPermissions('menu_kokurikuler') || hasPermissions('menu_kelas_jauh') || hasPermissions('menu_tahun_pelajaran')): ?>
                     <li class="dropdown menu-theme-purple">
                         <a href="javascript:void(0)">
                             <span class="menu-icon-box"><iconify-icon icon="solar:book-bookmark-linear"></iconify-icon></span>
@@ -638,48 +638,6 @@
                                 </li>
                             <?php endif; ?>
 
-                            <!-- Sub-dropdown Nilai Siswa -->
-                            <?php if (hasPermissions('menu_nilai_siswa')): ?>
-                                <li class="dropdown">
-                                    <a href="javascript:void(0)">
-                                        <i class="ri-circle-fill circle-icon"></i>
-                                        <span>Nilai Siswa</span>
-                                    </a>
-                                    <ul class="sidebar-submenu">
-                                        <li>
-                                            <a href="<?php echo url('nilai_siswa') ?>">
-                                                <i class="ri-checkbox-blank-circle-line circle-icon"></i> Daftar Nilai Siswa
-                                            </a>
-                                        </li>
-                                        <li>
-                                            <a href="<?php echo url('nilai_siswa/rapor_tengah_semester') ?>">
-                                                <i class="ri-checkbox-blank-circle-line circle-icon"></i> Rapor Tengah Semester
-                                            </a>
-                                        </li>
-                                        <li>
-                                            <a href="<?php echo url('nilai_siswa/persentase_rapor_pts') ?>">
-                                                <i class="ri-checkbox-blank-circle-line circle-icon"></i> Persentase Nilai PTS
-                                            </a>
-                                        </li>
-                                        <li>
-                                            <a href="<?php echo url('nilai_siswa/setting_mapel_rapor_pts') ?>">
-                                                <i class="ri-checkbox-blank-circle-line circle-icon"></i> Ceklis Mapel Rapor PTS
-                                            </a>
-                                        </li>
-                                        <li>
-                                            <a href="<?php echo url('nilai_siswa/setting/0') ?>">
-                                                <i class="ri-checkbox-blank-circle-line circle-icon"></i> Persentase Nilai
-                                            </a>
-                                        </li>
-                                        <li>
-                                            <a href="<?php echo url('nilai_siswa/nonaktif') ?>">
-                                                <i class="ri-checkbox-blank-circle-line circle-icon"></i> Arsip Nilai
-                                            </a>
-                                        </li>
-                                    </ul>
-                                </li>
-                            <?php endif; ?>
-
                             <?php if (hasPermissions('menu_ekstrakurikuler')): ?>
                                 <li>
                                     <a href="<?php echo url('ekstrakurikuler') ?>">
@@ -724,6 +682,66 @@
                                     </a>
                                 </li>
                             <?php endif; ?>
+                        </ul>
+                    </li>
+                <?php endif; ?>
+
+                <!-- 6. NILAI SISWA (UNGU) -->
+                <?php if (hasPermissions('menu_nilai_siswa') || logged('role') == '1' || logged('role') == 'admin'): ?>
+                    <li class="dropdown menu-theme-purple">
+                        <a href="javascript:void(0)">
+                            <span class="menu-icon-box"><iconify-icon icon="solar:clipboard-list-linear"></iconify-icon></span>
+                            <span>Nilai Siswa</span>
+                        </a>
+                        <ul class="sidebar-submenu">
+                            <li>
+                                <a href="<?php echo url('nilai_siswa') ?>">
+                                    <i class="ri-circle-fill circle-icon"></i>
+                                    Daftar Nilai Siswa
+                                </a>
+                            </li>
+                            <li>
+                                <a href="<?php echo url('nilai_siswa/rapor_tengah_semester') ?>">
+                                    <i class="ri-circle-fill circle-icon"></i>
+                                    Rapor Tengah Semester
+                                </a>
+                            </li>
+                            <li>
+                                <a href="<?php echo url('nilai_siswa/persentase_rapor_pts') ?>">
+                                    <i class="ri-circle-fill circle-icon"></i>
+                                    Persentase Nilai PTS
+                                </a>
+                            </li>
+                            <!-- Sub-dropdown Pengaturan Nilai & Rapor -->
+                            <li class="dropdown">
+                                <a href="javascript:void(0)">
+                                    <i class="ri-circle-fill circle-icon"></i>
+                                    <span>Pengaturan</span>
+                                </a>
+                                <ul class="sidebar-submenu">
+                                    <li>
+                                        <a href="<?php echo url('nilai_siswa/setting_mapel_rapor_pts') ?>">
+                                            <i class="ri-checkbox-blank-circle-line circle-icon"></i> Ceklis Mapel Rapor PTS
+                                        </a>
+                                    </li>
+                                    <li>
+                                        <a href="<?php echo url('nilai_siswa/setting/0') ?>">
+                                            <i class="ri-checkbox-blank-circle-line circle-icon"></i> Persentase Nilai
+                                        </a>
+                                    </li>
+                                    <li>
+                                        <a href="<?php echo url('nilai_siswa/setting_ttd_stempel') ?>">
+                                            <i class="ri-checkbox-blank-circle-line circle-icon"></i> Tanda Tangan & Stempel
+                                        </a>
+                                    </li>
+                                </ul>
+                            </li>
+                            <li>
+                                <a href="<?php echo url('nilai_siswa/nonaktif') ?>">
+                                    <i class="ri-circle-fill circle-icon"></i>
+                                    Arsip Nilai
+                                </a>
+                            </li>
                         </ul>
                     </li>
                 <?php endif; ?>
