@@ -540,6 +540,18 @@ class Nilai_siswa extends MY_Controller
             $this->dbforge->add_key(['id_pembelajaran', 'id_pembelajaran_mapel', 'id_siswa']);
             $this->dbforge->create_table('rapor_pts_capaian', true);
         }
+
+        // Kolom cetak_rapor_pts di tabel mapel & pembelajaran_mapel
+        if (!$this->db->field_exists('cetak_rapor_pts', 'mapel')) {
+            $this->dbforge->add_column('mapel', [
+                'cetak_rapor_pts' => ['type' => 'TINYINT', 'constraint' => 1, 'default' => 1]
+            ]);
+        }
+        if (!$this->db->field_exists('cetak_rapor_pts', 'pembelajaran_mapel')) {
+            $this->dbforge->add_column('pembelajaran_mapel', [
+                'cetak_rapor_pts' => ['type' => 'TINYINT', 'constraint' => 1, 'default' => 1]
+            ]);
+        }
     }
 
     // ==========================================
@@ -575,10 +587,17 @@ class Nilai_siswa extends MY_Controller
                         'id_siswa' => (int) $s->id_siswa
                     ])->row();
 
-                    $cnt_capaian = $this->db->where([
-                        'id_pembelajaran' => (int) $id_pembelajaran,
-                        'id_siswa' => (int) $s->id_siswa,
-                    ])->where("capaian_kompetensi IS NOT NULL AND capaian_kompetensi != ''")->count_all_results('rapor_pts_capaian');
+                    $cnt_capaian = $this->db->from('rapor_pts_capaian rpc')
+                        ->join('pembelajaran_mapel pm', 'pm.id_pembelajaran_mapel = rpc.id_pembelajaran_mapel')
+                        ->join('mapel m', 'm.id_mapel = pm.id_mapel')
+                        ->where([
+                            'rpc.id_pembelajaran' => (int) $id_pembelajaran,
+                            'rpc.id_siswa' => (int) $s->id_siswa,
+                        ])
+                        ->where('COALESCE(pm.cetak_rapor_pts, 1) =', 1)
+                        ->where('COALESCE(m.cetak_rapor_pts, 1) =', 1)
+                        ->where("rpc.capaian_kompetensi IS NOT NULL AND TRIM(rpc.capaian_kompetensi) != ''")
+                        ->count_all_results();
 
                     $rekap_input[$s->id_siswa] = [
                         'sakit' => $row_catatan ? $row_catatan->sakit : 0,
@@ -681,6 +700,150 @@ class Nilai_siswa extends MY_Controller
         $this->session->set_flashdata('alert-type', 'success');
         $this->session->set_flashdata('alert', 'Pengaturan tanggal cetak dan titimangsa berhasil disimpan');
         redirect('nilai_siswa/rapor_tengah_semester/' . $id_pembelajaran);
+    }
+
+    // ==========================================
+    // PENGATURAN CEKLIS MAPEL RAPOR PTS (GLOBAL & PER ROMBEL)
+    // ==========================================
+
+    public function setting_mapel_rapor_pts($id_pembelajaran = 0)
+    {
+        ifPermissions('nilai_siswa_list');
+        $this->ensureRaporPTSTablesExist();
+
+        $daftar_pembelajaran = $this->getPembelajaranListAktif();
+        $id_pembelajaran = (int) $id_pembelajaran;
+
+        // 1. Data Global Mapel
+        $mapel_global = $this->db->select('id_mapel, nama_mapel, mapel_singkat, status, urutan, COALESCE(cetak_rapor_pts, 1) as cetak_rapor_pts')
+            ->from('mapel')
+            ->order_by('urutan', 'ASC')
+            ->order_by('nama_mapel', 'ASC')
+            ->get()->result();
+
+        // 2. Data Rombel Spesifik jika dipilih
+        $pembelajaran_selected = null;
+        $mapel_rombel = [];
+        if ($id_pembelajaran > 0) {
+            foreach ($daftar_pembelajaran as $p) {
+                if ($p->id_pembelajaran == $id_pembelajaran) {
+                    $pembelajaran_selected = $p;
+                    break;
+                }
+            }
+
+            if (!$pembelajaran_selected) {
+                $pembelajaran_selected = $this->getPembelajaranFullDetail($id_pembelajaran);
+            }
+
+            $mapel_rombel = $this->db->select('pm.id_pembelajaran_mapel, pm.id_pembelajaran, pm.id_mapel, m.nama_mapel, m.mapel_singkat, m.urutan, ptk.nama_ptk, ptk.gelar_depan, ptk.gelar_belakang, COALESCE(pm.cetak_rapor_pts, 1) as cetak_rapor_pts_pm, COALESCE(m.cetak_rapor_pts, 1) as cetak_rapor_pts_m')
+                ->from('pembelajaran_mapel pm')
+                ->join('mapel m', 'm.id_mapel = pm.id_mapel')
+                ->join('ptk', 'ptk.id_ptk = pm.id_ptk', 'left')
+                ->where('pm.id_pembelajaran', $id_pembelajaran)
+                ->order_by('m.urutan', 'ASC')
+                ->order_by('m.nama_mapel', 'ASC')
+                ->get()->result();
+        }
+
+        $this->page_data = [
+            'daftar_pembelajaran'   => $daftar_pembelajaran,
+            'id_pembelajaran'       => $id_pembelajaran,
+            'pembelajaran_selected' => $pembelajaran_selected,
+            'mapel_global'          => $mapel_global,
+            'mapel_rombel'          => $mapel_rombel,
+        ];
+
+        $this->load->view('nilai_siswa/setting_mapel_rapor_pts', $this->page_data);
+    }
+
+    public function simpan_setting_mapel_rapor_pts()
+    {
+        ifPermissions('nilai_siswa_list');
+        postAllowed();
+        $this->ensureRaporPTSTablesExist();
+
+        $scope = $this->input->post('scope');
+
+        if ($scope === 'rombel') {
+            $id_pembelajaran = (int) $this->input->post('id_pembelajaran');
+            if ($id_pembelajaran <= 0) {
+                $this->session->set_flashdata('alert-type', 'danger');
+                $this->session->set_flashdata('alert', 'Rombel tidak valid.');
+                redirect('nilai_siswa/setting_mapel_rapor_pts');
+                return;
+            }
+
+            $mapel_pilih = $this->input->post('mapel_pts');
+            if (!is_array($mapel_pilih)) {
+                $mapel_pilih = [];
+            }
+            $mapel_pilih = array_filter(array_map('intval', $mapel_pilih));
+
+            // Set semua mapel di rombel ini jadi 0
+            $this->db->where('id_pembelajaran', $id_pembelajaran)
+                ->update('pembelajaran_mapel', ['cetak_rapor_pts' => 0]);
+
+            // Set yang diceklis jadi 1
+            if (!empty($mapel_pilih)) {
+                $this->db->where('id_pembelajaran', $id_pembelajaran)
+                    ->where_in('id_mapel', $mapel_pilih)
+                    ->update('pembelajaran_mapel', ['cetak_rapor_pts' => 1]);
+            }
+
+            $this->session->set_flashdata('alert-type', 'success');
+            $this->session->set_flashdata('alert', 'Pengaturan ceklis mata pelajaran Rapor PTS untuk rombel berhasil disimpan.');
+            redirect('nilai_siswa/setting_mapel_rapor_pts/' . $id_pembelajaran);
+            return;
+        }
+
+        // Scope: Global (Mata Pelajaran Master)
+        $mapel_pilih = $this->input->post('mapel_pts');
+        if (!is_array($mapel_pilih)) {
+            $mapel_pilih = [];
+        }
+        $mapel_pilih = array_filter(array_map('intval', $mapel_pilih));
+
+        // Set semua mapel global jadi 0
+        $this->db->update('mapel', ['cetak_rapor_pts' => 0]);
+
+        // Set yang diceklis jadi 1
+        if (!empty($mapel_pilih)) {
+            $this->db->where_in('id_mapel', $mapel_pilih)
+                ->update('mapel', ['cetak_rapor_pts' => 1]);
+        }
+
+        // Terapkan dan sinkronkan juga ke semua data pembelajaran_mapel
+        $this->db->query("
+            UPDATE pembelajaran_mapel pm
+            JOIN mapel m ON m.id_mapel = pm.id_mapel
+            SET pm.cetak_rapor_pts = m.cetak_rapor_pts
+        ");
+
+        $this->session->set_flashdata('alert-type', 'success');
+        $this->session->set_flashdata('alert', 'Pengaturan ceklis mata pelajaran Rapor PTS (Global) berhasil disimpan dan diterapkan ke seluruh kelas.');
+        redirect('nilai_siswa/setting_mapel_rapor_pts');
+    }
+
+    public function reset_setting_mapel_rapor_pts($id_pembelajaran)
+    {
+        ifPermissions('nilai_siswa_list');
+        $this->ensureRaporPTSTablesExist();
+
+        $id_pembelajaran = (int) $id_pembelajaran;
+        if ($id_pembelajaran > 0) {
+            $this->db->query("
+                UPDATE pembelajaran_mapel pm
+                JOIN mapel m ON m.id_mapel = pm.id_mapel
+                SET pm.cetak_rapor_pts = m.cetak_rapor_pts
+                WHERE pm.id_pembelajaran = " . (int)$id_pembelajaran . "
+            ");
+            $this->session->set_flashdata('alert-type', 'success');
+            $this->session->set_flashdata('alert', 'Pengaturan ceklis mapel rombel berhasil direset mengikuti pengaturan global.');
+            redirect('nilai_siswa/setting_mapel_rapor_pts/' . $id_pembelajaran);
+        } else {
+            redirect('nilai_siswa/setting_mapel_rapor_pts');
+        }
     }
 
     public function input_rapor_siswa($id_pembelajaran, $id_siswa)
@@ -1047,13 +1210,17 @@ class Nilai_siswa extends MY_Controller
         return ($query && is_object($query)) ? $query->row() : null;
     }
 
-    private function getMapelPembelajaran($id_pembelajaran)
+    private function getMapelPembelajaran($id_pembelajaran, $only_pts = true)
     {
-        $this->db->select('pm.id_pembelajaran_mapel, pm.id_pembelajaran, pm.id_mapel, pm.jumlah_jam, m.nama_mapel, m.mapel_singkat, m.urutan, ptk.nama_ptk');
+        $this->db->select('pm.id_pembelajaran_mapel, pm.id_pembelajaran, pm.id_mapel, pm.jumlah_jam, m.nama_mapel, m.mapel_singkat, m.urutan, ptk.nama_ptk, COALESCE(pm.cetak_rapor_pts, 1) as pm_cetak_rapor_pts, COALESCE(m.cetak_rapor_pts, 1) as m_cetak_rapor_pts');
         $this->db->from('pembelajaran_mapel pm');
         $this->db->join('mapel m', 'm.id_mapel = pm.id_mapel');
         $this->db->join('ptk', 'ptk.id_ptk = pm.id_ptk', 'left');
         $this->db->where('pm.id_pembelajaran', (int) $id_pembelajaran);
+        if ($only_pts) {
+            $this->db->where('COALESCE(pm.cetak_rapor_pts, 1) =', 1);
+            $this->db->where('COALESCE(m.cetak_rapor_pts, 1) =', 1);
+        }
         $this->db->order_by('m.urutan', 'ASC');
         $this->db->order_by('m.nama_mapel', 'ASC');
         $query = $this->db->get();

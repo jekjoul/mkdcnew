@@ -131,3 +131,25 @@ WHERE tp.status = 'Aktif'
   AND kjs.id_siswa IS NULL
   AND (ns.nilai_harian IS NOT NULL OR ns.nilai_psts IS NOT NULL OR ns.nilai_rapor IS NOT NULL)
   AND rpc.id_rapor_capaian IS NULL;
+
+-- ----------------------------------------------------------------------------
+-- BAGIAN 9: PENGATURAN CEKLIS MAPEL RAPOR TENGAH SEMESTER (PTS)
+-- ----------------------------------------------------------------------------
+-- Kolom flag cetak_rapor_pts di master mapel & pembelajaran_mapel per rombel:
+ALTER TABLE `mapel` 
+  ADD COLUMN IF NOT EXISTS `cetak_rapor_pts` TINYINT(1) NOT NULL DEFAULT 1 AFTER `status`;
+
+ALTER TABLE `pembelajaran_mapel` 
+  ADD COLUMN IF NOT EXISTS `cetak_rapor_pts` TINYINT(1) NOT NULL DEFAULT 1 AFTER `id_ptk`;
+
+-- Nonaktifkan pencetakan rapor PTS untuk Mapel Kepesantrenan / Diniyah secara default:
+UPDATE `mapel` 
+SET `cetak_rapor_pts` = 0 
+WHERE `nama_mapel` LIKE '%Kepesantrenan%' 
+   OR `nama_mapel` LIKE '%Diniyah%';
+
+-- Sinkronkan setelan awal ke tabel pembelajaran_mapel seluruh rombel:
+UPDATE `pembelajaran_mapel` pm
+JOIN `mapel` m ON m.id_mapel = pm.id_mapel
+SET pm.cetak_rapor_pts = m.cetak_rapor_pts;
+

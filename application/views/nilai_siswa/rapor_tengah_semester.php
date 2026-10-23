@@ -101,6 +101,9 @@
                 Daftar Siswa - Rapor Tengah Semester (PTS/STS)
             </h6>
             <div class="d-flex align-items-center gap-2">
+                <a href="<?php echo url('nilai_siswa/setting_mapel_rapor_pts/' . $id_pembelajaran); ?>" class="btn btn-sm btn-warning text-dark fw-semibold d-inline-flex align-items-center gap-1" title="Atur Mapel Dicetak">
+                    <iconify-icon icon="solar:checklist-minimalistic-bold" class="text-base"></iconify-icon> Ceklis Mapel Rapor PTS
+                </a>
                 <a href="<?php echo url('nilai_siswa'); ?>" class="btn btn-sm btn-outline-light d-inline-flex align-items-center gap-1">
                     <iconify-icon icon="solar:arrow-left-linear"></iconify-icon> Kembali ke Nilai
                 </a>

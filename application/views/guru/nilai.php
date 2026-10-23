@@ -46,7 +46,12 @@
                             }
 
                             // Status Deskripsi Rapor PTS
-                            if ($jml_siswa <= 0) {
+                            $is_pts_cetak = (!isset($row->pm_cetak_rapor_pts) || $row->pm_cetak_rapor_pts == 1) && (!isset($row->m_cetak_rapor_pts) || $row->m_cetak_rapor_pts == 1);
+                            if (!$is_pts_cetak) {
+                                $badge_class = 'bg-neutral-100 text-neutral-500 border border-neutral-300';
+                                $icon = 'solar:slash-circle-bold';
+                                $label = 'Tidak Dicetak di PTS';
+                            } elseif ($jml_siswa <= 0) {
                                 $badge_class = 'bg-neutral-100 text-neutral-600 border border-neutral-200';
                                 $icon = 'solar:info-circle-bold';
                                 $label = 'Kosong';
@@ -141,7 +146,14 @@
                             }
 
                             // Status Deskripsi Rapor PTS
-                            if ($jml_siswa <= 0) {
+                            $is_pts_cetak = (!isset($row->pm_cetak_rapor_pts) || $row->pm_cetak_rapor_pts == 1) && (!isset($row->m_cetak_rapor_pts) || $row->m_cetak_rapor_pts == 1);
+                            if (!$is_pts_cetak) {
+                                $badge_class = 'bg-neutral-100 text-neutral-500 border border-neutral-300';
+                                $icon = 'solar:slash-circle-bold';
+                                $label = 'Tidak Dicetak di PTS';
+                                $status_text = 'Tidak Dicetak PTS';
+                                $short_badge = 'PTS: Nonaktif';
+                            } elseif ($jml_siswa <= 0) {
                                 $badge_class = 'bg-neutral-100 text-neutral-600 border border-neutral-200';
                                 $icon = 'solar:info-circle-bold';
                                 $label = 'Kosong';

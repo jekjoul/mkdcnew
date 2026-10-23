@@ -662,6 +662,11 @@
                                             </a>
                                         </li>
                                         <li>
+                                            <a href="<?php echo url('nilai_siswa/setting_mapel_rapor_pts') ?>">
+                                                <i class="ri-checkbox-blank-circle-line circle-icon"></i> Ceklis Mapel Rapor PTS
+                                            </a>
+                                        </li>
+                                        <li>
                                             <a href="<?php echo url('nilai_siswa/setting/0') ?>">
                                                 <i class="ri-checkbox-blank-circle-line circle-icon"></i> Persentase Nilai
                                             </a>

@@ -935,10 +935,17 @@ class Guru extends MY_Controller
                 'id_siswa' => (int) $s->id_siswa
             ])->row();
 
-            $cnt_capaian = $this->db->where([
-                'id_pembelajaran' => (int) $id_pembelajaran,
-                'id_siswa' => (int) $s->id_siswa,
-            ])->where("capaian_kompetensi IS NOT NULL AND capaian_kompetensi != ''")->count_all_results('rapor_pts_capaian');
+            $cnt_capaian = $this->db->from('rapor_pts_capaian rpc')
+                ->join('pembelajaran_mapel pm', 'pm.id_pembelajaran_mapel = rpc.id_pembelajaran_mapel')
+                ->join('mapel m', 'm.id_mapel = pm.id_mapel')
+                ->where([
+                    'rpc.id_pembelajaran' => (int) $id_pembelajaran,
+                    'rpc.id_siswa' => (int) $s->id_siswa,
+                ])
+                ->where('COALESCE(pm.cetak_rapor_pts, 1) =', 1)
+                ->where('COALESCE(m.cetak_rapor_pts, 1) =', 1)
+                ->where("rpc.capaian_kompetensi IS NOT NULL AND TRIM(rpc.capaian_kompetensi) != ''")
+                ->count_all_results();
 
             $rekap_input[$s->id_siswa] = [
                 'sakit' => $row_catatan ? (int)$row_catatan->sakit : 0,
@@ -1418,13 +1425,17 @@ class Guru extends MY_Controller
         return ($query && is_object($query)) ? $query->row() : null;
     }
 
-    private function getMapelPembelajaran($id_pembelajaran)
+    private function getMapelPembelajaran($id_pembelajaran, $only_pts = true)
     {
-        $this->db->select('pm.id_pembelajaran_mapel, pm.id_pembelajaran, pm.id_mapel, pm.jumlah_jam, m.nama_mapel, m.mapel_singkat, m.urutan, ptk.nama_ptk');
+        $this->db->select('pm.id_pembelajaran_mapel, pm.id_pembelajaran, pm.id_mapel, pm.jumlah_jam, m.nama_mapel, m.mapel_singkat, m.urutan, ptk.nama_ptk, COALESCE(pm.cetak_rapor_pts, 1) as pm_cetak_rapor_pts, COALESCE(m.cetak_rapor_pts, 1) as m_cetak_rapor_pts');
         $this->db->from('pembelajaran_mapel pm');
         $this->db->join('mapel m', 'm.id_mapel = pm.id_mapel');
         $this->db->join('ptk', 'ptk.id_ptk = pm.id_ptk', 'left');
         $this->db->where('pm.id_pembelajaran', (int) $id_pembelajaran);
+        if ($only_pts) {
+            $this->db->where('COALESCE(pm.cetak_rapor_pts, 1) =', 1);
+            $this->db->where('COALESCE(m.cetak_rapor_pts, 1) =', 1);
+        }
         $this->db->order_by('m.urutan', 'ASC');
         $this->db->order_by('m.nama_mapel', 'ASC');
         $query = $this->db->get();
@@ -1961,7 +1972,9 @@ class Guru extends MY_Controller
                   AND kjs3.id_siswa IS NULL
                   AND rpc.capaian_kompetensi IS NOT NULL
                   AND TRIM(rpc.capaian_kompetensi) != ""
-            ) AS jumlah_deskripsi_pts';
+            ) AS jumlah_deskripsi_pts,
+            COALESCE(pm.cetak_rapor_pts, 1) AS pm_cetak_rapor_pts,
+            COALESCE(m.cetak_rapor_pts, 1) AS m_cetak_rapor_pts';
         $this->db->select($select, false);
         $this->db->from('pembelajaran_mapel pm');
         $this->db->join('pembelajaran p', 'p.id_pembelajaran = pm.id_pembelajaran');

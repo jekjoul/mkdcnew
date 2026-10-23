@@ -117,12 +117,14 @@ class Nilai_siswa_model extends MY_Model
 
         $total_siswa = count($siswa_list);
 
-        // 3. Daftar Mata Pelajaran Rombel
+        // 3. Daftar Mata Pelajaran Rombel (Hanya yang dicetak di Rapor PTS)
         $mapel_list = $this->db->select('pm.id_pembelajaran_mapel, pm.id_pembelajaran, pm.id_mapel, pm.id_ptk, pm.jumlah_jam, m.nama_mapel, m.mapel_singkat, m.urutan, ptk.nama_ptk, ptk.gelar_depan, ptk.gelar_belakang, ptk.telepon')
             ->from('pembelajaran_mapel pm')
             ->join('mapel m', 'm.id_mapel = pm.id_mapel')
             ->join('ptk', 'ptk.id_ptk = pm.id_ptk', 'left')
             ->where('pm.id_pembelajaran', $id_pembelajaran)
+            ->where('COALESCE(pm.cetak_rapor_pts, 1) =', 1)
+            ->where('COALESCE(m.cetak_rapor_pts, 1) =', 1)
             ->order_by('m.urutan', 'ASC')
             ->order_by('m.nama_mapel', 'ASC')
             ->get()->result();
@@ -389,12 +391,23 @@ class Nilai_siswa_model extends MY_Model
             $tot_siswa = (int) $row->total_siswa;
             $total_sekolah_siswa += $tot_siswa;
 
-            // Hitung total mapel
-            $cnt_mapel = $this->db->where('id_pembelajaran', $id_pemb)->count_all_results('pembelajaran_mapel');
+            // Hitung total mapel (hanya yang dicetak di rapor PTS)
+            $cnt_mapel = $this->db->from('pembelajaran_mapel pm')
+                ->join('mapel m', 'm.id_mapel = pm.id_mapel')
+                ->where('pm.id_pembelajaran', $id_pemb)
+                ->where('COALESCE(pm.cetak_rapor_pts, 1) =', 1)
+                ->where('COALESCE(m.cetak_rapor_pts, 1) =', 1)
+                ->count_all_results();
             $total_sekolah_mapel += $cnt_mapel;
 
-            // Ambil PM ids
-            $pm_rows = $this->db->select('id_pembelajaran_mapel')->where('id_pembelajaran', $id_pemb)->get('pembelajaran_mapel')->result();
+            // Ambil PM ids (hanya yang dicetak di rapor PTS)
+            $pm_rows = $this->db->select('pm.id_pembelajaran_mapel')
+                ->from('pembelajaran_mapel pm')
+                ->join('mapel m', 'm.id_mapel = pm.id_mapel')
+                ->where('pm.id_pembelajaran', $id_pemb)
+                ->where('COALESCE(pm.cetak_rapor_pts, 1) =', 1)
+                ->where('COALESCE(m.cetak_rapor_pts, 1) =', 1)
+                ->get()->result();
             $pm_ids = array_column($pm_rows, 'id_pembelajaran_mapel');
 
             $terisi_formatif = 0;
@@ -416,9 +429,10 @@ class Nilai_siswa_model extends MY_Model
                     ->get('nilai_siswa')->row();
                 $terisi_psts = $qp ? (int)$qp->cnt : 0;
 
-                // Capaian
+                // Capaian (hanya mapel yang dicetak di PTS)
                 $qc = $this->db->select('COUNT(id_rapor_capaian) as cnt')
                     ->where('id_pembelajaran', $id_pemb)
+                    ->where_in('id_pembelajaran_mapel', $pm_ids)
                     ->where("capaian_kompetensi IS NOT NULL AND TRIM(capaian_kompetensi) != ''")
                     ->get('rapor_pts_capaian')->row();
                 $terisi_capaian = $qc ? (int)$qc->cnt : 0;

@@ -293,6 +293,10 @@
                                 <?php endforeach; ?>
                             </select>
                         </div>
+                        <a href="<?php echo url('nilai_siswa/setting_mapel_rapor_pts/' . $id_pembelajaran); ?>" class="btn btn-warning btn-sm radius-8 px-14 py-8 d-inline-flex align-items-center gap-1 fw-semibold text-dark">
+                            <iconify-icon icon="solar:checklist-minimalistic-bold" class="text-base"></iconify-icon>
+                            Ceklis Mapel PTS
+                        </a>
                         <a href="<?php echo url('nilai_siswa/persentase_rapor_pts'); ?>" class="btn btn-outline-secondary btn-sm radius-8 px-14 py-8 d-inline-flex align-items-center gap-1 fw-semibold">
                             <iconify-icon icon="solar:arrow-left-linear" class="text-base"></iconify-icon>
                             Semua Rombel
@@ -318,6 +322,10 @@
                                 </a>
                             <?php endif; ?>
                         </form>
+                        <a href="<?php echo url('nilai_siswa/setting_mapel_rapor_pts'); ?>" class="btn btn-warning btn-sm radius-8 px-14 py-8 d-inline-flex align-items-center gap-1 fw-semibold text-dark">
+                            <iconify-icon icon="solar:checklist-minimalistic-bold" class="text-base"></iconify-icon>
+                            Ceklis Mapel PTS
+                        </a>
                     <?php endif; ?>
                 </div>
             </div>
