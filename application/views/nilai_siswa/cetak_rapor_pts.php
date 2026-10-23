@@ -60,15 +60,19 @@
         /* Container Rapor (Ukuran Pas Kertas A4) */
         .page-rapor {
             width: 210mm;
-            min-height: 297mm;
-            padding: 12mm 15mm 12mm 15mm;
+            min-height: 296.5mm;
+            height: 296.5mm;
+            max-height: 296.5mm;
+            padding: 10mm 14mm 16mm 14mm;
             margin: 0 auto 20px auto;
             background: #ffffff;
             box-shadow: 0 4px 15px rgba(0,0,0,0.08);
             position: relative;
+            box-sizing: border-box;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
+            overflow: hidden;
         }
 
         .page-inner {
@@ -79,8 +83,8 @@
         .kop-wrapper {
             width: 100%;
             border-bottom: 3px double #000000;
-            padding-bottom: 5px;
-            margin-bottom: 8px;
+            padding-bottom: 6px;
+            margin-bottom: 14px;
         }
         .kop-table {
             width: 100%;
@@ -282,8 +286,8 @@
             margin-bottom: 6px !important;
         }
         .dense-mode .kop-wrapper {
-            margin-bottom: 5px !important;
-            padding-bottom: 3px !important;
+            margin-bottom: 10px !important;
+            padding-bottom: 4px !important;
         }
         .dense-mode .rapor-title-box {
             margin-bottom: 6px !important;
@@ -294,42 +298,64 @@
 
         /* FOOTER HALAMAN */
         .rapor-footer {
-            width: 100%;
+            position: absolute;
+            bottom: 7mm;
+            left: 14mm;
+            right: 14mm;
+            width: calc(210mm - 28mm);
             border-top: 1px solid #999;
             padding-top: 3px;
-            margin-top: 8px;
             font-size: 7.5pt;
             color: #555;
             display: flex;
             justify-content: space-between;
             align-items: center;
+            background: #ffffff;
         }
 
         @media print {
-            body {
-                background: #ffffff;
-                padding: 0;
+            @page {
+                size: A4 portrait;
                 margin: 0;
+            }
+            html, body {
+                width: 210mm;
+                height: 297mm;
+                background: #ffffff !important;
+                padding: 0 !important;
+                margin: 0 !important;
             }
             .screen-toolbar {
                 display: none !important;
             }
             .page-rapor {
-                width: 100%;
-                min-height: 100vh;
-                margin: 0;
-                padding: 10mm 14mm 10mm 14mm;
-                box-shadow: none;
-                page-break-after: always;
-                break-after: page;
+                width: 210mm !important;
+                height: 296.5mm !important;
+                min-height: 296.5mm !important;
+                max-height: 296.5mm !important;
+                margin: 0 !important;
+                padding: 10mm 14mm 16mm 14mm !important;
+                box-shadow: none !important;
+                position: relative !important;
+                box-sizing: border-box !important;
+                overflow: hidden !important;
+                page-break-after: always !important;
+                break-after: page !important;
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
             }
             .page-rapor:last-child {
-                page-break-after: avoid;
-                break-after: avoid;
+                page-break-after: auto !important;
+                break-after: auto !important;
             }
-            @page {
-                size: A4 portrait;
-                margin: 0;
+            .rapor-footer {
+                position: absolute !important;
+                bottom: 7mm !important;
+                left: 14mm !important;
+                right: 14mm !important;
+                width: calc(210mm - 28mm) !important;
+                border-top: 1px solid #999 !important;
+                background: #ffffff !important;
             }
         }
     </style>
