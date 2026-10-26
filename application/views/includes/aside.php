@@ -1212,6 +1212,16 @@
                     </a>
                 </li>
 
+                <?php if ($is_admin_aside): ?>
+                <!-- 14. DOWNLOAD FINGERPRINT BRIDGE (KHUSUS ADMIN) -->
+                <li class="menu-theme-gray">
+                    <a href="<?php echo $url->assets ?>downloads/MKDC_Fingerprint_Bridge_Setup.exe" download class="d-flex align-items-center gap-2">
+                        <span class="menu-icon-box"><iconify-icon icon="solar:fingerprint-linear"></iconify-icon></span>
+                        <span>Download Fingerprint Bridge</span>
+                    </a>
+                </li>
+                <?php endif; ?>
+
                 <li class="menu-theme-gray">
                     <a href="<?php echo url('logout') ?>" class="text-danger">
                         <span class="menu-icon-box"><iconify-icon icon="solar:logout-2-linear" class="text-danger"></iconify-icon></span>
