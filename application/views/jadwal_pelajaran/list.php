@@ -65,7 +65,7 @@
                 </div>
                 <div class="card-body p-20">
                     <p class="text-secondary-light text-sm mb-0">
-                        Sistem mendukung **Multi-Versi Jadwal**. Anda dapat merancang jadwal baru sebagai <strong>Draft</strong> dengan tanggal mulai efektif di masa mendatang. Ketika versi jadwal baru diaktifkan, tanggal akhir efektif jadwal lama akan terisi otomatis.
+                        Sistem mendukung **Multi-Versi Jadwal**. Anda dapat merancang jadwal baru sebagai <strong>Draft</strong> dengan tanggal mulai efektif yang ditentukan. Ketika versi jadwal baru diaktifkan, jadwal lama akan otomatis diarsipkan dan Ceklis KBM mulai tanggal efektif akan mengambil data dari jadwal baru tanpa mengubah jadwal lama maupun ceklis yang sudah dihitung.
                     </p>
                 </div>
             </div>
@@ -113,7 +113,7 @@
                             <th>RENTANG TANGGAL EFEKTIF</th>
                             <th>KETERATURAN</th>
                             <th>KETERANGAN</th>
-                            <th class="text-end pe-20" style="width: 220px;">AKSI</th>
+                            <th class="text-end pe-20" style="width: 240px;">AKSI</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -165,10 +165,10 @@
                                     <td class="text-end pe-20">
                                         <div class="d-flex align-items-center justify-content-end gap-1">
                                             <?php if ($h->status === 'Aktif'): ?>
-                                                <a href="<?php echo url('jadwal_pelajaran/semua/' . $h->id_jadwal_header) ?>" class="btn btn-outline-primary btn-sm px-10 py-6 radius-6 text-xs fw-semibold" title="Lihat Jadwal (Read-Only)">
+                                                <a href="<?php echo url('jadwal_pelajaran/semua/' . $h->id_jadwal_header) ?>" class="btn btn-outline-primary btn-sm px-10 py-6 radius-6 text-xs fw-semibold" title="Lihat Jadwal">
                                                     <iconify-icon icon="solar:eye-bold" class="me-1"></iconify-icon> Lihat
                                                 </a>
-                                                <button type="button" class="btn btn-warning-600 text-white btn-sm px-10 py-6 radius-6 text-xs fw-semibold" data-bs-toggle="modal" data-bs-target="#modalSalinVersi<?php echo $h->id_jadwal_header ?>" title="Duplikat ke Draft Baru untuk Mengedit">
+                                                <button type="button" class="btn btn-warning-600 text-white btn-sm px-10 py-6 radius-6 text-xs fw-semibold" data-bs-toggle="modal" data-bs-target="#modalSalinVersi<?php echo $h->id_jadwal_header ?>" title="Duplikat ke Draft Baru untuk Perubahan Jadwal">
                                                     <iconify-icon icon="solar:copy-bold" class="me-1"></iconify-icon> Salin ke Draft
                                                 </button>
                                             <?php elseif (!empty($h->is_expired)): ?>
@@ -196,6 +196,13 @@
                                                     <iconify-icon icon="solar:menu-dots-bold"></iconify-icon>
                                                 </button>
                                                 <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 radius-8">
+                                                    <?php if ($h->status === 'Aktif' && empty($is_nonaktif)): ?>
+                                                        <li>
+                                                            <a class="dropdown-item text-xs text-secondary-light d-flex align-items-center gap-2 py-8" href="<?php echo url('jadwal_pelajaran/semua/' . $h->id_jadwal_header . '?edit=1') ?>">
+                                                                <iconify-icon icon="solar:pen-bold" class="text-sm"></iconify-icon> Edit Slot Versi Ini
+                                                            </a>
+                                                        </li>
+                                                    <?php endif; ?>
                                                     <?php if ($h->status !== 'Aktif'): ?>
                                                         <li>
                                                             <button type="button" class="dropdown-item text-xs text-secondary-light d-flex align-items-center gap-2 py-8" data-bs-toggle="modal" data-bs-target="#modalSalinVersi<?php echo $h->id_jadwal_header ?>">
@@ -261,7 +268,7 @@
                             </div>
                             <div class="mb-16">
                                 <label class="form-label fw-semibold text-secondary-light text-sm mb-8">Tanggal Mulai Efektif</label>
-                                <input type="date" name="tanggal_mulai_efektif" class="form-control radius-8" value="<?php echo date('Y-m-d', strtotime('next monday')) ?>" required>
+                                <input type="date" name="tanggal_mulai_efektif" class="form-control radius-8" value="<?php echo date('Y-m-d') ?>" required>
                             </div>
                             <div class="mb-0">
                                 <label class="form-label fw-semibold text-secondary-light text-sm mb-8">Keterangan / Catatan Revisi</label>
@@ -333,7 +340,7 @@
                     </div>
                     <div class="mb-16">
                         <label class="form-label fw-semibold text-secondary-light text-sm mb-8">Tanggal Mulai Efektif (Hari KBM Pertama)</label>
-                        <input type="date" name="tanggal_mulai_efektif" class="form-control radius-8" value="<?php echo date('Y-m-d', strtotime('next monday')) ?>" required>
+                        <input type="date" name="tanggal_mulai_efektif" class="form-control radius-8" value="<?php echo date('Y-m-d') ?>" required>
                     </div>
                     <div class="mb-0">
                         <label class="form-label fw-semibold text-secondary-light text-sm mb-8">Keterangan / Catatan Perubahan</label>
@@ -348,5 +355,4 @@
         </div>
     </div>
 </div>
-
 <?php include viewPath('includes/footer'); ?>

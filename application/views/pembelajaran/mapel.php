@@ -9,7 +9,8 @@
                 <div class="row gy-3">
                     <div class="col-md-3">
                         <span class="text-secondary-light d-block">Tahun/Semester</span>
-                        <strong><?php echo $pembelajaran->tahun_pelajaran ?> (<?php echo $pembelajaran->semester ?>)</strong>
+                        <strong><?php echo $pembelajaran->tahun_pelajaran ?>
+                            (<?php echo $pembelajaran->semester ?>)</strong>
                     </div>
                     <div class="col-md-3">
                         <span class="text-secondary-light d-block">Lembaga</span>
@@ -50,7 +51,8 @@
                                 ?>
                                 <tr>
                                     <td>
-                                        <input class="form-check-input mapel-check" type="checkbox" name="mapel[]" value="<?php echo $m->id_mapel ?>" data-mapel="<?php echo $m->id_mapel ?>" <?php echo $selected ? 'checked' : '' ?>>
+                                        <input class="form-check-input mapel-check" type="checkbox" name="mapel[]"
+                                            value="<?php echo $m->id_mapel ?>" data-mapel="<?php echo $m->id_mapel ?>" <?php echo $selected ? 'checked' : '' ?>>
                                     </td>
                                     <td>
                                         <span class="fw-semibold"><?php echo $m->nama_mapel ?></span>
@@ -59,10 +61,15 @@
                                         <?php endif; ?>
                                     </td>
                                     <td>
-                                        <input type="number" min="0" class="form-control mapel-detail mapel-<?php echo $m->id_mapel ?>" name="jumlah_jam[<?php echo $m->id_mapel ?>]" value="<?php echo $row ? $row->jumlah_jam : '' ?>" placeholder="0" <?php echo $selected ? '' : 'disabled' ?>>
+                                        <input type="number" min="1"
+                                            class="form-control mapel-detail mapel-jam-<?php echo $m->id_mapel ?> mapel-<?php echo $m->id_mapel ?>"
+                                            name="jumlah_jam[<?php echo $m->id_mapel ?>]"
+                                            value="<?php echo ($row && (int) $row->jumlah_jam > 0) ? (int) $row->jumlah_jam : '' ?>"
+                                            placeholder="2" <?php echo $selected ? '' : 'disabled' ?>>
                                     </td>
                                     <td>
-                                        <select class="form-select mapel-detail mapel-<?php echo $m->id_mapel ?>" name="id_ptk[<?php echo $m->id_mapel ?>]" <?php echo $selected ? '' : 'disabled' ?>>
+                                        <select class="form-select mapel-detail mapel-<?php echo $m->id_mapel ?>"
+                                            name="id_ptk[<?php echo $m->id_mapel ?>]" <?php echo $selected ? '' : 'disabled' ?>>
                                             <option value="">Pilih PTK</option>
                                             <?php foreach ($ptk as $p): ?>
                                                 <option value="<?php echo $p->id_ptk ?>" <?php echo $row && $row->id_ptk == $p->id_ptk ? 'selected' : '' ?>>
@@ -75,7 +82,8 @@
                             <?php endforeach; ?>
                             <?php if (empty($mapel)): ?>
                                 <tr>
-                                    <td colspan="4" class="text-center text-secondary-light py-4">Belum ada data mata pelajaran.</td>
+                                    <td colspan="4" class="text-center text-secondary-light py-4">Belum ada data mata
+                                        pelajaran.</td>
                                 </tr>
                             <?php endif; ?>
                         </tbody>
@@ -92,8 +100,15 @@
 </div>
 <?php include viewPath('includes/footer'); ?>
 <script>
-    $('.mapel-check').on('change', function() {
+    $('.mapel-check').on('change', function () {
         const id = $(this).data('mapel');
-        $('.mapel-' + id).prop('disabled', !$(this).is(':checked'));
+        const isChecked = $(this).is(':checked');
+        $('.mapel-' + id).prop('disabled', !isChecked);
+        if (isChecked) {
+            const jamInput = $('.mapel-jam-' + id);
+            if (!jamInput.val() || parseInt(jamInput.val(), 10) <= 0) {
+                jamInput.val(2);
+            }
+        }
     });
 </script>

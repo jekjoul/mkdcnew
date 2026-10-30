@@ -58,6 +58,7 @@ class Jadwal_pelajaran extends MY_Controller
             }
             $this->db->order_by('FIELD(h.status, "Aktif", "Draft", "Nonaktif")', '', false);
             $this->db->order_by('h.tanggal_mulai_efektif', 'DESC');
+            $this->db->order_by('h.id_jadwal_header', 'DESC');
             $headers_query = $this->db->get();
             $headers = ($headers_query && is_object($headers_query)) ? $headers_query->result() : [];
             foreach ($headers as $h) {
@@ -95,7 +96,7 @@ class Jadwal_pelajaran extends MY_Controller
         }
 
         $nama_jadwal = trim(post('nama_jadwal'));
-        $tanggal_mulai_efektif = post('tanggal_mulai_efektif') ?: date('Y-m-d', strtotime('next monday'));
+        $tanggal_mulai_efektif = post('tanggal_mulai_efektif') ?: date('Y-m-d');
         $keterangan = trim(post('keterangan'));
 
         $this->db->insert('jadwal_pelajaran_header', [
@@ -118,6 +119,11 @@ class Jadwal_pelajaran extends MY_Controller
     {
         postAllowed();
         $id_jadwal_header = (int) $id_jadwal_header;
+        $header = $this->db->get_where('jadwal_pelajaran_header', ['id_jadwal_header' => $id_jadwal_header])->row();
+        if (!$header) {
+            show_404();
+        }
+
         $nama_jadwal = trim(post('nama_jadwal'));
         $tanggal_mulai_efektif = post('tanggal_mulai_efektif');
         $keterangan = trim(post('keterangan'));
@@ -129,6 +135,9 @@ class Jadwal_pelajaran extends MY_Controller
             'keterangan' => $keterangan,
             'updated_at' => date('Y-m-d H:i:s')
         ]);
+
+        // Sinkronkan tanggal_akhir_efektif antar versi jadwal agar tidak ada celah tanggal (gap) atau tumpang tindih
+        $this->syncHeaderEffectiveRanges((int)$header->id_tahun_pelajaran);
 
         $this->session->set_flashdata('alert-type', 'success');
         $this->session->set_flashdata('alert', 'Informasi versi jadwal berhasil diperbarui.');
@@ -143,8 +152,10 @@ class Jadwal_pelajaran extends MY_Controller
         $header = ($header_query && is_object($header_query)) ? $header_query->row() : null;
 
         if ($header && $header->status !== 'Aktif') {
+            $tp_id = (int)$header->id_tahun_pelajaran;
             $this->db->delete('jadwal_pelajaran_item', ['id_jadwal_header' => $id_jadwal_header]);
             $this->db->delete('jadwal_pelajaran_header', ['id_jadwal_header' => $id_jadwal_header]);
+            $this->syncHeaderEffectiveRanges($tp_id);
             $this->session->set_flashdata('alert-type', 'success');
             $this->session->set_flashdata('alert', 'Versi jadwal berhasil dihapus.');
         } else {
@@ -162,7 +173,7 @@ class Jadwal_pelajaran extends MY_Controller
         if (!$source) show_404();
 
         $nama_jadwal = trim(post('nama_jadwal')) ?: ('Salinan ' . $source->nama_jadwal);
-        $tanggal_mulai_efektif = post('tanggal_mulai_efektif') ?: date('Y-m-d', strtotime('next monday'));
+        $tanggal_mulai_efektif = post('tanggal_mulai_efektif') ?: date('Y-m-d');
         $keterangan = trim(post('keterangan'));
         if ($keterangan === '') {
             $keterangan = 'Disalin dari ' . $source->nama_jadwal;
@@ -179,15 +190,37 @@ class Jadwal_pelajaran extends MY_Controller
         ]);
         $new_id = $this->db->insert_id();
 
+        // Petakan mapel aktif saat ini untuk menyalin id_ptk terbaru ke Draft baru
+        $pm_active_map = [];
+        if ($this->db->table_exists('pembelajaran_mapel')) {
+            $pm_rows = $this->db->get('pembelajaran_mapel')->result();
+            foreach ($pm_rows as $pmr) {
+                $pm_active_map[(int)$pmr->id_pembelajaran][(int)$pmr->id_mapel] = $pmr;
+            }
+        }
+
         $items_query = $this->db->get_where('jadwal_pelajaran_item', ['id_jadwal_header' => (int)$id_jadwal_header]);
         $items = ($items_query && is_object($items_query)) ? $items_query->result() : [];
         foreach ($items as $item) {
+            $id_pem = (int)$item->id_pembelajaran;
+            $id_map = (int)$item->id_mapel;
+            $pm_curr = isset($pm_active_map[$id_pem][$id_map]) ? $pm_active_map[$id_pem][$id_map] : null;
+
+            // Jika mapel pada jadwal sumber sudah dinonaktifkan (jumlah_jam <= 0) di pembelajaran_mapel,
+            // jangan salin mapel nonaktif ke Draft baru agar slot tersebut kosong dan siap diisi mapel baru
+            if (!$pm_curr || (int)$pm_curr->jumlah_jam <= 0) {
+                continue;
+            }
+
+            $ptk_id = !empty($pm_curr->id_ptk) ? (int)$pm_curr->id_ptk : (!empty($item->id_ptk) ? (int)$item->id_ptk : null);
+
             $this->db->insert('jadwal_pelajaran_item', [
                 'id_jadwal_header' => $new_id,
-                'id_pembelajaran' => $item->id_pembelajaran,
+                'id_pembelajaran' => $id_pem,
                 'hari' => $item->hari,
                 'slot_ke' => $item->slot_ke,
-                'id_mapel' => $item->id_mapel,
+                'id_mapel' => $id_map,
+                'id_ptk' => $ptk_id,
                 'created_at' => date('Y-m-d H:i:s')
             ]);
         }
@@ -241,7 +274,7 @@ class Jadwal_pelajaran extends MY_Controller
         $tgl_mulai_target = !empty($target->tanggal_mulai_efektif) ? $target->tanggal_mulai_efektif : date('Y-m-d');
         $tgl_akhir_prev = date('Y-m-d', strtotime($tgl_mulai_target . ' -1 day'));
 
-        // Auto-close currently active headers for the same school year
+        // Auto-close currently active headers for the same school year (tanpa mengubah item jadwal lama sedikitpun)
         $active_query = $this->db->get_where('jadwal_pelajaran_header', [
             'id_tahun_pelajaran' => $target->id_tahun_pelajaran,
             'status' => 'Aktif',
@@ -250,6 +283,9 @@ class Jadwal_pelajaran extends MY_Controller
         $active_headers = ($active_query && is_object($active_query)) ? $active_query->result() : [];
 
         foreach ($active_headers as $ah) {
+            // Pastikan item pada jadwal lama memiliki snapshot id_ptk sebelum diarsipkan
+            $this->backfillJadwalItemPtk((int)$ah->id_jadwal_header);
+
             $this->db->where('id_jadwal_header', $ah->id_jadwal_header);
             $this->db->update('jadwal_pelajaran_header', [
                 'status' => 'Nonaktif',
@@ -262,15 +298,24 @@ class Jadwal_pelajaran extends MY_Controller
         $this->db->where('id_jadwal_header', $id_jadwal_header);
         $this->db->update('jadwal_pelajaran_header', [
             'status' => 'Aktif',
+            'tanggal_mulai_efektif' => $tgl_mulai_target,
             'tanggal_akhir_efektif' => null,
             'updated_at' => date('Y-m-d H:i:s')
         ]);
+
+        // Pastikan item pada jadwal baru yang diaktifkan juga tersinkron id_ptk-nya
+        $this->backfillJadwalItemPtk($id_jadwal_header);
+
+        // Sinkronkan rentang tanggal efektif seluruh versi di tahun pelajaran ini
+        $this->syncHeaderEffectiveRanges((int)$target->id_tahun_pelajaran);
 
         // Auto-sync agendas starting from effective date forward
         $this->load->model('Agenda_pembelajaran_model', 'agenda_model');
         $pm_query = $this->db->select('id_pembelajaran_mapel')->from('pembelajaran_mapel pm')
             ->join('pembelajaran p', 'p.id_pembelajaran = pm.id_pembelajaran')
-            ->where('p.status', 'Aktif')->get();
+            ->where('p.status', 'Aktif')
+            ->where('pm.jumlah_jam >', 0)
+            ->get();
         $active_pm = ($pm_query && is_object($pm_query)) ? $pm_query->result() : [];
 
         foreach ($active_pm as $pm) {
@@ -278,8 +323,50 @@ class Jadwal_pelajaran extends MY_Controller
         }
 
         $this->session->set_flashdata('alert-type', 'success');
-        $this->session->set_flashdata('alert', 'Versi Jadwal "' . html_escape($target->nama_jadwal) . '" berhasil diaktifkan! Berlaku efektif mulai ' . date('d M Y', strtotime($tgl_mulai_target)) . '. Versi sebelumnya telah otomatis di-set tanggal akhirnya ke ' . date('d M Y', strtotime($tgl_akhir_prev)) . '.');
+        $this->session->set_flashdata('alert', 'Versi Jadwal "' . html_escape($target->nama_jadwal) . '" berhasil diaktifkan! Berlaku efektif mulai ' . date('d M Y', strtotime($tgl_mulai_target)) . '. Jadwal lama sebelum tanggal tersebut tetap terjaga dan tidak berubah.');
         redirect('jadwal_pelajaran');
+    }
+
+    private function syncHeaderEffectiveRanges($id_tahun_pelajaran)
+    {
+        if ($id_tahun_pelajaran <= 0 || !$this->db->table_exists('jadwal_pelajaran_header')) {
+            return;
+        }
+
+        $headers = $this->db->where('id_tahun_pelajaran', (int)$id_tahun_pelajaran)
+            ->where_in('status', ['Aktif', 'Nonaktif'])
+            ->order_by('tanggal_mulai_efektif', 'ASC')
+            ->order_by("CASE WHEN status = 'Nonaktif' THEN 1 ELSE 2 END", 'ASC', false)
+            ->order_by('id_jadwal_header', 'ASC')
+            ->get('jadwal_pelajaran_header')
+            ->result();
+
+        $count = count($headers);
+        if ($count === 0) {
+            return;
+        }
+
+        for ($i = 0; $i < $count; $i++) {
+            $curr = $headers[$i];
+            if ($curr->status === 'Aktif' && $i === $count - 1) {
+                if ($curr->tanggal_akhir_efektif !== null) {
+                    $this->db->where('id_jadwal_header', $curr->id_jadwal_header)
+                        ->update('jadwal_pelajaran_header', ['tanggal_akhir_efektif' => null]);
+                }
+            } elseif ($i < $count - 1) {
+                $next = $headers[$i + 1];
+                if (!empty($next->tanggal_mulai_efektif)) {
+                    $expected_end = date('Y-m-d', strtotime($next->tanggal_mulai_efektif . ' -1 day'));
+                    if (!empty($curr->tanggal_mulai_efektif) && $expected_end < $curr->tanggal_mulai_efektif) {
+                        $expected_end = $curr->tanggal_mulai_efektif;
+                    }
+                    if ($curr->tanggal_akhir_efektif !== $expected_end) {
+                        $this->db->where('id_jadwal_header', $curr->id_jadwal_header)
+                            ->update('jadwal_pelajaran_header', ['tanggal_akhir_efektif' => $expected_end]);
+                    }
+                }
+            }
+        }
     }
 
     public function waktu()
@@ -339,29 +426,38 @@ class Jadwal_pelajaran extends MY_Controller
         $this->page_data['page']->subtitleUrl = 'jadwal_pelajaran/semua/' . $id_jadwal_header;
         $this->page_data['icon'] = 'akar-icons:schedule';
 
+        $is_expired = $this->isHeaderExpired($header);
+        $force_edit = ((int)$this->input->get('edit') === 1) && ($header->status === 'Aktif') && !$is_expired;
+        $is_locked  = ($header->status !== 'Draft' && !$force_edit) || $is_expired;
+
         $settings = $this->getSettings(0);
         $mapel_by_pembelajaran = [];
+        $mapel_lookup_by_pembelajaran = [];
         $items = [];
 
         foreach ($pembelajaran as $row) {
-            $mapel_by_pembelajaran[$row->id_pembelajaran] = $this->getMapelPembelajaran($row->id_pembelajaran);
-            $items[$row->id_pembelajaran] = $this->getItemsByHeader($row->id_pembelajaran, $id_jadwal_header, $settings);
+            $id_pem = (int)$row->id_pembelajaran;
+            // Bank Mapel (untuk drag & drop) hanya menampilkan mapel aktif (jumlah_jam > 0)
+            $mapel_by_pembelajaran[$id_pem] = $this->getMapelPembelajaran($id_pem);
+            // Lookup Mapel untuk sel tabel jadwal mencakup juga mapel historis pada header ini agar di jadwal lama mapel yang diganti tidak pernah hilang
+            $mapel_lookup_by_pembelajaran[$id_pem] = $this->getMapelLookupForHeader($id_pem, $id_jadwal_header, $header->status, $is_locked);
+            $items[$id_pem] = $this->getItemsByHeader($id_pem, $id_jadwal_header, $settings, $is_locked, $mapel_by_pembelajaran[$id_pem]);
         }
 
         $teachers_query = $this->db->where('status_keaktifan', 'Aktif')->order_by('nama_ptk', 'ASC')->get('ptk');
         $teachers = ($teachers_query && is_object($teachers_query)) ? $teachers_query->result() : [];
 
-        $is_expired = $this->isHeaderExpired($header);
-
         $this->page_data['header'] = $header;
-        $this->page_data['is_locked'] = ($header->status === 'Aktif' || $is_expired);
+        $this->page_data['is_locked'] = $is_locked;
         $this->page_data['is_expired'] = $is_expired;
+        $this->page_data['force_edit'] = $force_edit;
         $this->page_data['id_jadwal_header'] = $id_jadwal_header;
         $this->page_data['hari'] = $this->hari;
         $this->page_data['settings'] = $settings;
         $this->page_data['menit_jp'] = $this->getMenitJp($settings);
         $this->page_data['pembelajaran'] = $pembelajaran;
         $this->page_data['mapel_by_pembelajaran'] = $mapel_by_pembelajaran;
+        $this->page_data['mapel_lookup_by_pembelajaran'] = $mapel_lookup_by_pembelajaran;
         $this->page_data['items'] = $items;
         $this->page_data['teachers'] = $teachers;
 
@@ -397,8 +493,10 @@ class Jadwal_pelajaran extends MY_Controller
         $items = [];
 
         foreach ($pembelajaran as $row) {
-            $mapel_by_pembelajaran[$row->id_pembelajaran] = $this->getMapelPembelajaran($row->id_pembelajaran);
-            $items[$row->id_pembelajaran] = $this->getItemsByHeader($row->id_pembelajaran, $id_jadwal_header, $settings);
+            $id_pem = (int)$row->id_pembelajaran;
+            $lookup = $this->getMapelLookupForHeader($id_pem, $id_jadwal_header, $header ? $header->status : 'Aktif', true);
+            $mapel_by_pembelajaran[$id_pem] = array_values($lookup);
+            $items[$id_pem] = $this->getItemsByHeader($id_pem, $id_jadwal_header, $settings, true);
         }
 
         $teachers_query = $this->db->where('status_keaktifan', 'Aktif')->order_by('nama_ptk', 'ASC')->get('ptk');
@@ -431,10 +529,10 @@ class Jadwal_pelajaran extends MY_Controller
         $header = ($header_query && is_object($header_query)) ? $header_query->row() : null;
         if (!$header) show_404();
 
-        // Validasi Proteksi: Jadwal Aktif atau Expired tidak boleh diedit langsung
-        if ($header->status === 'Aktif' || $this->isHeaderExpired($header)) {
+        // Validasi Proteksi: Jadwal Lama (Nonaktif / Expired) TIDAK BOLEH diedit sama sekali
+        if ($header->status === 'Nonaktif' || $this->isHeaderExpired($header)) {
             $this->session->set_flashdata('alert-type', 'danger');
-            $this->session->set_flashdata('alert', 'Versi Jadwal yang sedang Aktif/Arsip terkunci (Read-Only). Untuk membuat perubahan, silakan gunakan tombol "Duplikat ke Draft Baru".');
+            $this->session->set_flashdata('alert', 'Versi Jadwal Arsip/Lama terkunci (Read-Only) dan tidak boleh diubah. Gunakan versi jadwal baru.');
             redirect('jadwal_pelajaran/semua/' . $id_jadwal_header);
             return;
         }
@@ -442,10 +540,13 @@ class Jadwal_pelajaran extends MY_Controller
         $pembelajaran = $this->getAllPembelajaran('Aktif');
         $valid_ids = [];
         $mapel_limits = [];
+        $mapel_ptk_map = [];
         foreach ($pembelajaran as $row) {
-            $valid_ids[] = (int) $row->id_pembelajaran;
-            foreach ($this->getMapelPembelajaran($row->id_pembelajaran) as $mapel) {
-                $mapel_limits[$row->id_pembelajaran][$mapel->id_mapel] = (int) $mapel->jumlah_jam;
+            $id_pem = (int) $row->id_pembelajaran;
+            $valid_ids[] = $id_pem;
+            foreach ($this->getMapelPembelajaran($id_pem) as $mapel) {
+                $mapel_limits[$id_pem][(int)$mapel->id_mapel] = max(1, (int) $mapel->jumlah_jam);
+                $mapel_ptk_map[$id_pem][(int)$mapel->id_mapel] = !empty($mapel->id_ptk) ? (int)$mapel->id_ptk : null;
             }
         }
 
@@ -483,6 +584,7 @@ class Jadwal_pelajaran extends MY_Controller
                             'hari' => $hari,
                             'slot_ke' => $slot_ke,
                             'id_mapel' => $id_mapel,
+                            'id_ptk' => $mapel_ptk_map[$id_pembelajaran][$id_mapel] ?? null,
                             'created_at' => date('Y-m-d H:i:s')
                         ];
                     }
@@ -503,12 +605,14 @@ class Jadwal_pelajaran extends MY_Controller
         // Update header timestamp
         $this->db->where('id_jadwal_header', $id_jadwal_header)->update('jadwal_pelajaran_header', ['updated_at' => date('Y-m-d H:i:s')]);
 
-        // If this header is active, trigger agenda auto-sync
+        // If this header is active, trigger agenda auto-sync from effective date forward
         if ($header->status === 'Aktif') {
             $this->load->model('Agenda_pembelajaran_model', 'agenda_model');
             $pm_query = $this->db->select('id_pembelajaran_mapel')->from('pembelajaran_mapel pm')
                 ->join('pembelajaran p', 'p.id_pembelajaran = pm.id_pembelajaran')
-                ->where('p.status', 'Aktif')->get();
+                ->where('p.status', 'Aktif')
+                ->where('pm.jumlah_jam >', 0)
+                ->get();
             $active_pm = ($pm_query && is_object($pm_query)) ? $pm_query->result() : [];
 
             foreach ($active_pm as $pm) {
@@ -518,7 +622,8 @@ class Jadwal_pelajaran extends MY_Controller
 
         $this->session->set_flashdata('alert-type', 'success');
         $this->session->set_flashdata('alert', 'Susunan jadwal mingguan untuk "' . html_escape($header->nama_jadwal) . '" berhasil disimpan.');
-        redirect('jadwal_pelajaran/semua/' . $id_jadwal_header);
+        $redirect_suffix = ($header->status === 'Aktif') ? '?edit=1' : '';
+        redirect('jadwal_pelajaran/semua/' . $id_jadwal_header . $redirect_suffix);
     }
 
     public function atur($id_pembelajaran)
@@ -661,7 +766,12 @@ class Jadwal_pelajaran extends MY_Controller
         if ($id_tahun_pelajaran <= 0) return 0;
         if (!$this->db->table_exists('jadwal_pelajaran_header')) return 0;
 
-        $existing_query = $this->db->get_where('jadwal_pelajaran_header', ['id_tahun_pelajaran' => $id_tahun_pelajaran]);
+        // Utamakan jadwal yang sedang Aktif (bukan jadwal Nonaktif/lama)
+        $existing_query = $this->db->where('id_tahun_pelajaran', $id_tahun_pelajaran)
+            ->order_by('FIELD(status, "Aktif", "Draft", "Nonaktif")', '', false)
+            ->order_by('tanggal_mulai_efektif', 'DESC')
+            ->order_by('id_jadwal_header', 'DESC')
+            ->get('jadwal_pelajaran_header');
         $existing = ($existing_query && is_object($existing_query)) ? $existing_query->row() : null;
 
         if (!$existing) {
@@ -683,14 +793,24 @@ class Jadwal_pelajaran extends MY_Controller
             return $new_id;
         }
 
-        return $existing->id_jadwal_header;
+        return (int)$existing->id_jadwal_header;
     }
 
-    private function getItemsByHeader($id_pembelajaran, $id_jadwal_header, $settings = null)
+    private function getItemsByHeader($id_pembelajaran, $id_jadwal_header, $settings = null, $is_locked = true, $active_mapels = null)
     {
         $items = [];
         if (!$this->db->table_exists('jadwal_pelajaran_item')) {
             return $items;
+        }
+
+        $active_mapel_ids = null;
+        if (!$is_locked && is_array($active_mapels)) {
+            $active_mapel_ids = [];
+            foreach ($active_mapels as $am) {
+                if ((int)$am->jumlah_jam > 0) {
+                    $active_mapel_ids[(int)$am->id_mapel] = true;
+                }
+            }
         }
 
         $this->db->where('id_pembelajaran', $id_pembelajaran);
@@ -704,7 +824,12 @@ class Jadwal_pelajaran extends MY_Controller
                     continue;
                 }
             }
-            $items[$row->hari][(int) $row->slot_ke] = (int) $row->id_mapel;
+            $id_mapel = (int) $row->id_mapel;
+            // Jika sedang dalam mode susun jadwal (Draft / Edit), jangan sisakan hidden input untuk mapel yang sudah dinonaktifkan
+            if ($active_mapel_ids !== null && !isset($active_mapel_ids[$id_mapel])) {
+                continue;
+            }
+            $items[$row->hari][(int) $row->slot_ke] = $id_mapel;
         }
 
         return $items;
@@ -763,6 +888,73 @@ class Jadwal_pelajaran extends MY_Controller
         $query = $this->db->get();
 
         return ($query && is_object($query)) ? $query->result() : [];
+    }
+
+    /**
+     * Mengambil lookup mapel untuk suatu versi jadwal (termasuk mapel historis yang ada di jadwal_pelajaran_item
+     * meskipun saat ini jumlah_jam = 0 atau sudah diganti di pembelajaran_mapel, serta menggunakan guru historis j.id_ptk untuk jadwal lama).
+     */
+    private function getMapelLookupForHeader($id_pembelajaran, $id_jadwal_header, $header_status = 'Aktif', $is_locked = true)
+    {
+        $lookup = [];
+        foreach ($this->getMapelPembelajaran($id_pembelajaran) as $m) {
+            $lookup[(int)$m->id_mapel] = clone $m;
+        }
+
+        if (!$this->db->table_exists('jadwal_pelajaran_item')) {
+            return $lookup;
+        }
+
+        $is_historical = ($header_status === 'Nonaktif');
+        $ptk_expr = $is_historical
+            ? 'COALESCE(NULLIF(j.id_ptk, 0), NULLIF(pm.id_ptk_pemilik, 0), pm.id_ptk)'
+            : 'COALESCE(NULLIF(pm.id_ptk, 0), NULLIF(j.id_ptk, 0), pm.id_ptk_pemilik)';
+
+        $sql = "
+            SELECT j.id_mapel,
+                   COUNT(*) AS placed_slots,
+                   m.nama_mapel,
+                   m.mapel_singkat,
+                   {$ptk_expr} AS resolved_id_ptk,
+                   p.nama_ptk,
+                   p.niy,
+                   COALESCE(pm.jumlah_jam, 0) AS pm_jumlah_jam
+            FROM jadwal_pelajaran_item j
+            LEFT JOIN mapel m ON m.id_mapel = j.id_mapel
+            LEFT JOIN pembelajaran_mapel pm ON (pm.id_pembelajaran = j.id_pembelajaran AND pm.id_mapel = j.id_mapel)
+            LEFT JOIN ptk p ON p.id_ptk = {$ptk_expr}
+            WHERE j.id_pembelajaran = ? AND j.id_jadwal_header = ?
+            GROUP BY j.id_mapel, m.nama_mapel, m.mapel_singkat, resolved_id_ptk, p.nama_ptk, p.niy, pm.jumlah_jam
+        ";
+        $rows = $this->db->query($sql, [(int)$id_pembelajaran, (int)$id_jadwal_header])->result();
+
+        foreach ($rows as $r) {
+            $id_mapel = (int)$r->id_mapel;
+            if ($id_mapel <= 0) continue;
+
+            if (isset($lookup[$id_mapel])) {
+                // Jika ini adalah jadwal lama (Nonaktif), pastikan guru yang tampil adalah guru historis pada versi jadwal tersebut
+                if ($is_historical && !empty($r->resolved_id_ptk)) {
+                    $lookup[$id_mapel]->id_ptk   = (int)$r->resolved_id_ptk;
+                    $lookup[$id_mapel]->nama_ptk = $r->nama_ptk;
+                    $lookup[$id_mapel]->niy      = $r->niy;
+                }
+            } elseif ($is_locked) {
+                // Mapel ini sudah diganti/dihapus dari mapel aktif, tetapi masih ada di jadwal versi ini (misal Jadwal Lama)
+                $obj = new stdClass();
+                $obj->id_pembelajaran = (int)$id_pembelajaran;
+                $obj->id_mapel        = $id_mapel;
+                $obj->jumlah_jam      = (int)$r->placed_slots;
+                $obj->id_ptk          = (int)$r->resolved_id_ptk;
+                $obj->nama_mapel      = $r->nama_mapel ?: ('Mapel #' . $id_mapel);
+                $obj->mapel_singkat   = $r->mapel_singkat ?: $obj->nama_mapel;
+                $obj->nama_ptk        = $r->nama_ptk ?: '-';
+                $obj->niy             = $r->niy ?: '';
+                $lookup[$id_mapel]    = $obj;
+            }
+        }
+
+        return $lookup;
     }
 
     private function getSettings($id_pembelajaran)
@@ -868,7 +1060,7 @@ class Jadwal_pelajaran extends MY_Controller
         foreach ($after as $index => $slot) {
             $slot = (int) $slot;
             $durasi = isset($duration[$index]) ? (int) $duration[$index] : 0;
-            $nama = isset($name[$index]) ? trim((string) $nama[$index]) : '';
+            $nama = isset($name[$index]) ? trim((string) $name[$index]) : '';
             if ($slot >= 0 && $durasi > 0) {
                 $breaks[] = ['name' => $nama !== '' ? $nama : 'Waktu Khusus', 'after' => $slot, 'duration' => $durasi];
             }
@@ -879,6 +1071,45 @@ class Jadwal_pelajaran extends MY_Controller
         });
 
         return $breaks;
+    }
+
+    private function backfillJadwalItemPtk($id_jadwal_header = 0)
+    {
+        if (!$this->db->table_exists('jadwal_pelajaran_item') || !$this->db->table_exists('pembelajaran_mapel')) {
+            return;
+        }
+        if (!$this->db->field_exists('id_ptk', 'jadwal_pelajaran_item')) {
+            return;
+        }
+
+        $where_header = $id_jadwal_header > 0 ? "AND j.id_jadwal_header = " . (int)$id_jadwal_header : "";
+        $has_pemilik = $this->db->field_exists('id_ptk_pemilik', 'pembelajaran_mapel') && $this->db->field_exists('status_takeover', 'pembelajaran_mapel');
+
+        if ($has_pemilik && $this->db->table_exists('jadwal_pelajaran_header')) {
+            $sql = "
+                UPDATE jadwal_pelajaran_item j
+                JOIN pembelajaran_mapel pm ON (pm.id_pembelajaran = j.id_pembelajaran AND pm.id_mapel = j.id_mapel)
+                LEFT JOIN jadwal_pelajaran_header h ON h.id_jadwal_header = j.id_jadwal_header
+                SET j.id_ptk = CASE
+                    WHEN h.status = 'Nonaktif' AND pm.status_takeover = 'Ya' AND pm.id_ptk_pemilik IS NOT NULL AND pm.id_ptk_pemilik > 0
+                        THEN pm.id_ptk_pemilik
+                    ELSE pm.id_ptk
+                END
+                WHERE (j.id_ptk IS NULL OR j.id_ptk = 0)
+                  AND pm.id_ptk IS NOT NULL
+                  {$where_header}
+            ";
+        } else {
+            $sql = "
+                UPDATE jadwal_pelajaran_item j
+                JOIN pembelajaran_mapel pm ON (pm.id_pembelajaran = j.id_pembelajaran AND pm.id_mapel = j.id_mapel)
+                SET j.id_ptk = pm.id_ptk
+                WHERE (j.id_ptk IS NULL OR j.id_ptk = 0)
+                  AND pm.id_ptk IS NOT NULL
+                  {$where_header}
+            ";
+        }
+        $this->db->query($sql);
     }
 
     private function ensureTables()
@@ -926,6 +1157,7 @@ class Jadwal_pelajaran extends MY_Controller
                 'hari' => ['type' => 'VARCHAR', 'constraint' => 20],
                 'slot_ke' => ['type' => 'INT', 'constraint' => 11],
                 'id_mapel' => ['type' => 'INT', 'constraint' => 11],
+                'id_ptk' => ['type' => 'INT', 'constraint' => 11, 'null' => true, 'default' => null],
                 'created_at' => ['type' => 'DATETIME', 'null' => true],
             ]);
             $this->dbforge->add_key('id_jadwal', true);
@@ -938,6 +1170,13 @@ class Jadwal_pelajaran extends MY_Controller
                     'id_jadwal_header' => ['type' => 'INT', 'constraint' => 11, 'default' => 0]
                 ]);
             }
+            if (!$this->db->field_exists('id_ptk', 'jadwal_pelajaran_item')) {
+                $this->dbforge->add_column('jadwal_pelajaran_item', [
+                    'id_ptk' => ['type' => 'INT', 'constraint' => 11, 'null' => true, 'default' => null]
+                ]);
+            }
         }
+
+        $this->backfillJadwalItemPtk();
     }
 }

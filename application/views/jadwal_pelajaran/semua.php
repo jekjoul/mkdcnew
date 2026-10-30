@@ -470,15 +470,39 @@ foreach ($hari as $h) {
                     </h6>
                     <p class="text-xs text-warning-800 mb-0">
                         <?php echo !empty($is_expired) 
-                            ? 'Rentang masa efektif jadwal ini sudah lewat sehingga bersifat arsip dan tidak dapat diaktifkan kembali. Untuk menggunakan susunan slot ini pada periode baru, silakan duplikat menjadi <strong>Draft Baru</strong>.' 
-                            : 'Susunan slot pada jadwal aktif terkunci (tidak bisa di-drag & drop) demi menjaga konsistensi agenda & presensi pembelajaran. Untuk mengubah susunan jadwal, silakan duplikat menjadi <strong>Draft Baru</strong>.'; ?>
+                            ? 'Rentang masa efektif jadwal lama ini sudah lewat sehingga bersifat arsip dan tidak dapat diubah agar riwayat jadwal lama tetap terjaga. Untuk membuat jadwal baru, silakan klik <strong>Duplikat ke Draft Baru</strong>.' 
+                            : 'Susunan slot pada jadwal aktif terkunci secara default. Jika ada perubahan jadwal untuk periode baru, gunakan <strong>Duplikat ke Draft Baru</strong>. Jika ingin langsung menyesuaikan slot pada versi aktif ini (mulai tanggal efektifnya), klik <strong>Edit Slot Versi Ini</strong>.'; ?>
+                    </p>
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <?php if ($header->status === 'Aktif' && empty($is_expired)): ?>
+                    <a href="<?php echo url('jadwal_pelajaran/semua/' . $header->id_jadwal_header . '?edit=1') ?>" class="btn btn-outline-dark btn-sm px-16 py-8 radius-8 fw-semibold d-inline-flex align-items-center gap-2">
+                        <iconify-icon icon="solar:pen-bold" class="text-lg"></iconify-icon> Edit Slot Versi Ini
+                    </a>
+                <?php endif; ?>
+                <button type="button" class="btn btn-warning-600 text-white btn-sm px-16 py-8 radius-8 fw-semibold d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#modalSalinVersiDetail">
+                    <iconify-icon icon="solar:copy-bold" class="text-lg"></iconify-icon> Duplikat ke Draft Baru
+                </button>
+            </div>
+        </div>
+    <?php elseif (!empty($force_edit)): ?>
+        <div class="alert alert-info d-flex flex-wrap align-items-center justify-content-between p-16 radius-12 mb-24 border-0 shadow-xs gap-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="w-40-px h-40-px rounded-circle bg-info-100 text-info-700 d-flex align-items-center justify-content-center flex-shrink-0">
+                    <iconify-icon icon="solar:pen-new-square-bold" class="text-2xl"></iconify-icon>
+                </div>
+                <div>
+                    <h6 class="text-md fw-bold mb-1 text-info-900">Mode Edit Versi Jadwal Aktif</h6>
+                    <p class="text-xs text-info-800 mb-0">
+                        Perubahan pada versi jadwal ini hanya berlaku mulai tanggal efektif <strong><?php echo !empty($header->tanggal_mulai_efektif) ? date('d M Y', strtotime($header->tanggal_mulai_efektif)) : 'hari ini' ?></strong>. Jadwal lama sebelumnya dan ceklis KBM yang sudah dihitung tetap aman dan tidak akan berubah.
                     </p>
                 </div>
             </div>
             <div>
-                <button type="button" class="btn btn-warning-600 text-white btn-sm px-16 py-8 radius-8 fw-semibold d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#modalSalinVersiDetail">
-                    <iconify-icon icon="solar:copy-bold" class="text-lg"></iconify-icon> Duplikat ke Draft Baru
-                </button>
+                <a href="<?php echo url('jadwal_pelajaran/semua/' . $header->id_jadwal_header) ?>" class="btn btn-secondary btn-sm px-16 py-8 radius-8 fw-semibold d-inline-flex align-items-center gap-2">
+                    <iconify-icon icon="solar:lock-bold"></iconify-icon> Selesai & Kunci Kembali
+                </a>
             </div>
         </div>
     <?php endif; ?>
@@ -495,12 +519,13 @@ foreach ($hari as $h) {
                 </h6>
                 <?php if ($header->status === 'Aktif'): ?>
                     <span class="badge bg-success-500 text-white px-10 py-4 radius-4 text-xs fw-bold">
-                        <iconify-icon icon="solar:lock-bold" class="align-middle me-1"></iconify-icon> AKTIF (TERKUNCI)
+                        <iconify-icon icon="<?php echo !empty($is_locked) ? 'solar:lock-bold' : 'solar:pen-bold'; ?>" class="align-middle me-1"></iconify-icon>
+                        <?php echo !empty($is_locked) ? 'AKTIF (TERKUNCI)' : 'AKTIF (MODE EDIT)'; ?>
                     </span>
                 <?php elseif ($header->status === 'Draft'): ?>
                     <span class="badge bg-warning-500 text-white px-10 py-4 radius-4 text-xs fw-bold">DRAFT</span>
                 <?php else: ?>
-                    <span class="badge bg-neutral-400 text-white px-10 py-4 radius-4 text-xs fw-bold">NONAKTIF</span>
+                    <span class="badge bg-neutral-400 text-white px-10 py-4 radius-4 text-xs fw-bold">NONAKTIF (ARSIP)</span>
                 <?php endif; ?>
             </div>
 
@@ -509,6 +534,13 @@ foreach ($hari as $h) {
                     <iconify-icon icon="lucide:printer"></iconify-icon> Cetak Jadwal
                 </button>
                 <?php if (empty($is_locked)): ?>
+                    <?php if ($header->status === 'Draft'): ?>
+                        <?php echo form_open(url('jadwal_pelajaran/aktifkan_versi/' . $header->id_jadwal_header), ['class' => 'd-inline m-0']); ?>
+                            <button type="submit" class="btn btn-success-600 text-white btn-sm d-inline-flex align-items-center gap-2 fw-bold" onclick="return confirm('Aktifkan versi jadwal ini sekarang? Jadwal baru akan berlaku mulai Tanggal Mulai Efektif dan jadwal lama tetap aman.')">
+                                <iconify-icon icon="solar:check-read-bold"></iconify-icon> Aktifkan Jadwal Ini
+                            </button>
+                        <?php echo form_close(); ?>
+                    <?php endif; ?>
                     <button type="button" id="generateScheduleBtn" class="btn btn-warning-600 btn-sm d-inline-flex align-items-center gap-2">
                         <iconify-icon icon="solar:magic-stick-3-linear"></iconify-icon> Generate Otomatis
                     </button>
@@ -640,10 +672,14 @@ foreach ($hari as $h) {
                                             <td class="meta-cell"><?php echo $row['mulai'] ?> - <?php echo $row['selesai'] ?></td>
                                             <?php foreach ($pembelajaran as $kelas): ?>
                                                 <?php
-                                                $kelas_mapel = isset($mapel_by_pembelajaran[$kelas->id_pembelajaran]) ? $mapel_by_pembelajaran[$kelas->id_pembelajaran] : [];
-                                                $mapel_by_id = [];
-                                                foreach ($kelas_mapel as $m) {
-                                                    $mapel_by_id[$m->id_mapel] = $m;
+                                                if (isset($mapel_lookup_by_pembelajaran[$kelas->id_pembelajaran])) {
+                                                    $mapel_by_id = $mapel_lookup_by_pembelajaran[$kelas->id_pembelajaran];
+                                                } else {
+                                                    $kelas_mapel = isset($mapel_by_pembelajaran[$kelas->id_pembelajaran]) ? $mapel_by_pembelajaran[$kelas->id_pembelajaran] : [];
+                                                    $mapel_by_id = [];
+                                                    foreach ($kelas_mapel as $m) {
+                                                        $mapel_by_id[$m->id_mapel] = $m;
+                                                    }
                                                 }
                                                 $selected_id = isset($items[$kelas->id_pembelajaran][$h][$row['slot']]) ? $items[$kelas->id_pembelajaran][$h][$row['slot']] : 0;
                                                 $selected = $selected_id && isset($mapel_by_id[$selected_id]) ? $mapel_by_id[$selected_id] : null;
@@ -651,7 +687,7 @@ foreach ($hari as $h) {
                                                 $draggable_attr = empty($is_locked) ? 'draggable="true"' : 'draggable="false"';
                                                 ?>
                                                 <td class="schedule-dropzone" data-class-id="<?php echo $kelas->id_pembelajaran ?>" data-class-label="<?php echo htmlspecialchars($class_label, ENT_QUOTES, 'UTF-8') ?>" data-hari="<?php echo $h ?>" data-slot="<?php echo $row['slot'] ?>" data-start="<?php echo $row['start_minutes'] ?>" data-end="<?php echo $row['end_minutes'] ?>">
-                                                    <input type="hidden" name="jadwal[<?php echo $kelas->id_pembelajaran ?>][<?php echo $h ?>][<?php echo $row['slot'] ?>]" value="<?php echo $selected_id ?>">
+                                                    <input type="hidden" name="jadwal[<?php echo $kelas->id_pembelajaran ?>][<?php echo $h ?>][<?php echo $row['slot'] ?>]" value="<?php echo $selected ? $selected_id : 0 ?>">
                                                     <?php if ($selected): ?>
                                                         <?php $color_style = ptk_color_style($selected->id_ptk); ?>
                                                         <div class="scheduled-token" <?php echo $draggable_attr ?> style="<?php echo $color_style ?>" data-color-style="<?php echo htmlspecialchars($color_style, ENT_QUOTES, 'UTF-8') ?>" data-class-id="<?php echo $kelas->id_pembelajaran ?>" data-mapel-id="<?php echo $selected->id_mapel ?>" data-ptk-id="<?php echo (int) $selected->id_ptk ?>" data-ptk-code="<?php echo get_ptk_code($selected) ?>" data-nama="<?php echo htmlspecialchars($selected->mapel_singkat ?: $selected->nama_mapel, ENT_QUOTES, 'UTF-8') ?>" data-ptk="<?php echo htmlspecialchars($selected->nama_ptk ?: '-', ENT_QUOTES, 'UTF-8') ?>" data-class-label="<?php echo htmlspecialchars($class_label, ENT_QUOTES, 'UTF-8') ?>">
@@ -695,6 +731,11 @@ foreach ($hari as $h) {
                         <button type="button" onclick="window.open('<?php echo url('jadwal_pelajaran/print_semua/' . $header->id_jadwal_header) ?>', '_blank')" class="btn btn-info btn-sm radius-8 text-sm d-inline-flex align-items-center gap-2">
                             <iconify-icon icon="lucide:printer"></iconify-icon> Cetak Jadwal
                         </button>
+                        <?php if ($header->status === 'Aktif' && empty($is_expired)): ?>
+                            <a href="<?php echo url('jadwal_pelajaran/semua/' . $header->id_jadwal_header . '?edit=1') ?>" class="btn btn-outline-dark radius-8 text-sm fw-bold d-inline-flex align-items-center gap-2">
+                                <iconify-icon icon="solar:pen-bold"></iconify-icon> Edit Slot Versi Ini
+                            </a>
+                        <?php endif; ?>
                         <button type="button" class="btn btn-warning-600 text-white radius-8 text-sm fw-bold d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#modalSalinVersiDetail">
                             <iconify-icon icon="solar:copy-bold" class="text-lg"></iconify-icon> Salin Jadwal Ini ke Draft Baru
                         </button>
@@ -778,7 +819,7 @@ foreach ($hari as $h) {
                     </div>
                     <div class="mb-16">
                         <label class="form-label fw-semibold text-secondary-light text-sm mb-8">Tanggal Mulai Efektif</label>
-                        <input type="date" name="tanggal_mulai_efektif" class="form-control radius-8" value="<?php echo date('Y-m-d', strtotime('next monday')) ?>" required>
+                        <input type="date" name="tanggal_mulai_efektif" class="form-control radius-8" value="<?php echo date('Y-m-d') ?>" required>
                     </div>
                     <div class="mb-0">
                         <label class="form-label fw-semibold text-secondary-light text-sm mb-8">Keterangan / Catatan Revisi</label>

@@ -290,6 +290,44 @@ class Agenda_pembelajaran_model extends MY_Model
         $old_ptk = $item->id_ptk;
         $pemilik = $item->id_ptk_pemilik ?: $old_ptk;
 
+        // Pastikan kolom id_ptk tersedia di jadwal_pelajaran_item dan kunci guru lama pada jadwal Nonaktif (Jadwal Lama)
+        if ($this->db->table_exists('jadwal_pelajaran_item')) {
+            if (!$this->db->field_exists('id_ptk', 'jadwal_pelajaran_item')) {
+                $this->load->dbforge();
+                $this->dbforge->add_column('jadwal_pelajaran_item', [
+                    'id_ptk' => ['type' => 'INT', 'constraint' => 11, 'null' => true, 'default' => null]
+                ]);
+            }
+            if (!empty($pemilik)) {
+                $this->db->where('id_pembelajaran', (int)$item->id_pembelajaran);
+                $this->db->where('id_mapel', (int)$item->id_mapel);
+                $this->db->group_start();
+                $this->db->where('id_ptk IS NULL', null, false);
+                $this->db->or_where('id_ptk', 0);
+                $this->db->group_end();
+                $this->db->update('jadwal_pelajaran_item', ['id_ptk' => (int)$pemilik]);
+            }
+            // Update id_ptk hanya untuk jadwal Draft atau jadwal Aktif terbaru (jika sudah ada jadwal Nonaktif sebelumnya)
+            if ($this->db->table_exists('jadwal_pelajaran_header')) {
+                $nonaktif_cnt = $this->db->where('id_tahun_pelajaran', (int)$item->id_tahun_pelajaran)
+                    ->where('status', 'Nonaktif')
+                    ->count_all_results('jadwal_pelajaran_header');
+                $statuses = $nonaktif_cnt > 0 ? ['Draft', 'Aktif'] : ['Draft'];
+                $target_headers = $this->db->select('id_jadwal_header')
+                    ->where('id_tahun_pelajaran', (int)$item->id_tahun_pelajaran)
+                    ->where_in('status', $statuses)
+                    ->get('jadwal_pelajaran_header')
+                    ->result();
+                $hids = array_map(function ($h) { return (int)$h->id_jadwal_header; }, $target_headers);
+                if (!empty($hids)) {
+                    $this->db->where('id_pembelajaran', (int)$item->id_pembelajaran);
+                    $this->db->where('id_mapel', (int)$item->id_mapel);
+                    $this->db->where_in('id_jadwal_header', $hids);
+                    $this->db->update('jadwal_pelajaran_item', ['id_ptk' => (int)$new_id_ptk]);
+                }
+            }
+        }
+
         $this->db->where('id_pembelajaran_mapel', (int) $id_pembelajaran_mapel);
         return $this->db->update('pembelajaran_mapel', [
             'id_ptk' => (int) $new_id_ptk,

@@ -9,6 +9,7 @@ class Pembelajaran extends MY_Controller
         $this->load->model('Master_model', 'master_model');
         $this->ensurePembelajaranColumns();
         $this->ensurePembelajaranMapelColumns();
+        $this->ensureJadwalItemPtkColumn();
     }
 
     public function index()
@@ -185,33 +186,72 @@ class Pembelajaran extends MY_Controller
         postAllowed();
 
         if (!$this->checkPembelajaranAktif($id)) return;
-        if (!$this->db->get_where('pembelajaran', ['id_pembelajaran' => $id])->row()) {
+        $pembelajaran = $this->db->get_where('pembelajaran', ['id_pembelajaran' => $id])->row();
+        if (!$pembelajaran) {
             show_404();
         }
+
+        $this->ensureJadwalItemPtkColumn();
 
         $existing_rows = $this->db->get_where('pembelajaran_mapel', ['id_pembelajaran' => $id])->result();
         $existing_mapel = [];
         foreach ($existing_rows as $row) {
             $existing_mapel[$row->id_mapel] = $row;
+            // Snapshot id_ptk ke jadwal_pelajaran_item yang masih kosong agar riwayat jadwal lama tidak berubah
+            if (!empty($row->id_ptk) && $this->db->table_exists('jadwal_pelajaran_item')) {
+                $this->db->where('id_pembelajaran', (int)$id);
+                $this->db->where('id_mapel', (int)$row->id_mapel);
+                $this->db->group_start();
+                $this->db->where('id_ptk IS NULL', null, false);
+                $this->db->or_where('id_ptk', 0);
+                $this->db->group_end();
+                $this->db->update('jadwal_pelajaran_item', ['id_ptk' => (int)$row->id_ptk]);
+            }
         }
 
-        $mapels = (array) $this->input->post('mapel');
+        $mapels = array_map('intval', (array) $this->input->post('mapel'));
         $jumlah_jam = (array) $this->input->post('jumlah_jam');
         $ptk = (array) $this->input->post('id_ptk');
+
+        // Deteksi header jadwal yang boleh menerima pembaruan mapel/guru baru (Draft, atau Aktif jika sudah ada jadwal Nonaktif/arsip sebelumnya)
+        $target_header_ids = $this->getEditableOrLatestActiveHeaderIds((int)$pembelajaran->id_tahun_pelajaran);
+
+        $newly_checked_mapels = [];
+        $unchecked_active_mapels = [];
 
         // 1. Simpan atau Update mapel yang dicentang
         if (!empty($mapels)) {
             foreach ($mapels as $id_mapel) {
-                $jam = isset($jumlah_jam[$id_mapel]) && $jumlah_jam[$id_mapel] !== '' ? $jumlah_jam[$id_mapel] : null;
-                $id_ptk_val = isset($ptk[$id_mapel]) && $ptk[$id_mapel] !== '' ? $ptk[$id_mapel] : null;
+                $raw_jam = isset($jumlah_jam[$id_mapel]) && $jumlah_jam[$id_mapel] !== '' ? (int)$jumlah_jam[$id_mapel] : 0;
+                $old_jam = isset($existing_mapel[$id_mapel]) ? (int)$existing_mapel[$id_mapel]->jumlah_jam : 0;
+                $jam = $raw_jam > 0 ? $raw_jam : ($old_jam > 0 ? $old_jam : 2);
+                $id_ptk_val = isset($ptk[$id_mapel]) && $ptk[$id_mapel] !== '' ? (int)$ptk[$id_mapel] : null;
+
+                $was_active = isset($existing_mapel[$id_mapel]) && (int)$existing_mapel[$id_mapel]->jumlah_jam > 0;
+                if (!$was_active) {
+                    $newly_checked_mapels[$id_mapel] = [
+                        'id_mapel'   => (int)$id_mapel,
+                        'jumlah_jam' => (int)$jam,
+                        'id_ptk'     => $id_ptk_val,
+                    ];
+                }
 
                 if (isset($existing_mapel[$id_mapel])) {
+                    $old_ptk = !empty($existing_mapel[$id_mapel]->id_ptk) ? (int)$existing_mapel[$id_mapel]->id_ptk : null;
                     // Update record yang sudah ada tanpa mengubah ID primary key atau kolom judul_agenda/takeover
                     $this->db->where('id_pembelajaran_mapel', $existing_mapel[$id_mapel]->id_pembelajaran_mapel);
                     $this->db->update('pembelajaran_mapel', [
                         'jumlah_jam' => $jam,
                         'id_ptk'     => $id_ptk_val,
                     ]);
+
+                    // Jika guru pengampu berubah, perbarui hanya pada jadwal baru/draft (jangan ubah jadwal lama/nonaktif)
+                    if ($id_ptk_val && $old_ptk !== $id_ptk_val && !empty($target_header_ids) && $this->db->table_exists('jadwal_pelajaran_item')) {
+                        $this->db->where('id_pembelajaran', (int)$id);
+                        $this->db->where('id_mapel', (int)$id_mapel);
+                        $this->db->where_in('id_jadwal_header', $target_header_ids);
+                        $this->db->update('jadwal_pelajaran_item', ['id_ptk' => $id_ptk_val]);
+                    }
                 } else {
                     // Insert mapel baru yang baru dicentang
                     $this->db->insert('pembelajaran_mapel', [
@@ -224,11 +264,75 @@ class Pembelajaran extends MY_Controller
             }
         }
 
-        // 2. Hapus hanya mapel yang di-uncheck (tidak ada lagi di daftar $mapels)
+        // 2. Tangani mapel yang di-uncheck (tidak ada lagi di daftar $mapels)
         foreach ($existing_mapel as $id_mapel => $old_row) {
-            if (!in_array($id_mapel, $mapels)) {
-                $this->db->where('id_pembelajaran_mapel', $old_row->id_pembelajaran_mapel);
-                $this->db->delete('pembelajaran_mapel');
+            $id_mapel = (int)$id_mapel;
+            if (!in_array($id_mapel, $mapels, true)) {
+                if ((int)$old_row->jumlah_jam > 0) {
+                    $unchecked_active_mapels[$id_mapel] = $old_row;
+                }
+
+                // Cek apakah mapel ini masih direferensikan di jadwal_pelajaran_item, gaji_ceklis_harian_kbm, atau agenda_pembelajaran
+                $is_referenced = false;
+                if ($this->db->table_exists('jadwal_pelajaran_item')) {
+                    $ref_jadwal = $this->db->where('id_pembelajaran', (int)$id)->where('id_mapel', $id_mapel)->count_all_results('jadwal_pelajaran_item');
+                    if ($ref_jadwal > 0) $is_referenced = true;
+                }
+                if (!$is_referenced && $this->db->table_exists('gaji_ceklis_harian_kbm')) {
+                    $ref_ceklis = $this->db->where('id_pembelajaran', (int)$id)->where('id_mapel', $id_mapel)->count_all_results('gaji_ceklis_harian_kbm');
+                    if ($ref_ceklis > 0) $is_referenced = true;
+                }
+                if (!$is_referenced && $this->db->table_exists('agenda_pembelajaran')) {
+                    $ref_agenda = $this->db->where('id_pembelajaran_mapel', (int)$old_row->id_pembelajaran_mapel)->count_all_results('agenda_pembelajaran');
+                    if ($ref_agenda > 0) $is_referenced = true;
+                }
+
+                if ($is_referenced) {
+                    // Soft-deactivate (set jumlah_jam = 0) agar jadwal lama dan ceklis historis tetap memiliki referensi guru & mapel
+                    $this->db->where('id_pembelajaran_mapel', $old_row->id_pembelajaran_mapel);
+                    $this->db->update('pembelajaran_mapel', ['jumlah_jam' => 0]);
+                } else {
+                    $this->db->where('id_pembelajaran_mapel', $old_row->id_pembelajaran_mapel);
+                    $this->db->delete('pembelajaran_mapel');
+                }
+            }
+        }
+
+        // 3. Jika ada mapel lama yang diganti dengan mapel baru, otomatis gantikan slotnya HANYA pada jadwal baru/draft
+        //    (Jadwal lama berstatus Nonaktif TIDAK diubah sama sekali)
+        if (!empty($unchecked_active_mapels) && !empty($newly_checked_mapels) && !empty($target_header_ids) && $this->db->table_exists('jadwal_pelajaran_item')) {
+            $old_mapel_ids = array_keys($unchecked_active_mapels);
+            foreach ($target_header_ids as $hid) {
+                $old_slots = $this->db->where('id_jadwal_header', (int)$hid)
+                    ->where('id_pembelajaran', (int)$id)
+                    ->where_in('id_mapel', $old_mapel_ids)
+                    ->order_by("FIELD(hari, 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu')", '', false)
+                    ->order_by('slot_ke', 'ASC')
+                    ->get('jadwal_pelajaran_item')
+                    ->result();
+
+                if (!empty($old_slots)) {
+                    $slot_idx = 0;
+                    foreach ($newly_checked_mapels as $new_m) {
+                        // Cek berapa slot yang sudah terpasang untuk mapel baru ini di header tersebut
+                        $already_placed = $this->db->where('id_jadwal_header', (int)$hid)
+                            ->where('id_pembelajaran', (int)$id)
+                            ->where('id_mapel', (int)$new_m['id_mapel'])
+                            ->count_all_results('jadwal_pelajaran_item');
+                        $needed = max(0, (int)$new_m['jumlah_jam'] - (int)$already_placed);
+
+                        for ($i = 0; $i < $needed; $i++) {
+                            if (!isset($old_slots[$slot_idx])) break;
+                            $target_slot = $old_slots[$slot_idx];
+                            $this->db->where('id_jadwal', (int)$target_slot->id_jadwal);
+                            $this->db->update('jadwal_pelajaran_item', [
+                                'id_mapel' => (int)$new_m['id_mapel'],
+                                'id_ptk'   => $new_m['id_ptk'],
+                            ]);
+                            $slot_idx++;
+                        }
+                    }
+                }
             }
         }
 
@@ -371,10 +475,56 @@ class Pembelajaran extends MY_Controller
         $rows = $this->db->get_where('pembelajaran_mapel', ['id_pembelajaran' => $id_pembelajaran])->result();
         $selected = [];
         foreach ($rows as $row) {
-            $selected[$row->id_mapel] = $row;
+            // Hanya tampilkan sebagai tercentang jika jumlah_jam > 0 (atau null saat pertama kali)
+            // Baris dengan jumlah_jam === '0' / 0 adalah mapel nonaktif yang dipertahankan untuk riwayat jadwal lama
+            if ($row->jumlah_jam === null || (int)$row->jumlah_jam > 0) {
+                $selected[$row->id_mapel] = $row;
+            }
         }
 
         return $selected;
+    }
+
+    private function getEditableOrLatestActiveHeaderIds($id_tahun_pelajaran)
+    {
+        if (!$this->db->table_exists('jadwal_pelajaran_header')) {
+            return [];
+        }
+
+        $headers = $this->db->where('id_tahun_pelajaran', (int)$id_tahun_pelajaran)
+            ->order_by('tanggal_mulai_efektif', 'DESC')
+            ->order_by('id_jadwal_header', 'DESC')
+            ->get('jadwal_pelajaran_header')
+            ->result();
+
+        if (empty($headers)) {
+            return [];
+        }
+
+        $draft_ids = [];
+        $active_ids = [];
+        $nonaktif_count = 0;
+
+        foreach ($headers as $h) {
+            if ($h->status === 'Draft') {
+                $draft_ids[] = (int)$h->id_jadwal_header;
+            } elseif ($h->status === 'Aktif') {
+                $active_ids[] = (int)$h->id_jadwal_header;
+            } else {
+                $nonaktif_count++;
+            }
+        }
+
+        // Jika ada Draft, prioritaskan update ke Draft
+        // Jika sudah ada jadwal Nonaktif (Jadwal Lama), maka jadwal Aktif saat ini adalah Jadwal Baru sehingga aman diperbarui tanpa mengubah Jadwal Lama
+        if (!empty($draft_ids)) {
+            return $draft_ids;
+        }
+        if ($nonaktif_count > 0 && !empty($active_ids)) {
+            return $active_ids;
+        }
+
+        return [];
     }
 
     private function formatRombelPembelajaran($pembelajaran)
@@ -398,6 +548,19 @@ class Pembelajaran extends MY_Controller
         if (!$this->db->field_exists('id_ptk', 'pembelajaran_mapel')) {
             $this->dbforge->add_column('pembelajaran_mapel', [
                 'id_ptk' => ['type' => 'INT', 'constraint' => 11, 'null' => true, 'after' => 'jumlah_jam'],
+            ]);
+        }
+    }
+
+    private function ensureJadwalItemPtkColumn()
+    {
+        if (!$this->db->table_exists('jadwal_pelajaran_item')) {
+            return;
+        }
+        $this->load->dbforge();
+        if (!$this->db->field_exists('id_ptk', 'jadwal_pelajaran_item')) {
+            $this->dbforge->add_column('jadwal_pelajaran_item', [
+                'id_ptk' => ['type' => 'INT', 'constraint' => 11, 'null' => true, 'default' => null],
             ]);
         }
     }
