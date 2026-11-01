@@ -744,117 +744,343 @@ elseif ($seg1 === 'guru') {
                         </div> -->
                         <!-- Message dropdown end -->
 
-                        <!-- <div class="dropdown">
+                        <?php
+                        $header_notif_data = ['counts' => ['total' => 0, 'umum' => 0, 'jadwal' => 0], 'umum' => [], 'jadwal' => [], 'latest_unread' => null];
+                        if (function_exists('is_logged') && is_logged() && function_exists('_ci_notifikasi_model')) {
+                            $header_notif_data = _ci_notifikasi_model()->get_dropdown_data((int)logged('id'), (int)logged('id_ptk'), 8);
+                        }
+                        $hn_total  = (int)($header_notif_data['counts']['total'] ?? 0);
+                        $hn_umum   = (int)($header_notif_data['counts']['umum'] ?? 0);
+                        $hn_jadwal = (int)($header_notif_data['counts']['jadwal'] ?? 0);
+                        $hn_colors = [
+                            'primary' => 'bg-primary-50 text-primary-600',
+                            'success' => 'bg-success-50 text-success-600',
+                            'warning' => 'bg-warning-50 text-warning-600',
+                            'danger'  => 'bg-danger-50 text-danger-600',
+                            'info'    => 'bg-info-50 text-info-600',
+                        ];
+                        ?>
+                        <div class="dropdown">
                             <button
-                                class="has-indicator w-40-px h-40-px bg-neutral-200 rounded-circle d-flex justify-content-center align-items-center"
-                                type="button" data-bs-toggle="dropdown">
+                                class="position-relative w-40-px h-40-px bg-neutral-200 rounded-circle d-flex justify-content-center align-items-center"
+                                type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" id="mkdcNotifDropdownBtn" title="Notifikasi">
                                 <iconify-icon icon="iconoir:bell" class="text-primary-light text-xl"></iconify-icon>
+                                <span id="mkdcNotifBellBadge"
+                                      class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger-600 text-white text-2xs px-6 py-2 <?php echo $hn_total > 0 ? '' : 'd-none'; ?>"
+                                      style="font-size: 10px; min-width: 18px;">
+                                    <?php echo $hn_total > 99 ? '99+' : $hn_total; ?>
+                                </span>
                             </button>
-                            <div class="dropdown-menu to-top dropdown-menu-lg p-0">
-                                <div
-                                    class="m-16 py-12 px-16 radius-8 bg-primary-50 mb-16 d-flex align-items-center justify-content-between gap-2">
-                                    <div>
-                                        <h6 class="text-lg text-primary-light fw-semibold mb-0">Notifications</h6>
+                            <div class="dropdown-menu to-top dropdown-menu-lg p-0 shadow-lg border border-neutral-200 radius-12" style="width: 390px; max-width: 94vw;">
+                                <div class="m-12 py-10 px-14 radius-8 bg-primary-50 d-flex align-items-center justify-content-between gap-2">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <iconify-icon icon="solar:bell-bing-bold" class="text-primary-600 text-xl"></iconify-icon>
+                                        <h6 class="text-md text-primary-light fw-bold mb-0">Notifikasi Personal</h6>
                                     </div>
-                                    <span
-                                        class="text-primary-600 fw-semibold text-lg w-40-px h-40-px rounded-circle bg-base d-flex justify-content-center align-items-center">05</span>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <a href="<?php echo url('notifikasi/read_all'); ?>" id="mkdcBtnReadAll"
+                                           class="text-xs text-primary-600 fw-semibold text-decoration-none hover-underline"
+                                           title="Tandai semua sudah dibaca">
+                                            Tandai Dibaca
+                                        </a>
+                                        <span id="mkdcNotifHeaderTotal"
+                                              class="text-primary-600 fw-bold text-xs px-8 py-4 rounded-pill bg-base d-inline-flex justify-content-center align-items-center">
+                                            <?php echo $hn_total; ?> baru
+                                        </span>
+                                    </div>
                                 </div>
 
-                                <div class="max-h-400-px overflow-y-auto scroll-sm pe-4">
-                                    <a href="javascript:void(0)"
-                                        class="px-24 py-12 d-flex align-items-start gap-3 mb-2 justify-content-between">
-                                        <div
-                                            class="text-black hover-bg-transparent hover-text-primary d-flex align-items-center gap-3">
-                                            <span
-                                                class="w-44-px h-44-px bg-success-subtle text-success-main rounded-circle d-flex justify-content-center align-items-center flex-shrink-0">
-                                                <iconify-icon icon="bitcoin-icons:verify-outline"
-                                                    class="icon text-xxl"></iconify-icon>
+                                <!-- 2 Tab Kategori: Umum (Penting) vs Jadwal Mengajar -->
+                                <div class="px-12 mb-8">
+                                    <div class="nav nav-pills nav-fill gap-1 p-4 bg-neutral-100 radius-8" role="tablist">
+                                        <button type="button"
+                                                class="nav-link active py-6 px-10 radius-6 text-xs fw-semibold d-flex align-items-center justify-content-center gap-1"
+                                                id="mkdcTabBtnUmum"
+                                                onclick="mkdcSwitchNotifTab('umum')">
+                                            <iconify-icon icon="solar:bell-bing-bold" class="text-sm"></iconify-icon>
+                                            <span>Umum</span>
+                                            <span id="mkdcNotifBadgeUmum"
+                                                  class="badge rounded-pill bg-danger-600 text-white text-2xs ms-1 <?php echo $hn_umum > 0 ? '' : 'd-none'; ?>">
+                                                <?php echo $hn_umum; ?>
                                             </span>
-                                            <div>
-                                                <h6 class="text-md fw-semibold mb-4">Congratulations</h6>
-                                                <p class="mb-0 text-sm text-secondary-light text-w-200-px">Your
-                                                    profile has been Verified. Your profile has been Verified</p>
-                                            </div>
-                                        </div>
-                                        <span class="text-sm text-secondary-light flex-shrink-0">23 Mins ago</span>
-                                    </a>
-
-                                    <a href="javascript:void(0)"
-                                        class="px-24 py-12 d-flex align-items-start gap-3 mb-2 justify-content-between bg-neutral-50">
-                                        <div
-                                            class="text-black hover-bg-transparent hover-text-primary d-flex align-items-center gap-3">
-                                            <span
-                                                class="w-44-px h-44-px bg-success-subtle text-success-main rounded-circle d-flex justify-content-center align-items-center flex-shrink-0">
-                                                <img src="<?php echo $url->assets ?>images/notification/profile-1.png" alt="">
+                                        </button>
+                                        <button type="button"
+                                                class="nav-link py-6 px-10 radius-6 text-xs fw-semibold d-flex align-items-center justify-content-center gap-1"
+                                                id="mkdcTabBtnJadwal"
+                                                onclick="mkdcSwitchNotifTab('jadwal')">
+                                            <iconify-icon icon="solar:calendar-mark-bold" class="text-sm"></iconify-icon>
+                                            <span>Jadwal Mengajar</span>
+                                            <span id="mkdcNotifBadgeJadwal"
+                                                  class="badge rounded-pill bg-info-600 text-white text-2xs ms-1 <?php echo $hn_jadwal > 0 ? '' : 'd-none'; ?>">
+                                                <?php echo $hn_jadwal; ?>
                                             </span>
-                                            <div>
-                                                <h6 class="text-md fw-semibold mb-4">Ronald Richards</h6>
-                                                <p class="mb-0 text-sm text-secondary-light text-w-200-px">You can
-                                                    stitch between artboards</p>
-                                            </div>
-                                        </div>
-                                        <span class="text-sm text-secondary-light flex-shrink-0">23 Mins ago</span>
-                                    </a>
-
-                                    <a href="javascript:void(0)"
-                                        class="px-24 py-12 d-flex align-items-start gap-3 mb-2 justify-content-between">
-                                        <div
-                                            class="text-black hover-bg-transparent hover-text-primary d-flex align-items-center gap-3">
-                                            <span
-                                                class="w-44-px h-44-px bg-info-subtle text-info-main rounded-circle d-flex justify-content-center align-items-center flex-shrink-0">
-                                                AM
-                                            </span>
-                                            <div>
-                                                <h6 class="text-md fw-semibold mb-4">Arlene McCoy</h6>
-                                                <p class="mb-0 text-sm text-secondary-light text-w-200-px">Invite
-                                                    you to prototyping</p>
-                                            </div>
-                                        </div>
-                                        <span class="text-sm text-secondary-light flex-shrink-0">23 Mins ago</span>
-                                    </a>
-
-                                    <a href="javascript:void(0)"
-                                        class="px-24 py-12 d-flex align-items-start gap-3 mb-2 justify-content-between bg-neutral-50">
-                                        <div
-                                            class="text-black hover-bg-transparent hover-text-primary d-flex align-items-center gap-3">
-                                            <span
-                                                class="w-44-px h-44-px bg-success-subtle text-success-main rounded-circle d-flex justify-content-center align-items-center flex-shrink-0">
-                                                <img src="<?php echo $url->assets ?>images/notification/profile-2.png" alt="">
-                                            </span>
-                                            <div>
-                                                <h6 class="text-md fw-semibold mb-4">Annette Black</h6>
-                                                <p class="mb-0 text-sm text-secondary-light text-w-200-px">Invite
-                                                    you to prototyping</p>
-                                            </div>
-                                        </div>
-                                        <span class="text-sm text-secondary-light flex-shrink-0">23 Mins ago</span>
-                                    </a>
-
-                                    <a href="javascript:void(0)"
-                                        class="px-24 py-12 d-flex align-items-start gap-3 mb-2 justify-content-between">
-                                        <div
-                                            class="text-black hover-bg-transparent hover-text-primary d-flex align-items-center gap-3">
-                                            <span
-                                                class="w-44-px h-44-px bg-info-subtle text-info-main rounded-circle d-flex justify-content-center align-items-center flex-shrink-0">
-                                                DR
-                                            </span>
-                                            <div>
-                                                <h6 class="text-md fw-semibold mb-4">Darlene Robertson</h6>
-                                                <p class="mb-0 text-sm text-secondary-light text-w-200-px">Invite
-                                                    you to prototyping</p>
-                                            </div>
-                                        </div>
-                                        <span class="text-sm text-secondary-light flex-shrink-0">23 Mins ago</span>
-                                    </a>
+                                        </button>
+                                    </div>
                                 </div>
 
-                                <div class="text-center py-12 px-16">
-                                    <a href="javascript:void(0)" class="text-primary-600 fw-semibold text-md">See
-                                        All Notification</a>
+                                <!-- Konten Tab 1: UMUM (Penting) -->
+                                <div id="mkdcNotifListUmum" class="max-h-360-px overflow-y-auto scroll-sm px-8" style="max-height: 340px;">
+                                    <?php if (empty($header_notif_data['umum'])): ?>
+                                        <div class="text-center py-32 px-16 text-secondary-light">
+                                            <iconify-icon icon="solar:bell-off-linear" class="text-3xl mb-2"></iconify-icon>
+                                            <p class="text-xs mb-0">Belum ada notifikasi kategori Umum.</p>
+                                        </div>
+                                    <?php else: ?>
+                                        <?php foreach ($header_notif_data['umum'] as $n_item):
+                                            $cls_c = $hn_colors[$n_item->warna] ?? $hn_colors['primary'];
+                                            $unread = ((int)$n_item->is_read === 0);
+                                        ?>
+                                            <a href="<?php echo url('notifikasi/go/' . (int)$n_item->id_notifikasi); ?>"
+                                               class="px-12 py-10 radius-8 d-flex align-items-start gap-3 mb-4 justify-content-between text-decoration-none <?php echo $unread ? 'bg-primary-50/50 border-start border-3 border-primary-600' : 'hover-bg-neutral-50'; ?>">
+                                                <div class="d-flex align-items-start gap-2" style="min-width: 0; flex: 1;">
+                                                    <span class="w-36-px h-36-px <?php echo $cls_c; ?> rounded-circle d-flex justify-content-center align-items-center flex-shrink-0 mt-1">
+                                                        <iconify-icon icon="<?php echo html_escape($n_item->icon ?: 'solar:bell-bing-bold'); ?>" class="text-lg"></iconify-icon>
+                                                    </span>
+                                                    <div style="min-width: 0; flex: 1;">
+                                                        <h6 class="text-xs <?php echo $unread ? 'fw-bold text-primary-light' : 'fw-medium text-secondary-light'; ?> mb-2 text-truncate">
+                                                            <?php echo html_escape($n_item->judul); ?>
+                                                        </h6>
+                                                        <p class="mb-1 text-xs text-secondary-light" style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
+                                                            <?php echo html_escape($n_item->pesan); ?>
+                                                        </p>
+                                                        <span class="text-2xs text-neutral-400"><?php echo waktu_relatif_indo($n_item->created_at); ?></span>
+                                                    </div>
+                                                </div>
+                                                <?php if ($unread): ?>
+                                                    <span class="w-8-px h-8-px rounded-circle bg-danger-600 flex-shrink-0 mt-2"></span>
+                                                <?php endif; ?>
+                                            </a>
+                                        <?php endforeach; ?>
+                                    <?php endif; ?>
                                 </div>
 
+                                <!-- Konten Tab 2: JADWAL MENGAJAR -->
+                                <div id="mkdcNotifListJadwal" class="max-h-360-px overflow-y-auto scroll-sm px-8 d-none" style="max-height: 340px;">
+                                    <?php if (empty($header_notif_data['jadwal'])): ?>
+                                        <div class="text-center py-32 px-16 text-secondary-light">
+                                            <iconify-icon icon="solar:calendar-mark-linear" class="text-3xl mb-2"></iconify-icon>
+                                            <p class="text-xs mb-0">Belum ada notifikasi Jadwal Mengajar.</p>
+                                        </div>
+                                    <?php else: ?>
+                                        <?php foreach ($header_notif_data['jadwal'] as $n_item):
+                                            $cls_c = $hn_colors[$n_item->warna] ?? $hn_colors['info'];
+                                            $unread = ((int)$n_item->is_read === 0);
+                                        ?>
+                                            <a href="<?php echo url('notifikasi/go/' . (int)$n_item->id_notifikasi); ?>"
+                                               class="px-12 py-10 radius-8 d-flex align-items-start gap-3 mb-4 justify-content-between text-decoration-none <?php echo $unread ? 'bg-info-50/50 border-start border-3 border-info-600' : 'hover-bg-neutral-50'; ?>">
+                                                <div class="d-flex align-items-start gap-2" style="min-width: 0; flex: 1;">
+                                                    <span class="w-36-px h-36-px <?php echo $cls_c; ?> rounded-circle d-flex justify-content-center align-items-center flex-shrink-0 mt-1">
+                                                        <iconify-icon icon="<?php echo html_escape($n_item->icon ?: 'solar:calendar-mark-bold'); ?>" class="text-lg"></iconify-icon>
+                                                    </span>
+                                                    <div style="min-width: 0; flex: 1;">
+                                                        <h6 class="text-xs <?php echo $unread ? 'fw-bold text-primary-light' : 'fw-medium text-secondary-light'; ?> mb-2 text-truncate">
+                                                            <?php echo html_escape($n_item->judul); ?>
+                                                        </h6>
+                                                        <p class="mb-1 text-xs text-secondary-light" style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
+                                                            <?php echo html_escape($n_item->pesan); ?>
+                                                        </p>
+                                                        <span class="text-2xs text-neutral-400"><?php echo waktu_relatif_indo($n_item->created_at); ?></span>
+                                                    </div>
+                                                </div>
+                                                <?php if ($unread): ?>
+                                                    <span class="w-8-px h-8-px rounded-circle bg-info-600 flex-shrink-0 mt-2"></span>
+                                                <?php endif; ?>
+                                            </a>
+                                        <?php endforeach; ?>
+                                    <?php endif; ?>
+                                </div>
+
+                                <div class="text-center py-10 px-16 border-top border-neutral-200 d-flex align-items-center justify-content-between">
+                                    <a href="<?php echo url('notifikasi?kategori=umum'); ?>" id="mkdcSeeAllNotifLink" class="text-primary-600 fw-semibold text-xs text-decoration-none">
+                                        Lihat Semua Notifikasi
+                                    </a>
+                                    <a href="<?php echo url('notifikasi?kategori=jadwal'); ?>" class="text-info-600 fw-semibold text-xs text-decoration-none">
+                                        Buka Tab Jadwal &rarr;
+                                    </a>
+                                </div>
                             </div>
-                        </div> -->
+                        </div>
+
+                        <script>
+                        (function() {
+                            var currentTab = 'umum';
+                            var pollUrl = "<?php echo url('notifikasi/poll'); ?>";
+                            var readAllUrl = "<?php echo url('notifikasi/read_all'); ?>";
+                            var storageKey = "mkdc_last_notif_id_u<?php echo (int)logged('id'); ?>";
+
+                            window.mkdcSwitchNotifTab = function(tab) {
+                                currentTab = (tab === 'jadwal') ? 'jadwal' : 'umum';
+                                var btnUmum = document.getElementById('mkdcTabBtnUmum');
+                                var btnJadwal = document.getElementById('mkdcTabBtnJadwal');
+                                var listUmum = document.getElementById('mkdcNotifListUmum');
+                                var listJadwal = document.getElementById('mkdcNotifListJadwal');
+                                var seeAll = document.getElementById('mkdcSeeAllNotifLink');
+
+                                if (currentTab === 'jadwal') {
+                                    if (btnUmum) btnUmum.classList.remove('active');
+                                    if (btnJadwal) btnJadwal.classList.add('active');
+                                    if (listUmum) listUmum.classList.add('d-none');
+                                    if (listJadwal) listJadwal.classList.remove('d-none');
+                                    if (seeAll) seeAll.href = "<?php echo url('notifikasi?kategori=jadwal'); ?>";
+                                } else {
+                                    if (btnJadwal) btnJadwal.classList.remove('active');
+                                    if (btnUmum) btnUmum.classList.add('active');
+                                    if (listJadwal) listJadwal.classList.add('d-none');
+                                    if (listUmum) listUmum.classList.remove('d-none');
+                                    if (seeAll) seeAll.href = "<?php echo url('notifikasi?kategori=umum'); ?>";
+                                }
+                            };
+
+                            function getColorClass(warna) {
+                                var map = {
+                                    primary: 'bg-primary-50 text-primary-600',
+                                    success: 'bg-success-50 text-success-600',
+                                    warning: 'bg-warning-50 text-warning-600',
+                                    danger: 'bg-danger-50 text-danger-600',
+                                    info: 'bg-info-50 text-info-600'
+                                };
+                                return map[warna] || map.primary;
+                            }
+
+                            function renderList(items, kategori) {
+                                if (!items || !items.length) {
+                                    var emptyIcon = kategori === 'jadwal' ? 'solar:calendar-mark-linear' : 'solar:bell-off-linear';
+                                    var emptyText = kategori === 'jadwal' ? 'Belum ada notifikasi Jadwal Mengajar.' : 'Belum ada notifikasi kategori Umum.';
+                                    return '<div class="text-center py-32 px-16 text-secondary-light">' +
+                                        '<iconify-icon icon="' + emptyIcon + '" class="text-3xl mb-2"></iconify-icon>' +
+                                        '<p class="text-xs mb-0">' + emptyText + '</p></div>';
+                                }
+                                var html = '';
+                                for (var i = 0; i < items.length; i++) {
+                                    var it = items[i];
+                                    var unread = (parseInt(it.is_read, 10) === 0);
+                                    var rowCls = unread
+                                        ? (kategori === 'jadwal' ? 'bg-info-50/50 border-start border-3 border-info-600' : 'bg-primary-50/50 border-start border-3 border-primary-600')
+                                        : 'hover-bg-neutral-50';
+                                    var dotCls = kategori === 'jadwal' ? 'bg-info-600' : 'bg-danger-600';
+                                    html += '<a href="' + it.tautan + '" class="px-12 py-10 radius-8 d-flex align-items-start gap-3 mb-4 justify-content-between text-decoration-none ' + rowCls + '">' +
+                                        '<div class="d-flex align-items-start gap-2" style="min-width:0;flex:1;">' +
+                                            '<span class="w-36-px h-36-px ' + getColorClass(it.warna) + ' rounded-circle d-flex justify-content-center align-items-center flex-shrink-0 mt-1">' +
+                                                '<iconify-icon icon="' + it.icon + '" class="text-lg"></iconify-icon>' +
+                                            '</span>' +
+                                            '<div style="min-width:0;flex:1;">' +
+                                                '<h6 class="text-xs ' + (unread ? 'fw-bold text-primary-light' : 'fw-medium text-secondary-light') + ' mb-2 text-truncate">' + it.judul + '</h6>' +
+                                                '<p class="mb-1 text-xs text-secondary-light" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">' + it.pesan + '</p>' +
+                                                '<span class="text-2xs text-neutral-400">' + it.waktu + '</span>' +
+                                            '</div>' +
+                                        '</div>' +
+                                        (unread ? '<span class="w-8-px h-8-px rounded-circle ' + dotCls + ' flex-shrink-0 mt-2"></span>' : '') +
+                                    '</a>';
+                                }
+                                return html;
+                            }
+
+                            function showToastNotification(item) {
+                                if (!item) return;
+                                var existing = document.getElementById('mkdcLiveNotifToast');
+                                if (existing) existing.remove();
+
+                                var katBadge = item.kategori === 'jadwal'
+                                    ? '<span class="badge bg-info-600 text-white text-2xs px-6 py-2 radius-4">Jadwal Mengajar</span>'
+                                    : '<span class="badge bg-primary-600 text-white text-2xs px-6 py-2 radius-4">Notifikasi Umum</span>';
+
+                                var toast = document.createElement('div');
+                                toast.id = 'mkdcLiveNotifToast';
+                                toast.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:99998;width:340px;max-width:calc(100vw - 32px);animation:slideInAlert 0.3s ease;';
+                                toast.innerHTML =
+                                    '<div class="card shadow-lg border border-primary-200 radius-12 p-14 bg-base">' +
+                                        '<div class="d-flex align-items-start justify-content-between gap-2 mb-6">' +
+                                            '<div class="d-flex align-items-center gap-2">' + katBadge + '<span class="text-2xs text-secondary-light">Baru saja</span></div>' +
+                                            '<button type="button" class="btn-close text-xs" onclick="this.closest(\'#mkdcLiveNotifToast\').remove()"></button>' +
+                                        '</div>' +
+                                        '<a href="' + item.tautan + '" class="text-decoration-none text-reset d-block">' +
+                                            '<h6 class="text-sm fw-bold text-primary-light mb-1">' + item.judul + '</h6>' +
+                                            '<p class="text-xs text-secondary-light mb-0" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">' + item.pesan + '</p>' +
+                                        '</a>' +
+                                    '</div>';
+                                document.body.appendChild(toast);
+                                setTimeout(function() {
+                                    if (toast && toast.parentNode) toast.remove();
+                                }, 8000);
+
+                                if ("Notification" in window && Notification.permission === "granted") {
+                                    try {
+                                        var n = new Notification(item.judul, { body: item.pesan });
+                                        n.onclick = function() { window.location.href = item.tautan; };
+                                    } catch (e) {}
+                                }
+                            }
+
+                            function pollNotifications() {
+                                fetch(pollUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                                    .then(function(r) { return r.json(); })
+                                    .then(function(res) {
+                                        if (!res || !res.status) return;
+                                        var c = res.counts || { total: 0, umum: 0, jadwal: 0 };
+                                        var bellBadge = document.getElementById('mkdcNotifBellBadge');
+                                        var badgeUmum = document.getElementById('mkdcNotifBadgeUmum');
+                                        var badgeJadwal = document.getElementById('mkdcNotifBadgeJadwal');
+                                        var headerTotal = document.getElementById('mkdcNotifHeaderTotal');
+
+                                        if (bellBadge) {
+                                            bellBadge.textContent = c.total > 99 ? '99+' : c.total;
+                                            bellBadge.classList.toggle('d-none', c.total <= 0);
+                                        }
+                                        if (badgeUmum) {
+                                            badgeUmum.textContent = c.umum;
+                                            badgeUmum.classList.toggle('d-none', c.umum <= 0);
+                                        }
+                                        if (badgeJadwal) {
+                                            badgeJadwal.textContent = c.jadwal;
+                                            badgeJadwal.classList.toggle('d-none', c.jadwal <= 0);
+                                        }
+                                        if (headerTotal) {
+                                            headerTotal.textContent = c.total + ' baru';
+                                        }
+
+                                        var listUmum = document.getElementById('mkdcNotifListUmum');
+                                        var listJadwal = document.getElementById('mkdcNotifListJadwal');
+                                        if (listUmum) listUmum.innerHTML = renderList(res.umum, 'umum');
+                                        if (listJadwal) listJadwal.innerHTML = renderList(res.jadwal, 'jadwal');
+
+                                        if (res.latest_unread && res.latest_unread.id_notifikasi) {
+                                            var lastSeenId = parseInt(localStorage.getItem(storageKey) || '0', 10);
+                                            var newId = parseInt(res.latest_unread.id_notifikasi, 10);
+                                            if (newId > lastSeenId) {
+                                                localStorage.setItem(storageKey, String(newId));
+                                                if (lastSeenId > 0) {
+                                                    showToastNotification(res.latest_unread);
+                                                }
+                                            }
+                                        }
+                                    })
+                                    .catch(function() {});
+                            }
+
+                            document.addEventListener('DOMContentLoaded', function() {
+                                <?php if (!empty($header_notif_data['latest_unread']->id_notifikasi)): ?>
+                                var initId = <?php echo (int)$header_notif_data['latest_unread']->id_notifikasi; ?>;
+                                if (!localStorage.getItem(storageKey)) {
+                                    localStorage.setItem(storageKey, String(initId));
+                                }
+                                <?php endif; ?>
+
+                                var btnReadAll = document.getElementById('mkdcBtnReadAll');
+                                if (btnReadAll) {
+                                    btnReadAll.addEventListener('click', function(e) {
+                                        e.preventDefault();
+                                        fetch(readAllUrl + '?kategori=' + encodeURIComponent(currentTab), {
+                                            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                                        }).then(function() {
+                                            pollNotifications();
+                                        });
+                                    });
+                                }
+
+                                setInterval(pollNotifications, 45000);
+                            });
+                        })();
+                        </script>
                         <!-- Notification dropdown end -->
 
 

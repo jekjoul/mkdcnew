@@ -115,6 +115,8 @@ class MY_Controller extends CI_Controller {
 				'kepala_sekolah',
 				'guru', 
 				'profile', 
+				'notifikasi',
+				'gaji_saya',
 				'ekstrakurikuler', 
 				'kokurikuler', 
 				'kedisiplinan', 
@@ -170,6 +172,13 @@ class MY_Controller extends CI_Controller {
 			if (!$is_allowed) {
 				redirect('errors/permission_denied', 'refresh');
 			}
+		}
+
+		// Inisialisasi & pengecekan otomatis notifikasi harian per user (throttled per sesi)
+		$this->load->model('Notifikasi_model', 'notifikasi_model');
+		$userPtkId = (int) logged('id_ptk');
+		if ($userId) {
+			$this->notifikasi_model->run_daily_smart_checks((int) $userId, $userPtkId, $user_roles, $is_admin_user);
 		}
 
 

@@ -322,6 +322,33 @@ class Jadwal_pelajaran extends MY_Controller
             $this->agenda_model->syncSchedule($pm->id_pembelajaran_mapel, $tgl_mulai_target);
         }
 
+        // Push notifikasi kategori 'jadwal' ke seluruh Guru yang memiliki jam mengajar di jadwal baru
+        if (function_exists('push_notif_ptk')) {
+            $ptk_jadwal = $this->db->select('DISTINCT COALESCE(NULLIF(j.id_ptk, 0), NULLIF(pm.id_ptk, 0)) AS id_ptk_guru, COUNT(j.id_jadwal) AS total_jp', false)
+                ->from('jadwal_pelajaran_item j')
+                ->join('pembelajaran_mapel pm', 'pm.id_pembelajaran = j.id_pembelajaran AND pm.id_mapel = j.id_mapel', 'left')
+                ->where('j.id_jadwal_header', (int)$id_jadwal_header)
+                ->group_by('id_ptk_guru')
+                ->get()
+                ->result();
+
+            foreach ($ptk_jadwal as $pj) {
+                $id_guru = (int)$pj->id_ptk_guru;
+                if ($id_guru > 0) {
+                    push_notif_ptk($id_guru, [
+                        'kategori' => 'jadwal',
+                        'tipe'     => 'revisi_jadwal',
+                        'judul'    => 'Jadwal Mengajar Baru Aktif: ' . $target->nama_jadwal,
+                        'pesan'    => 'Versi jadwal "' . $target->nama_jadwal . '" telah diaktifkan mulai ' . date('d/m/Y', strtotime($tgl_mulai_target)) . ' (Total beban mengajar Anda: ' . (int)$pj->total_jp . ' JP/minggu).',
+                        'tautan'   => 'guru',
+                        'icon'     => 'solar:calendar-mark-bold',
+                        'warna'    => 'info',
+                        'ref_id'   => 'jadwal_aktif_h' . (int)$id_jadwal_header . '_' . $tgl_mulai_target . '_ptk_' . $id_guru,
+                    ]);
+                }
+            }
+        }
+
         $this->session->set_flashdata('alert-type', 'success');
         $this->session->set_flashdata('alert', 'Versi Jadwal "' . html_escape($target->nama_jadwal) . '" berhasil diaktifkan! Berlaku efektif mulai ' . date('d M Y', strtotime($tgl_mulai_target)) . '. Jadwal lama sebelum tanggal tersebut tetap terjaga dan tidak berubah.');
         redirect('jadwal_pelajaran');

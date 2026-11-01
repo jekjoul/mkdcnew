@@ -110,6 +110,29 @@ class Penggajian extends MY_Controller
         if ($status === 'Draft') {
             $this->session->set_flashdata('alert', 'Status periode penggajian berhasil dibuka kembali menjadi Draft.');
         } else {
+            // Push notifikasi kategori 'umum' (penting) ke setiap PTK penerima slip gaji
+            if (function_exists('push_notif_ptk')) {
+                $periode = $this->gaji_model->get_periode_by_id($id_periode);
+                $slips   = $this->gaji_model->get_slip_list_by_periode($id_periode);
+                $nama_p  = $periode ? $periode->nama_periode : ('Periode #' . $id_periode);
+
+                foreach ($slips as $sl) {
+                    if (!empty($sl->id_ptk)) {
+                        $nom = 'Rp ' . number_format((float)$sl->gaji_bersih, 0, ',', '.');
+                        push_notif_ptk((int)$sl->id_ptk, [
+                            'kategori' => 'umum',
+                            'tipe'     => 'gaji',
+                            'judul'    => 'Slip Gaji Terbit: ' . $nama_p,
+                            'pesan'    => 'Rincian Slip Gaji Anda untuk periode ' . $nama_p . ' (' . $nom . ') telah difinalisasi. Klik untuk melihat rincian penerimaan.',
+                            'tautan'   => 'gaji_saya',
+                            'icon'     => 'solar:wallet-money-bold',
+                            'warna'    => 'success',
+                            'ref_id'   => 'slip_final_' . (int)$id_periode . '_' . strtolower($status) . '_ptk_' . (int)$sl->id_ptk,
+                        ]);
+                    }
+                }
+            }
+
             $this->session->set_flashdata('alert', 'Periode penggajian berhasil difinalisasi! Data telah dikunci dan slip gaji digital telah dibagikan ke portal masing-masing guru & pegawai.');
         }
 

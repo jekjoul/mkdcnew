@@ -336,6 +336,37 @@ class Pembelajaran extends MY_Controller
             }
         }
 
+        // 4. Push notifikasi kategori 'jadwal' kepada guru yang baru ditugaskan / mengalami perubahan mapel
+        if (function_exists('push_notif_ptk') && !empty($mapels)) {
+            $rombel_row = $this->db->get_where('rombel', ['id_rombel' => (int)$pembelajaran->id_rombel])->row();
+            $nama_rombel = $rombel_row ? $rombel_row->nama_rombel : ('Rombel #' . $pembelajaran->id_rombel);
+
+            foreach ($mapels as $id_mapel) {
+                $id_ptk_val = isset($ptk[$id_mapel]) && $ptk[$id_mapel] !== '' ? (int)$ptk[$id_mapel] : 0;
+                if ($id_ptk_val <= 0) continue;
+
+                $old_ptk = isset($existing_mapel[$id_mapel]) && !empty($existing_mapel[$id_mapel]->id_ptk) ? (int)$existing_mapel[$id_mapel]->id_ptk : 0;
+                $was_active = isset($existing_mapel[$id_mapel]) && (int)$existing_mapel[$id_mapel]->jumlah_jam > 0;
+
+                if (!$was_active || $old_ptk !== $id_ptk_val) {
+                    $m_row = $this->db->get_where('mapel', ['id_mapel' => (int)$id_mapel])->row();
+                    $nama_mapel = $m_row ? $m_row->nama_mapel : ('Mapel #' . $id_mapel);
+                    $jam_val = isset($jumlah_jam[$id_mapel]) && (int)$jumlah_jam[$id_mapel] > 0 ? (int)$jumlah_jam[$id_mapel] : 2;
+
+                    push_notif_ptk($id_ptk_val, [
+                        'kategori' => 'jadwal',
+                        'tipe'     => 'revisi_jadwal',
+                        'judul'    => 'Penugasan Mengajar: ' . $nama_mapel . ' (' . $nama_rombel . ')',
+                        'pesan'    => 'Anda ditetapkan sebagai guru pengampu mata pelajaran ' . $nama_mapel . ' di kelas ' . $nama_rombel . ' sebanyak ' . $jam_val . ' JP/minggu.',
+                        'tautan'   => 'guru',
+                        'icon'     => 'solar:calendar-mark-bold',
+                        'warna'    => 'info',
+                        'ref_id'   => 'assign_mapel_pb' . (int)$id . '_m' . (int)$id_mapel . '_ptk_' . $id_ptk_val,
+                    ]);
+                }
+            }
+        }
+
         $this->session->set_flashdata('alert-type', 'success');
         $this->session->set_flashdata('alert', 'Mapel pembelajaran berhasil disimpan');
         redirect('pembelajaran');

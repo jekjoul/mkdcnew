@@ -73,6 +73,19 @@ class Surat extends MY_Controller
             $this->db->update('surat_masuk', ['scan_file' => $upload]);
         }
 
+        if (function_exists('push_notif_role')) {
+            push_notif_role(['Kepala Sekolah', 'Admin', 'Tenaga Administrasi Sekolah'], [
+                'kategori' => 'umum',
+                'tipe'     => 'surat',
+                'judul'    => 'Surat Masuk: ' . ($data['perihal'] ?: $data['pengirim']),
+                'pesan'    => 'Surat masuk dari ' . $data['pengirim'] . ' untuk tujuan ' . $data['tujuan_surat'] . ' (Status: ' . $data['status_disposisi'] . ').',
+                'tautan'   => 'surat/masuk',
+                'icon'     => 'solar:letter-bold',
+                'warna'    => 'primary',
+                'ref_id'   => 'surat_masuk_' . (int)$id,
+            ], (int)logged('id'));
+        }
+
         $this->flashSuccess('Surat masuk berhasil disimpan');
         redirect('surat/masuk');
     }

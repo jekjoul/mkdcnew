@@ -2795,3 +2795,80 @@ if (!function_exists('get_list_bank')) {
 }
 
 // lang_codes();
+
+
+if (!function_exists('waktu_relatif_indo')) {
+	function waktu_relatif_indo($datetime)
+	{
+		if (empty($datetime)) {
+			return '-';
+		}
+		$ts = is_numeric($datetime) ? (int)$datetime : strtotime((string)$datetime);
+		if (!$ts) {
+			return (string)$datetime;
+		}
+		$diff = time() - $ts;
+		if ($diff < 60) {
+			return 'Baru saja';
+		}
+		if ($diff < 3600) {
+			return floor($diff / 60) . ' menit lalu';
+		}
+		if ($diff < 86400) {
+			return floor($diff / 3600) . ' jam lalu';
+		}
+		if ($diff < 172800) {
+			return 'Kemarin, ' . date('H:i', $ts);
+		}
+		if ($diff < 604800) {
+			return floor($diff / 86400) . ' hari lalu';
+		}
+		return date('d/m/Y H:i', $ts);
+	}
+}
+
+if (!function_exists('_ci_notifikasi_model')) {
+	function _ci_notifikasi_model()
+	{
+		$CI =& get_instance();
+		if (!isset($CI->notifikasi_model)) {
+			$CI->load->model('Notifikasi_model', 'notifikasi_model');
+		}
+		return $CI->notifikasi_model;
+	}
+}
+
+if (!function_exists('push_notif_user')) {
+	function push_notif_user($id_user, array $data, $id_ptk = null)
+	{
+		return _ci_notifikasi_model()->push_to_user($id_user, $data, $id_ptk);
+	}
+}
+
+if (!function_exists('push_notif_ptk')) {
+	function push_notif_ptk($id_ptk, array $data)
+	{
+		return _ci_notifikasi_model()->push_to_ptk($id_ptk, $data);
+	}
+}
+
+if (!function_exists('push_notif_role')) {
+	function push_notif_role($roles, array $data, $exclude_user_id = null)
+	{
+		return _ci_notifikasi_model()->push_to_role($roles, $data, $exclude_user_id);
+	}
+}
+
+if (!function_exists('push_notif_wali_siswa')) {
+	function push_notif_wali_siswa($id_siswa, array $data)
+	{
+		return _ci_notifikasi_model()->push_to_wali_kelas_by_siswa($id_siswa, $data);
+	}
+}
+
+if (!function_exists('push_notif_wali_pembelajaran')) {
+	function push_notif_wali_pembelajaran($id_pembelajaran, array $data)
+	{
+		return _ci_notifikasi_model()->push_to_wali_kelas_by_pembelajaran($id_pembelajaran, $data);
+	}
+}

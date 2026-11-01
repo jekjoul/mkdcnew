@@ -165,6 +165,32 @@ class Kedisiplinan extends MY_Controller
         ];
 
         $this->db->insert('kedisiplinan_pelanggaran_siswa', $data);
+        $id_pelanggaran_baru = (int)$this->db->insert_id();
+
+        // Push notifikasi kategori 'umum' ke Wali Kelas siswa ybs dan Guru BK / Wakasek Kesiswaan
+        if (function_exists('push_notif_wali_siswa')) {
+            $siswa_row = $this->db->get_where('siswa', ['id_siswa' => (int)$data['id_siswa']])->row();
+            $kat_row   = $this->db->get_where('kedisiplinan_pelanggaran_kategori', ['id_kategori' => (int)$data['id_kategori']])->row();
+            $nama_s    = $siswa_row ? $siswa_row->nama_siswa : ('Siswa #' . $data['id_siswa']);
+            $rombel_s  = ($siswa_row && !empty($siswa_row->rombel)) ? $siswa_row->rombel : '-';
+            $nama_pel  = $kat_row ? $kat_row->nama_pelanggaran : 'Pelanggaran Tata Tertib';
+            $poin_pel  = $kat_row ? (int)$kat_row->bobot_poin : 0;
+
+            $notif_payload = [
+                'kategori' => 'umum',
+                'tipe'     => 'kedisiplinan',
+                'judul'    => 'Pelanggaran Siswa (' . $rombel_s . '): ' . $nama_s,
+                'pesan'    => 'Siswa ' . $nama_s . ' (' . $rombel_s . ') tercatat melakukan pelanggaran "' . $nama_pel . '" (+' . $poin_pel . ' poin). Pelapor: ' . $data['pelapor'] . '.',
+                'tautan'   => 'kedisiplinan',
+                'icon'     => 'solar:shield-warning-bold',
+                'warna'    => 'danger',
+                'ref_id'   => 'pelanggaran_id_' . $id_pelanggaran_baru,
+            ];
+
+            push_notif_wali_siswa((int)$data['id_siswa'], $notif_payload);
+            push_notif_role(['Guru BK', 'Wakasek Kesiswaan'], $notif_payload, (int)logged('id'));
+        }
+
         $this->session->set_flashdata('alert-type', 'success');
         $this->session->set_flashdata('alert', 'Laporan pelanggaran siswa berhasil ditambahkan.');
         redirect('kedisiplinan');

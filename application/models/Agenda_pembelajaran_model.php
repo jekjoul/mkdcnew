@@ -329,12 +329,41 @@ class Agenda_pembelajaran_model extends MY_Model
         }
 
         $this->db->where('id_pembelajaran_mapel', (int) $id_pembelajaran_mapel);
-        return $this->db->update('pembelajaran_mapel', [
+        $updated = $this->db->update('pembelajaran_mapel', [
             'id_ptk' => (int) $new_id_ptk,
             'id_ptk_pemilik' => (int) $pemilik,
             'id_ptk_takeover' => (int) $new_id_ptk,
             'status_takeover' => 'Ya'
         ]);
+
+        if ($updated && function_exists('push_notif_ptk')) {
+            if ((int)$new_id_ptk > 0) {
+                push_notif_ptk((int)$new_id_ptk, [
+                    'kategori' => 'jadwal',
+                    'tipe'     => 'takeover_jadwal',
+                    'judul'    => 'Takeover Mengajar Mapel ' . ($item->nama_mapel ?? '') . ' (' . ($item->nama_rombel ?? '') . ')',
+                    'pesan'    => 'Anda telah mengambil alih (takeover) pengajaran mata pelajaran ' . ($item->nama_mapel ?? '') . ' di kelas ' . ($item->nama_rombel ?? '') . '.',
+                    'tautan'   => 'perangkat_pembelajaran/agenda',
+                    'icon'     => 'solar:user-hand-up-bold',
+                    'warna'    => 'info',
+                    'ref_id'   => 'takeover_pm_' . (int)$id_pembelajaran_mapel . '_new_' . (int)$new_id_ptk . '_' . date('Ymd'),
+                ]);
+            }
+            if ((int)$pemilik > 0 && (int)$pemilik !== (int)$new_id_ptk) {
+                push_notif_ptk((int)$pemilik, [
+                    'kategori' => 'jadwal',
+                    'tipe'     => 'takeover_jadwal',
+                    'judul'    => 'Peralihan Pengampu Mapel ' . ($item->nama_mapel ?? '') . ' (' . ($item->nama_rombel ?? '') . ')',
+                    'pesan'    => 'Pengajaran mata pelajaran ' . ($item->nama_mapel ?? '') . ' di kelas ' . ($item->nama_rombel ?? '') . ' telah dialihkan (takeover) kepada guru pengganti.',
+                    'tautan'   => 'perangkat_pembelajaran/agenda',
+                    'icon'     => 'solar:transfer-horizontal-bold',
+                    'warna'    => 'warning',
+                    'ref_id'   => 'takeover_pm_' . (int)$id_pembelajaran_mapel . '_old_' . (int)$pemilik . '_' . date('Ymd'),
+                ]);
+            }
+        }
+
+        return $updated;
     }
 
     public function getAvailableTemplates($id_pembelajaran_mapel)

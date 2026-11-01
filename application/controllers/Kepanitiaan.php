@@ -577,6 +577,20 @@ class Kepanitiaan extends MY_Controller
                 'keterangan' => $keterangan,
                 'created_at' => date('Y-m-d H:i:s')
             ]);
+            if (function_exists('push_notif_ptk')) {
+                $kp_row = $this->db->get_where('kepanitiaan', ['id_kepanitiaan' => $id_kepanitiaan])->row();
+                $nama_kp = $kp_row ? $kp_row->nama_kepanitiaan : ('Kepanitiaan #' . $id_kepanitiaan);
+                push_notif_ptk($id_ptk, [
+                    'kategori' => 'umum',
+                    'tipe'     => 'kepanitiaan',
+                    'judul'    => 'Penugasan Kepanitiaan: ' . $nama_kp,
+                    'pesan'    => 'Anda telah ditambahkan sebagai ' . $jabatan . ' dalam ' . $nama_kp . '.',
+                    'tautan'   => 'kepanitiaan/detail/' . $id_kepanitiaan,
+                    'icon'     => 'solar:users-group-two-rounded-bold',
+                    'warna'    => 'primary',
+                    'ref_id'   => 'panitia_' . $id_kepanitiaan . '_ptk_' . $id_ptk,
+                ]);
+            }
             $this->session->set_flashdata('alert-type', 'success');
             $this->session->set_flashdata('alert', 'Anggota panitia berhasil ditambahkan');
         }

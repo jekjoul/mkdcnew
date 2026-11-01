@@ -164,7 +164,20 @@ class Tugas_tambahan_ptk extends MY_Controller
             $this->session->set_flashdata('alert', 'Data berhasil diperbarui');
         } else {
             $this->db->insert('tugas_tambahan_ptk', $data);
+            $new_tutam_id = (int)$this->db->insert_id();
             $this->activity_model->add(logged('name') . " menambahkan tugas tambahan PTK: $ptk_name sebagai $tugas_name");
+            if (function_exists('push_notif_ptk')) {
+                push_notif_ptk((int)$id_ptk, [
+                    'kategori' => 'umum',
+                    'tipe'     => 'tugas_tambahan',
+                    'judul'    => 'Penugasan Tambahan Baru: ' . $tugas_name,
+                    'pesan'    => 'Anda memperoleh SK Tugas Tambahan sebagai ' . $tugas_name . ($no_sk ? (' (No. SK: ' . $no_sk . ')') : '') . '.',
+                    'tautan'   => 'guru',
+                    'icon'     => 'solar:medal-ribbons-star-bold',
+                    'warna'    => 'primary',
+                    'ref_id'   => 'tutam_id_' . $new_tutam_id . '_ptk_' . (int)$id_ptk,
+                ]);
+            }
             $this->session->set_flashdata('alert', 'Data berhasil ditambahkan');
         }
 

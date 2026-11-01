@@ -148,6 +148,18 @@ class Input_rekam_medis extends MY_Controller
             echo json_encode(['status' => false, 'message' => 'Gagal memperbarui data rekam medis. Terjadi kesalahan database.']);
         } else {
             $this->activity_model->add(logged('name') . " melakukan update inline rekam medis untuk $count data siswa pada tanggal $tanggal.");
+            if ($count > 0 && function_exists('push_notif_wali_pembelajaran')) {
+                push_notif_wali_pembelajaran((int)$id_pembelajaran, [
+                    'kategori' => 'umum',
+                    'tipe'     => 'rekam_medis',
+                    'judul'    => 'Pembaruan Rekam Medis Siswa Perwalian',
+                    'pesan'    => 'Data pemeriksaan rekam medis (' . $count . ' siswa) di kelas perwalian Anda pada tanggal ' . date('d/m/Y', strtotime($tanggal)) . ' telah diperbarui.',
+                    'tautan'   => 'input_rekam_medis',
+                    'icon'     => 'solar:heart-pulse-bold',
+                    'warna'    => 'info',
+                    'ref_id'   => 'rekammedis_pb' . (int)$id_pembelajaran . '_' . $tanggal,
+                ]);
+            }
             echo json_encode(['status' => true, 'message' => "Berhasil memperbarui $count data rekam medis siswa."]);
         }
     }
