@@ -72,6 +72,11 @@ if ( ! function_exists('mb_strlen'))
 	 */
 	function mb_strlen($str, $encoding = NULL)
 	{
+		if (isset($encoding) && in_array(strtoupper((string) $encoding), array('8BIT', 'ASCII', 'BINARY'), TRUE))
+		{
+			return strlen($str);
+		}
+
 		if (ICONV_ENABLED === TRUE)
 		{
 			return iconv_strlen($str, isset($encoding) ? $encoding : config_item('charset'));

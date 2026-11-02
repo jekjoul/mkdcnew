@@ -263,7 +263,7 @@ class SimpleXLSXGen
             $name = mb_substr($name, 0, 31);
             $names = [];
             foreach ($this->sheets as $sh) {
-                $names[mb_strtoupper($sh['name'])] = 1;
+                $names[strtoupper($sh['name'])] = 1;
             }
             for ($i = 0; $i < 100; $i++) {
                 $postfix = ' (' . $i . ')';
@@ -271,7 +271,7 @@ class SimpleXLSXGen
                 if (mb_strlen($new_name) > 31) {
                     $new_name = mb_substr($name, 0, 31 - mb_strlen($postfix)) . $postfix;
                 }
-                $NEW_NAME = mb_strtoupper($new_name);
+                $NEW_NAME = strtoupper($new_name);
                 if (!isset($names[$NEW_NAME])) {
                     $name = $new_name;
                     break;
@@ -289,7 +289,7 @@ class SimpleXLSXGen
 
     public function __toString()
     {
-        $fh = fopen('php://memory', 'wb');
+        $fh = fopen('php://memory', 'w+b');
         if (!$fh) {
             return '';
         }
@@ -327,7 +327,7 @@ class SimpleXLSXGen
 
     public function downloadAs($filename)
     {
-        $fh = fopen('php://memory', 'wb');
+        $fh = fopen('php://memory', 'w+b');
         if (!$fh) {
             return false;
         }
@@ -336,20 +336,27 @@ class SimpleXLSXGen
             return false;
         }
         $size = ftell($fh);
-        header('Content-type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        if (function_exists('ini_set')) {
+            @ini_set('zlib.output_compression', 'Off');
+        }
+        $max_ob = 10;
+        while (ob_get_level() > 0 && $max_ob-- > 0) {
+            if (!@ob_end_clean()) {
+                @ob_clean();
+                break;
+            }
+        }
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         header('Content-Disposition: attachment; filename="' . str_replace(["\0","\r","\n","\t",'"'], '', $filename) . '"');
+        header('Expires: 0');
+        header('Cache-Control: must-revalidate, post-check=0, pre-check=0');
+        header('Pragma: public');
         header('Last-Modified: ' . gmdate('D, d M Y H:i:s \G\M\T', time()));
-        header('Content-Length: ' . $size);
-        while (ob_get_level()) {
-            ob_end_clean();
+        if (!ini_get('zlib.output_compression')) {
+            header('Content-Length: ' . $size);
         }
         fseek($fh, 0);
-        //Some servers disable fpassthru function. The alternative, stream_get_contents, use more memory
-        if (function_exists('fpassthru')) {
-            fpassthru($fh);
-        } else {
-            echo stream_get_contents($fh);
-        }
+        echo stream_get_contents($fh);
         fclose($fh);
         return true;
     }
@@ -671,9 +678,9 @@ class SimpleXLSXGen
         fwrite($fh, pack('v', 0)); // number of the disk with the start of the central directory
         fwrite($fh, pack('v', $entries)); // total # of entries "on this disk"
         fwrite($fh, pack('v', $entries)); // total # of entries overall
-        fwrite($fh, pack('V', mb_strlen($cdrec, '8bit')));     // size of central dir
+        fwrite($fh, pack('V', strlen($cdrec)));     // size of central dir
         fwrite($fh, pack('V', $before_cd));         // offset to start of central dir
-        fwrite($fh, pack('v', mb_strlen($zipComments, '8bit'))); // .zip file comment length
+        fwrite($fh, pack('v', strlen($zipComments))); // .zip file comment length
         fwrite($fh, $zipComments);
 
         return true;
@@ -685,7 +692,7 @@ class SimpleXLSXGen
         $dirSignature = "\x50\x4b\x01\x02"; // central dir header signature
 
         $e = [];
-        $e['uncsize'] = mb_strlen($data, '8bit');
+        $e['uncsize'] = strlen($data);
         // if data to compress is too small, just store it
         if ($e['uncsize'] < 256) {
             $e['comsize'] = $e['uncsize'];
@@ -695,7 +702,7 @@ class SimpleXLSXGen
         } else { // otherwise, compress it
             $zdata = gzcompress($data);
             $zdata = substr(substr($zdata, 0, -4), 2); // fix crc bug (thanks to Eric Mueller)
-            $e['comsize'] = mb_strlen($zdata, '8bit');
+            $e['comsize'] = strlen($zdata);
             $e['vneeded'] = 10;
             $e['cmethod'] = 8;
         }
@@ -723,7 +730,7 @@ class SimpleXLSXGen
         fwrite($fh, pack('V', $e['crc_32']));  // crc-32
         fwrite($fh, pack('V', $e['comsize'])); // compressed_size
         fwrite($fh, pack('V', $e['uncsize'])); // uncompressed_size
-        fwrite($fh, pack('v', mb_strlen($cfilename, '8bit')));   // file_name_length
+        fwrite($fh, pack('v', strlen($cfilename)));   // file_name_length
         fwrite($fh, pack('v', 0));  // extra_field_length
         fwrite($fh, $cfilename);    // file_name
         // ignoring extra_field
@@ -742,9 +749,9 @@ class SimpleXLSXGen
         $cdrec .= pack('V', $e['crc_32']);                      // crc32
         $cdrec .= pack('V', $e['comsize']);                     // compressed filesize
         $cdrec .= pack('V', $e['uncsize']);                     // uncompressed filesize
-        $cdrec .= pack('v', mb_strlen($cfilename, '8bit'));     // file name length
+        $cdrec .= pack('v', strlen($cfilename));     // file name length
         $cdrec .= pack('v', 0);                                 // extra field length
-        $cdrec .= pack('v', mb_strlen($e['comments'], '8bit')); // file comment length
+        $cdrec .= pack('v', strlen($e['comments'])); // file comment length
         $cdrec .= pack('v', 0);                                 // disk number start
         $cdrec .= pack('v', 0);                                 // internal file attributes
         $cdrec .= pack('V', $e['external_attributes']);         // internal file attributes
@@ -1015,7 +1022,7 @@ class SimpleXLSXGen
                                 $ct = 'str';
                                 $cv = $v;
                             } elseif ($v === '') {
-                                $ct = 's';
+                                $ct = null;
                             } elseif (mb_strlen($v) > 160) {
                                 $ct = 'inlineStr';
                                 $cv = $v;
@@ -1070,7 +1077,7 @@ class SimpleXLSXGen
                         }
                     }
                     $row .= '<c r="' . $cname . '"' . ($ct ? ' t="' . $ct . '"' : '') . ($cs ? ' s="' . $cs . '"' : '');
-                    if ($ct === 's' && $cv === null) {
+                    if ($cv === null) {
                         $row .= '/>';
                     } else {
                         $row .= '>'

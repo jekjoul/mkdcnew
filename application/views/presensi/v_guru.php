@@ -118,6 +118,71 @@ $judul_bulan = !empty($nama_bulan_str) ? 'BULAN ' . strtoupper($nama_bulan_str) 
     letter-spacing: 0.5px;
 }
 
+/* Penanda Khusus Kolom Hari Sabtu & Minggu */
+.th-day-name {
+    display: block;
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1.1;
+    text-transform: uppercase;
+    color: #64748b;
+    margin-bottom: 1px;
+}
+.th-day-num {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+.table-grid thead th.col-sabtu {
+    background: #fef3c7 !important;
+    color: #b45309 !important;
+    border-bottom: 2px solid #f59e0b !important;
+}
+.table-grid thead th.col-sabtu .th-day-name {
+    color: #d97706 !important;
+}
+.table-grid tbody td.col-sabtu {
+    background-color: #fffbeb;
+    border-left: 1px solid #fde68a;
+    border-right: 1px solid #fde68a;
+}
+.table-grid tbody td.col-sabtu .cell-empty {
+    background-color: #fef3c7;
+    color: #b45309;
+    border: 1px dashed #fbbf24;
+}
+.table-grid tbody td.cell-libur-col.col-sabtu {
+    background-color: #fffbeb !important;
+    color: #b45309 !important;
+}
+
+.table-grid thead th.col-minggu {
+    background: #fee2e2 !important;
+    color: #b91c1c !important;
+    border-bottom: 2px solid #ef4444 !important;
+}
+.table-grid thead th.col-minggu .th-day-name {
+    color: #dc2626 !important;
+}
+.table-grid tbody td.col-minggu {
+    background-color: #fef2f2;
+    border-left: 1px solid #fecaca;
+    border-right: 1px solid #fecaca;
+}
+.table-grid tbody td.col-minggu .cell-empty,
+.table-grid tbody td.col-minggu .cell-libur {
+    background-color: #fee2e2;
+    color: #b91c1c;
+    border: 1px dashed #f87171;
+}
+.table-grid tbody td.cell-libur-col.col-minggu {
+    background-color: #fef2f2 !important;
+    color: #b91c1c !important;
+}
+.legend-sabtu  { background-color: #fef3c7; border: 1px solid #f59e0b; }
+.legend-minggu { background-color: #fee2e2; border: 1px solid #ef4444; }
+
 .legend-box { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; font-size: 12px; }
 .legend-color { width: 18px; height: 18px; border-radius: 3px; display: inline-block; }
 
@@ -509,7 +574,7 @@ $judul_bulan = !empty($nama_bulan_str) ? 'BULAN ' . strtoupper($nama_bulan_str) 
                 </div>
                 <div class="card-body">
                     <!-- Legenda -->
-                    <div class="d-flex flex-wrap gap-2 mb-16 text-sm">
+                    <div class="d-flex flex-wrap gap-2 mb-16 text-sm align-items-center">
                         <span class="legend-box"><span class="legend-color cell-hadir"></span> H = Hadir Lengkap</span>
                         <span class="legend-box"><span class="legend-color cell-dhuha"></span> D = Hanya Dhuha</span>
                         <span class="legend-box"><span class="legend-color cell-dzuhur"></span> Z = Hanya Dzuhur</span>
@@ -517,10 +582,14 @@ $judul_bulan = !empty($nama_bulan_str) ? 'BULAN ' . strtoupper($nama_bulan_str) 
                         <span class="legend-box"><span class="legend-color cell-izin"></span> I = Izin</span>
                         <span class="legend-box"><span class="legend-color cell-alfa"></span> A = Alfa</span>
                         <span class="legend-box"><span class="legend-color cell-libur"></span> L = Libur</span>
+                        <span class="legend-box ms-md-2 ps-md-2 border-start"><span class="legend-color legend-sabtu"></span> Kolom Hari Sabtu</span>
+                        <span class="legend-box"><span class="legend-color legend-minggu"></span> Kolom Hari Minggu</span>
                     </div>
 
                     <?php if (!empty($guru_list) && !empty($tanggal_list)): ?>
                         <?php
+                        $hari_indo_short = [0 => 'Min', 1 => 'Sen', 2 => 'Sel', 3 => 'Rab', 4 => 'Kam', 5 => 'Jum', 6 => 'Sab'];
+                        $hari_indo_full  = [0 => 'Minggu', 1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat', 6 => 'Sabtu'];
                         $total_guru = count($guru_list);
                         $pure_holiday_map = [];
                         foreach ($tanggal_list as $t_chk) {
@@ -568,9 +637,16 @@ $judul_bulan = !empty($nama_bulan_str) ? 'BULAN ' . strtoupper($nama_bulan_str) 
                                         <tr>
                                             <th class="sticky-col-1">No</th>
                                             <th class="sticky-col-2">Nama PTK (Guru &amp; Staf)</th>
-                                            <?php foreach ($tanggal_list as $t): ?>
-                                                <th title="<?php echo date('d-m-Y', strtotime($t->tanggal_absensi)) . ($t->keterangan ? ' – '.$t->keterangan : '') ?>">
-                                                    <?php echo date('d', strtotime($t->tanggal_absensi)) ?>
+                                            <?php foreach ($tanggal_list as $t):
+                                                $ts_hdr = strtotime($t->tanggal_absensi);
+                                                $dow_hdr = (int)date('w', $ts_hdr);
+                                                $th_wk_class = ($dow_hdr === 6) ? 'col-sabtu' : (($dow_hdr === 0) ? 'col-minggu' : '');
+                                                $day_short = $hari_indo_short[$dow_hdr] ?? '';
+                                                $day_full  = $hari_indo_full[$dow_hdr] ?? '';
+                                            ?>
+                                                <th class="<?php echo $th_wk_class ?>" title="<?php echo $day_full . ', ' . date('d-m-Y', $ts_hdr) . ($t->keterangan ? ' – '.$t->keterangan : '') ?>">
+                                                    <span class="th-day-name"><?php echo $day_short ?></span>
+                                                    <span class="th-day-num"><?php echo date('d', $ts_hdr) ?></span>
                                                 </th>
                                             <?php endforeach; ?>
                                             <th class="col-rekap-hadir" title="Jumlah Kehadiran (Hadir) untuk Arsip Rekapitulasi Penggajian">JML HADIR</th>
@@ -587,33 +663,37 @@ $judul_bulan = !empty($nama_bulan_str) ? 'BULAN ' . strtoupper($nama_bulan_str) 
                                             $row_idx = $no_g;
                                             $no_g++;
                                             ?>
-                                            <tr>
+                                            <tr data-user-id="<?php echo $g->id_ptk ?>">
                                                 <td class="sticky-col-1 text-xs"><?php echo $no_g ?></td>
                                                 <td class="sticky-col-2 text-xs fw-semibold"><?php echo html_escape($g->nama_ptk) ?></td>
 
                                                 <?php foreach ($tanggal_list as $t):
                                                     $tgl = $t->tanggal_absensi;
+                                                    $ts_cell = strtotime($tgl);
+                                                    $dow_cell = (int)date('w', $ts_cell);
+                                                    $td_wk_class = ($dow_cell === 6) ? 'col-sabtu' : (($dow_cell === 0) ? 'col-minggu' : '');
+                                                    $day_full_cell = $hari_indo_full[$dow_cell] ?? '';
                                                     $is_pure_holiday = isset($pure_holiday_map[$tgl]);
 
                                                     if ($is_pure_holiday) {
                                                         if ($row_idx === 0) {
                                                             $ket_libur = !empty($t->keterangan) ? $t->keterangan : 'Libur Akhir Pekan';
-                                                            echo '<td rowspan="' . $total_guru . '" class="cell-libur-col"><div class="libur-vertical-text">' . html_escape($ket_libur) . '</div></td>';
+                                                            echo '<td rowspan="' . $total_guru . '" class="cell-libur-col ' . $td_wk_class . '"><div class="libur-vertical-text">' . html_escape($ket_libur) . '</div></td>';
                                                         }
                                                         continue;
                                                     }
 
-                                                    $po  = isset($presensi_matrix[$g->id_ptk][$tgl]) 
-                                                        ? $presensi_matrix[$g->id_ptk][$tgl] 
-                                                        : (isset($presensi_matrix_by_pin[(string)$g->niy][$tgl]) 
-                                                            ? $presensi_matrix_by_pin[(string)$g->niy][$tgl] 
-                                                            : (isset($presensi_matrix_by_pin[(string)$g->pin_fingerprint][$tgl]) 
-                                                                ? $presensi_matrix_by_pin[(string)$g->pin_fingerprint][$tgl] 
+                                                    $po  = isset($presensi_matrix[$g->id_ptk][$tgl])
+                                                        ? $presensi_matrix[$g->id_ptk][$tgl]
+                                                        : (isset($presensi_matrix_by_pin[(string)$g->niy][$tgl])
+                                                            ? $presensi_matrix_by_pin[(string)$g->niy][$tgl]
+                                                            : (isset($presensi_matrix_by_pin[(string)$g->pin_fingerprint][$tgl])
+                                                                ? $presensi_matrix_by_pin[(string)$g->pin_fingerprint][$tgl]
                                                                 : null));
 
                                                     $cell_class = 'cell-empty';
                                                     $cell_text  = '–';
-                                                    $cell_tip   = date('d-m-Y', strtotime($tgl));
+                                                    $cell_tip   = $day_full_cell . ', ' . date('d-m-Y', $ts_cell);
                                                     $is_lib     = (isset($t->status) && $t->status == 'Libur');
 
                                                     if ($po) {
@@ -639,10 +719,18 @@ $judul_bulan = !empty($nama_bulan_str) ? 'BULAN ' . strtoupper($nama_bulan_str) 
                                                         $cell_text  = 'L';
                                                     }
                                                 ?>
-                                                    <td>
+                                                    <td class="<?php echo $td_wk_class ?>">
                                                         <button type="button"
                                                             class="cell-btn <?php echo $cell_class ?>"
                                                             title="<?php echo htmlspecialchars($cell_tip) ?>"
+                                                            data-tipe="ptk"
+                                                            data-id="<?php echo $g->id_ptk ?>"
+                                                            data-nama="<?php echo htmlspecialchars($g->nama_ptk, ENT_QUOTES) ?>"
+                                                            data-tanggal="<?php echo $tgl ?>"
+                                                            data-status="<?php echo $po ? htmlspecialchars($po->status ?? '', ENT_QUOTES) : '' ?>"
+                                                            data-keterangan="<?php echo $po ? htmlspecialchars($po->keterangan ?? '', ENT_QUOTES) : '' ?>"
+                                                            data-is-libur="<?php echo $is_lib ? '1' : '0' ?>"
+                                                            data-ket-libur="<?php echo htmlspecialchars($t->keterangan ?? '', ENT_QUOTES) ?>"
                                                             onclick="openEditModal(
                                                                 'ptk',
                                                                 '<?php echo $g->id_ptk ?>',
@@ -656,21 +744,22 @@ $judul_bulan = !empty($nama_bulan_str) ? 'BULAN ' . strtoupper($nama_bulan_str) 
                                                     </td>
                                                 <?php endforeach; ?>
 
-                                                <td class="col-rekap-hadir cell-jml-hadir"><?php echo $h_c ?></td>
-                                                <td class="col-rekap-sia text-xs fw-bold text-warning-main"><?php echo $s_c ?></td>
-                                                <td class="col-rekap-sia text-xs fw-bold text-info-main"><?php echo $i_c ?></td>
-                                                <td class="col-rekap-sia text-xs fw-bold text-danger-main"><?php echo $a_c ?></td>
+                                                <td class="col-rekap-hadir cell-jml-hadir col-count-h"><?php echo $h_c ?></td>
+                                                <td class="col-rekap-sia text-xs fw-bold text-warning-main col-count-s"><?php echo $s_c ?></td>
+                                                <td class="col-rekap-sia text-xs fw-bold text-info-main col-count-i"><?php echo $i_c ?></td>
+                                                <td class="col-rekap-sia text-xs fw-bold text-danger-main col-count-a"><?php echo $a_c ?></td>
                                             </tr>
 
                                             <?php
                                             // Kumpulkan ringkasan untuk Rekap Presensi
                                             $rekap_ptk_list[] = [
-                                                'no'    => $no_g,
-                                                'nama'  => $g->nama_ptk,
-                                                'hadir' => $h_c,
-                                                'sakit' => $s_c,
-                                                'izin'  => $i_c,
-                                                'alfa'  => $a_c
+                                                'id_ptk' => $g->id_ptk,
+                                                'no'     => $no_g,
+                                                'nama'   => $g->nama_ptk,
+                                                'hadir'  => $h_c,
+                                                'sakit'  => $s_c,
+                                                'izin'   => $i_c,
+                                                'alfa'   => $a_c
                                             ];
                                             $tot_all_hadir += $h_c;
                                             $tot_all_sakit += $s_c;
@@ -742,22 +831,22 @@ $judul_bulan = !empty($nama_bulan_str) ? 'BULAN ' . strtoupper($nama_bulan_str) 
                                 </thead>
                                 <tbody>
                                     <?php foreach ($rekap_ptk_list as $rk): ?>
-                                        <tr>
+                                        <tr data-rekap-ptk-id="<?php echo $rk['id_ptk'] ?>">
                                             <td><?php echo $rk['no'] ?></td>
                                             <td class="col-nama-ptk fw-semibold"><?php echo html_escape($rk['nama']) ?></td>
-                                            <td class="rekap-col-hadir rekap-val-hadir"><?php echo $rk['hadir'] ?></td>
-                                            <td class="rekap-val-sia text-warning-main"><?php echo $rk['sakit'] ?></td>
-                                            <td class="rekap-val-sia text-info-main"><?php echo $rk['izin'] ?></td>
-                                            <td class="rekap-val-sia text-danger-main"><?php echo $rk['alfa'] ?></td>
+                                            <td class="rekap-col-hadir rekap-val-hadir rekap-count-h"><?php echo $rk['hadir'] ?></td>
+                                            <td class="rekap-val-sia text-warning-main rekap-count-s"><?php echo $rk['sakit'] ?></td>
+                                            <td class="rekap-val-sia text-info-main rekap-count-i"><?php echo $rk['izin'] ?></td>
+                                            <td class="rekap-val-sia text-danger-main rekap-count-a"><?php echo $rk['alfa'] ?></td>
                                         </tr>
                                     <?php endforeach; ?>
                                     <!-- Baris Total Keseluruhan (Hanya tampil di akhir data tabel) -->
                                     <tr class="rekap-total-row">
                                         <th colspan="2" style="text-align: right; padding-right: 14px;">Total Keseluruhan :</th>
-                                        <th class="rekap-col-hadir rekap-val-hadir"><?php echo $tot_all_hadir ?></th>
-                                        <th class="rekap-val-sia"><?php echo $tot_all_sakit ?></th>
-                                        <th class="rekap-val-sia"><?php echo $tot_all_izin ?></th>
-                                        <th class="rekap-val-sia"><?php echo $tot_all_alfa ?></th>
+                                        <th class="rekap-col-hadir rekap-val-hadir rekap-tot-h"><?php echo $tot_all_hadir ?></th>
+                                        <th class="rekap-val-sia rekap-tot-s"><?php echo $tot_all_sakit ?></th>
+                                        <th class="rekap-val-sia rekap-tot-i"><?php echo $tot_all_izin ?></th>
+                                        <th class="rekap-val-sia rekap-tot-a"><?php echo $tot_all_alfa ?></th>
                                     </tr>
                                 </tbody>
                             </table>
@@ -908,30 +997,324 @@ $(document).ready(function () {
     }
 });
 
+var presensiAlertTimeout = null;
+
+function showPresensiAlert(type, message) {
+    var existing = document.getElementById('globalAlertSection');
+    if (existing) {
+        existing.remove();
+    }
+    if (presensiAlertTimeout) {
+        clearTimeout(presensiAlertTimeout);
+    }
+
+    var isSuccess = (type === 'success');
+    var alertClass = isSuccess
+        ? 'alert-success bg-success-100 text-success-600 border-success-200'
+        : 'alert-danger bg-danger-100 text-danger-600 border-danger-200';
+    var bgStyle = isSuccess
+        ? 'background-color: #d1fae5 !important; color: #065f46 !important; border: 1px solid #6ee7b7 !important;'
+        : 'background-color: #fee2e2 !important; color: #991b1b !important; border: 1px solid #fca5a5 !important;';
+    var iconName = isSuccess ? 'akar-icons:double-check' : 'solar:danger-triangle-bold';
+
+    var section = document.createElement('section');
+    section.id = 'globalAlertSection';
+    section.style.cssText = 'position: fixed; top: 20px; right: 20px; z-index: 99999; max-width: 480px; width: calc(100% - 40px); pointer-events: none;';
+
+    var alertDiv = document.createElement('div');
+    alertDiv.id = 'myAlert';
+    alertDiv.className = 'alert ' + alertClass + ' px-20 py-12 fw-semibold text-md radius-8 d-flex align-items-center justify-content-between shadow-lg fade show';
+    alertDiv.style.cssText = 'pointer-events: auto; animation: slideInAlert 0.3s cubic-bezier(0.16, 1, 0.3, 1); ' + bgStyle;
+    alertDiv.setAttribute('role', 'alert');
+
+    var leftDiv = document.createElement('div');
+    leftDiv.className = 'd-flex align-items-center gap-2';
+
+    var iconEl = document.createElement('iconify-icon');
+    iconEl.setAttribute('icon', iconName);
+    iconEl.className = 'icon text-xl flex-shrink-0';
+
+    var spanEl = document.createElement('span');
+    spanEl.className = 'text-break';
+    spanEl.textContent = message;
+
+    leftDiv.appendChild(iconEl);
+    leftDiv.appendChild(spanEl);
+
+    var closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'btn-close ms-2 flex-shrink-0';
+    closeBtn.setAttribute('data-bs-dismiss', 'alert');
+    closeBtn.setAttribute('aria-label', 'Close');
+    closeBtn.onclick = function() {
+        section.remove();
+    };
+
+    alertDiv.appendChild(leftDiv);
+    alertDiv.appendChild(closeBtn);
+    section.appendChild(alertDiv);
+    document.body.appendChild(section);
+
+    presensiAlertTimeout = setTimeout(function() {
+        if (section && section.parentNode) {
+            $(section).fadeOut(300, function() {
+                section.remove();
+            });
+        }
+    }, 5000);
+}
+
+function formatTglIndo(tanggal) {
+    var parts = String(tanggal).split('-');
+    if (parts.length === 3) {
+        var dt = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+        var hariList = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+        var namaHari = !isNaN(dt.getTime()) ? hariList[dt.getDay()] + ', ' : '';
+        return namaHari + parts[2] + '-' + parts[1] + '-' + parts[0];
+    }
+    return tanggal;
+}
+
+function updateRowCountersGuru($tr, idUser) {
+    if (!$tr || !$tr.length) return;
+    var h = 0, s = 0, i = 0, a = 0;
+    $tr.find('.cell-btn').each(function() {
+        var $btn = $(this);
+        if ($btn.hasClass('cell-hadir') || $btn.hasClass('cell-dhuha') || $btn.hasClass('cell-dzuhur')) {
+            h++;
+        } else if ($btn.hasClass('cell-sakit')) {
+            s++;
+        } else if ($btn.hasClass('cell-izin')) {
+            i++;
+        } else if ($btn.hasClass('cell-alfa')) {
+            a++;
+        }
+    });
+    $tr.find('.col-count-h').text(h);
+    $tr.find('.col-count-s').text(s);
+    $tr.find('.col-count-i').text(i);
+    $tr.find('.col-count-a').text(a);
+
+    // Perbarui baris pada tabel cetak rekap (areaCetakRekap)
+    var $rekapRow = $('tr[data-rekap-ptk-id="' + idUser + '"]');
+    if ($rekapRow.length) {
+        $rekapRow.find('.rekap-count-h').text(h);
+        $rekapRow.find('.rekap-count-s').text(s);
+        $rekapRow.find('.rekap-count-i').text(i);
+        $rekapRow.find('.rekap-count-a').text(a);
+    }
+
+    // Hitung ulang total keseluruhan rekap
+    var totH = 0, totS = 0, totI = 0, totA = 0;
+    $('#areaCetakRekap tr[data-rekap-ptk-id]').each(function() {
+        var $r = $(this);
+        totH += parseInt($r.find('.rekap-count-h').text(), 10) || 0;
+        totS += parseInt($r.find('.rekap-count-s').text(), 10) || 0;
+        totI += parseInt($r.find('.rekap-count-i').text(), 10) || 0;
+        totA += parseInt($r.find('.rekap-count-a').text(), 10) || 0;
+    });
+    $('.rekap-tot-h').text(totH);
+    $('.rekap-tot-s').text(totS);
+    $('.rekap-tot-i').text(totI);
+    $('.rekap-tot-a').text(totA);
+}
+
+function updateCellDomGuru(idUser, tanggal, status, keterangan, isDeleted) {
+    var $btn = $('.cell-btn[data-id="' + idUser + '"][data-tanggal="' + tanggal + '"]');
+    if (!$btn.length) return;
+
+    var isLibur = $btn.attr('data-is-libur') === '1';
+    var ketLibur = $btn.attr('data-ket-libur') || '';
+    var tglFmt = formatTglIndo(tanggal);
+
+    $btn.removeClass('cell-empty cell-hadir cell-dhuha cell-dzuhur cell-sakit cell-izin cell-alfa cell-libur');
+
+    if (isDeleted) {
+        $btn.attr('data-status', '');
+        $btn.attr('data-keterangan', '');
+        if (isLibur) {
+            $btn.addClass('cell-libur').text('L');
+            $btn.attr('title', tglFmt);
+        } else {
+            $btn.addClass('cell-empty').text('–');
+            $btn.attr('title', tglFmt);
+        }
+    } else {
+        $btn.attr('data-status', status || '');
+        $btn.attr('data-keterangan', keterangan || '');
+
+        var cellClass = 'cell-hadir';
+        var cellText = 'H';
+        if (status === 'Sakit') {
+            cellClass = 'cell-sakit';
+            cellText = 'S';
+        } else if (status === 'Izin') {
+            cellClass = 'cell-izin';
+            cellText = 'I';
+        } else if (status === 'Alfa') {
+            cellClass = 'cell-alfa';
+            cellText = 'A';
+        }
+
+        var tip = tglFmt;
+        if (keterangan) {
+            tip += ' – ' + keterangan;
+        }
+        if (status === 'Hadir') {
+            tip += ' | Dhuha: 07:00:00 | Dzuhur: 12:00:00';
+        }
+        if (isLibur) {
+            tip += ' (Absensi Hari Libur)';
+        }
+
+        $btn.addClass(cellClass).text(cellText).attr('title', tip);
+    }
+
+    updateRowCountersGuru($btn.closest('tr'), idUser);
+}
+
 function openEditModal(tipeUser, idUser, nama, tanggal, currentStatus, currentKet) {
+    var $btn = $('.cell-btn[data-id="' + idUser + '"][data-tanggal="' + tanggal + '"]');
+    if ($btn.length) {
+        currentStatus = $btn.attr('data-status') || '';
+        currentKet    = $btn.attr('data-keterangan') || '';
+    }
+
     $('#modal_tipe_user').val(tipeUser);
     $('#modal_id_user').val(idUser);
     $('#modal_tanggal').val(tanggal);
     $('#modal_nama').val(nama);
-    let d = new Date(tanggal);
-    $('#modal_tanggal_fmt').val(
-        d.getDate().toString().padStart(2,'0') + '-' +
-        (d.getMonth()+1).toString().padStart(2,'0') + '-' +
-        d.getFullYear()
-    );
+    $('#modal_tanggal_fmt').val(formatTglIndo(tanggal));
     $('#modal_status').val(currentStatus || 'Hadir');
     $('#modal_keterangan').val(currentKet || '');
-    new bootstrap.Modal(document.getElementById('modalEditPresensi')).show();
+
+    var modalEl = document.getElementById('modalEditPresensi');
+    var modalInstance = bootstrap.Modal.getOrCreateInstance(modalEl);
+    modalInstance.show();
 }
 
+function simpanPresensiAjaxGuru(closeModalOnSuccess) {
+    var $form = $('#formPresensiModalGuru');
+    var $submitBtn = $form.find('button[type="submit"]');
+    var origBtnHtml = $submitBtn.html();
+
+    var idUser     = $('#modal_id_user').val();
+    var tipeUser   = $('#modal_tipe_user').val();
+    var tanggal    = $('#modal_tanggal').val();
+    var status     = $('#modal_status').val();
+    var keterangan = $('#modal_keterangan').val();
+
+    $submitBtn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Menyimpan...');
+
+    $.ajax({
+        url: '<?php echo url('presensi/simpan_manual') ?>',
+        type: 'POST',
+        data: {
+            is_ajax: 1,
+            tipe_user: tipeUser,
+            id_user: idUser,
+            tanggal: tanggal,
+            status: status,
+            keterangan: keterangan,
+            bulan_tahun: $form.find('input[name="bulan_tahun"]').val()
+        },
+        dataType: 'json',
+        success: function(res) {
+            $submitBtn.prop('disabled', false).html(origBtnHtml);
+            if (res && res.status) {
+                updateCellDomGuru(idUser, tanggal, status, keterangan, false);
+                showPresensiAlert('success', res.message || 'Presensi manual berhasil diperbarui.');
+                if (closeModalOnSuccess) {
+                    var modalEl = document.getElementById('modalEditPresensi');
+                    var modalInstance = bootstrap.Modal.getInstance(modalEl);
+                    if (modalInstance) modalInstance.hide();
+                }
+            } else {
+                var errMsg = (res && res.message) ? res.message : 'Terjadi kesalahan saat menyimpan presensi.';
+                showPresensiAlert('danger', errMsg);
+            }
+        },
+        error: function(xhr) {
+            $submitBtn.prop('disabled', false).html(origBtnHtml);
+            var errMsg = 'Gagal menghubungi server (HTTP ' + xhr.status + ').';
+            if (xhr.responseJSON && xhr.responseJSON.message) {
+                errMsg = xhr.responseJSON.message;
+            } else if (xhr.responseText) {
+                try {
+                    var parsed = JSON.parse(xhr.responseText);
+                    if (parsed && parsed.message) errMsg = parsed.message;
+                } catch (e) {}
+            }
+            showPresensiAlert('danger', errMsg);
+        }
+    });
+}
+
+$(document).ready(function() {
+    $('#formPresensiModalGuru').on('submit', function(e) {
+        e.preventDefault();
+        simpanPresensiAjaxGuru(true);
+    });
+
+    $('#modal_status').on('change', function() {
+        simpanPresensiAjaxGuru(false);
+    });
+});
+
 function confirmHapusPresensiGuru() {
-    let nama   = $('#modal_nama').val();
-    let tglFmt = $('#modal_tanggal_fmt').val();
-    if (confirm('Apakah Anda yakin ingin menghapus data presensi tanggal ' + tglFmt + ' untuk ' + nama + '?')) {
-        let form = document.getElementById('formPresensiModalGuru');
-        form.action = '<?php echo url('presensi/hapus_manual') ?>';
-        form.submit();
+    var nama   = $('#modal_nama').val();
+    var tglFmt = $('#modal_tanggal_fmt').val();
+    if (!confirm('Apakah Anda yakin ingin menghapus data presensi tanggal ' + tglFmt + ' untuk ' + nama + '?')) {
+        return;
     }
+
+    var $form    = $('#formPresensiModalGuru');
+    var $delBtn  = $('#btnHapusPresensiGuru');
+    var origHtml = $delBtn.html();
+    var idUser   = $('#modal_id_user').val();
+    var tipeUser = $('#modal_tipe_user').val();
+    var tanggal  = $('#modal_tanggal').val();
+
+    $delBtn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Menghapus...');
+
+    $.ajax({
+        url: '<?php echo url('presensi/hapus_manual') ?>',
+        type: 'POST',
+        data: {
+            is_ajax: 1,
+            tipe_user: tipeUser,
+            id_user: idUser,
+            tanggal: tanggal,
+            bulan_tahun: $form.find('input[name="bulan_tahun"]').val()
+        },
+        dataType: 'json',
+        success: function(res) {
+            $delBtn.prop('disabled', false).html(origHtml);
+            if (res && res.status) {
+                updateCellDomGuru(idUser, tanggal, '', '', true);
+                showPresensiAlert('success', res.message || 'Data presensi berhasil dihapus.');
+                var modalEl = document.getElementById('modalEditPresensi');
+                var modalInstance = bootstrap.Modal.getInstance(modalEl);
+                if (modalInstance) modalInstance.hide();
+            } else {
+                var errMsg = (res && res.message) ? res.message : 'Gagal menghapus data presensi.';
+                showPresensiAlert('danger', errMsg);
+            }
+        },
+        error: function(xhr) {
+            $delBtn.prop('disabled', false).html(origHtml);
+            var errMsg = 'Gagal menghapus presensi (HTTP ' + xhr.status + ').';
+            if (xhr.responseJSON && xhr.responseJSON.message) {
+                errMsg = xhr.responseJSON.message;
+            } else if (xhr.responseText) {
+                try {
+                    var parsed = JSON.parse(xhr.responseText);
+                    if (parsed && parsed.message) errMsg = parsed.message;
+                } catch (e) {}
+            }
+            showPresensiAlert('danger', errMsg);
+        }
+    });
 }
 
 function openPrintModal() {
@@ -990,7 +1373,7 @@ function printViaIframe(elementId, orientation) {
     document.body.appendChild(iframe);
 
     var isPortrait = (orientation === 'portrait');
-    var pageCss = isPortrait 
+    var pageCss = isPortrait
         ? '@page { size: A4 portrait; margin: 12mm 10mm 12mm 10mm; }'
         : '@page { size: A4 landscape; margin: 8mm 6mm 8mm 6mm; }';
 
@@ -1009,7 +1392,7 @@ function printViaIframe(elementId, orientation) {
         '.print-title { font-size: 14pt; font-weight: bold; margin: 0 0 3px 0; letter-spacing: 0.5px; text-transform: uppercase; }' +
         '.print-subtitle { font-size: 11pt; font-weight: bold; margin: 0 0 4px 0; text-transform: uppercase; }' +
         '.print-meta { font-size: 8.5pt; color: #444; margin: 0 0 10px 0; }' +
-        
+
         /* Table Grid Detail */
         '.table-grid { width: 100%; overflow: visible; }' +
         '.table-grid table { width: 100%; border-collapse: collapse; border: 1.5px solid #000; }' +
@@ -1021,7 +1404,7 @@ function printViaIframe(elementId, orientation) {
         '.table-grid td.col-rekap-hadir, .table-grid td.cell-jml-hadir { min-width: 65px; width: 75px; font-size: 13.5pt; font-weight: 900; background-color: #f3f4f6 !important; border-left: 2px solid #000; border-right: 2px solid #000; vertical-align: middle; }' +
         '.table-grid th.col-rekap-sia, .table-grid td.col-rekap-sia { min-width: 25px; width: 28px; font-size: 9.5pt; font-weight: bold; }' +
         '.print-keterangan { font-size: 8pt; color: #000; margin-top: 8px; padding-top: 6px; border-top: 1px solid #000; page-break-inside: avoid; }' +
-        
+
         /* Table Rekap Presensi */
         '.table-rekap-presensi { width: 100%; border-collapse: collapse; border: 1.5px solid #000; margin-top: 10px; margin-bottom: 15px; }' +
         '.table-rekap-presensi th, .table-rekap-presensi td { border: 1px solid #000; color: #000; padding: 6px 8px; text-align: center; vertical-align: middle; }' +
@@ -1055,38 +1438,16 @@ function printViaIframe(elementId, orientation) {
 }
 
 function exportExcel() {
-    var table = document.querySelector(".table-grid table");
-    if (!table) return;
-    
-    // Duplikasi tabel untuk modifikasi sebelum diekspor
-    var clonedTable = table.cloneNode(true);
-    
-    // Ganti element button di dalam cell dengan teks biasa agar tidak ikut diekspor sebagai button code
-    clonedTable.querySelectorAll('.cell-btn').forEach(function(btn) {
-        var txt = btn.textContent.trim();
-        var parent = btn.parentNode;
-        parent.textContent = txt;
-    });
+    var bulanTahun = <?php echo json_encode(isset($selected_month) ? $selected_month : ''); ?>;
 
-    var html = clonedTable.outerHTML;
-    var printHeader = document.querySelector(".print-header");
-    var headerHtml = printHeader ? printHeader.outerHTML : "";
-    var printKet = document.querySelector(".print-keterangan");
-    var ketHtml = printKet ? printKet.outerHTML : "";
-    
-    // Tambahkan style dasar agar border dan format sel terlihat rapi di Excel
-    var style = "<style>table { border-collapse: collapse; } th, td { border: 1px solid #999; text-align: center; padding: 4px; } .sticky-col-2 { text-align: left; } th { background-color: #f2f2f2; } .col-rekap-hadir { background-color: #d4edda !important; font-weight: bold; font-size: 13pt; min-width: 90px; width: 95px; } .print-header { text-align: center; margin-bottom: 12px; font-family: sans-serif; } .print-title { font-size: 14pt; font-weight: bold; } .print-subtitle { font-size: 12pt; font-weight: bold; } .print-keterangan { font-size: 9.5pt; margin-top: 10px; font-family: sans-serif; }</style>";
-    
-    var blob = new Blob([style + headerHtml + html + ketHtml], {
-        type: "application/vnd.ms-excel"
-    });
-    
-    var url = URL.createObjectURL(blob);
-    var a = document.createElement("a");
-    a.href = url;
-    
-    var fileName = "Rekap_Presensi_Guru_<?php echo isset($selected_month) ? $selected_month : '' ?>.xls";
-    a.download = fileName;
-    a.click();
+    if (!bulanTahun) {
+        showPresensiAlert('danger', 'Silakan pilih Bulan terlebih dahulu.');
+        return;
+    }
+
+    var exportUrl = "<?php echo url('presensi/export_excel_guru') ?>"
+        + "?bulan_tahun=" + encodeURIComponent(bulanTahun);
+
+    window.location.href = exportUrl;
 }
 </script>

@@ -677,7 +677,7 @@ class Penggajian extends MY_Controller
             'No', 'Nama PTK', 'Penugasan', 'Status Pegawai', 'NIY / NUPTK',
             'Gaji Pokok', 'JP Hadir', 'Honor JP Hadir', 'JP Titip Asli', 'Honor JP Titip Asli',
             'JP Pengganti Titip', 'Honor Pengganti Titip', 'JP Pengganti Penuh', 'Honor Pengganti Penuh',
-            'Hari Transport', 'Honor Transport', 'Hari Literasi', 'Honor Literasi',
+            'Hari Transport', 'Honor Transport', 'Hari Piket', 'Honor Piket', 'Hari Literasi', 'Honor Literasi',
             'Tunjangan Rutin', 'Tunjangan Insidental', 'Total Potongan', 'Gaji Bersih', 'Status'
         ];
 
@@ -688,33 +688,94 @@ class Penggajian extends MY_Controller
         $rows[] = $header_row;
 
         $no = 1;
+        $sum_gaji_pokok = 0;
+        $sum_jp_hadir = 0;
+        $sum_honor_jp_hadir = 0;
+        $sum_jp_titip_asli = 0;
+        $sum_honor_jp_titip_asli = 0;
+        $sum_jp_pengganti_titip = 0;
+        $sum_honor_jp_pengganti_titip = 0;
+        $sum_jp_pengganti_penuh = 0;
+        $sum_honor_jp_pengganti_penuh = 0;
+        $sum_hari_transport = 0;
+        $sum_honor_transport = 0;
+        $sum_hari_piket = 0;
+        $sum_honor_piket = 0;
+        $sum_hari_literasi = 0;
+        $sum_honor_literasi = 0;
+        $sum_tunjangan_rutin = 0;
+        $sum_tunjangan_insidental = 0;
+        $sum_potongan = 0;
         $total_bersih = 0;
 
         foreach ($slips as $s) {
-            $total_bersih += (float)$s->gaji_bersih;
+            $gaji_pokok              = (float)$s->gaji_pokok;
+            $jp_hadir                = (int)$s->total_jam_hadir;
+            $honor_jp_hadir          = (float)$s->honor_jam_hadir;
+            $jp_titip_asli           = (int)$s->total_jam_titip_asli;
+            $honor_jp_titip_asli     = (float)$s->honor_jam_titip_asli;
+            $jp_pengganti_titip      = (int)$s->total_jam_pengganti_titip;
+            $honor_pengganti_titip   = (float)$s->honor_jam_pengganti_titip;
+            $jp_pengganti_penuh      = (int)$s->total_jam_pengganti_penuh;
+            $honor_pengganti_penuh   = (float)$s->honor_jam_pengganti_penuh;
+            $hari_transport          = (int)$s->total_hari_transport;
+            $honor_transport         = (float)$s->honor_transport;
+            $hari_piket              = (int)($s->total_hari_piket ?? 0);
+            $honor_piket             = (float)($s->honor_piket ?? 0);
+            $hari_literasi           = (int)$s->total_hari_literasi;
+            $honor_literasi          = (float)$s->honor_literasi;
+            $tunjangan_rutin         = (float)$s->total_tunjangan_rutin;
+            $tunjangan_insidental    = (float)$s->total_tunjangan_insidental;
+            $potongan                = (float)$s->total_potongan;
+            $bersih                  = (float)$s->gaji_bersih;
+
+            $sum_gaji_pokok               += $gaji_pokok;
+            $sum_jp_hadir                 += $jp_hadir;
+            $sum_honor_jp_hadir           += $honor_jp_hadir;
+            $sum_jp_titip_asli            += $jp_titip_asli;
+            $sum_honor_jp_titip_asli      += $honor_jp_titip_asli;
+            $sum_jp_pengganti_titip       += $jp_pengganti_titip;
+            $sum_honor_jp_pengganti_titip += $honor_pengganti_titip;
+            $sum_jp_pengganti_penuh       += $jp_pengganti_penuh;
+            $sum_honor_jp_pengganti_penuh += $honor_pengganti_penuh;
+            $sum_hari_transport           += $hari_transport;
+            $sum_honor_transport          += $honor_transport;
+            $sum_hari_piket               += $hari_piket;
+            $sum_honor_piket              += $honor_piket;
+            $sum_hari_literasi            += $hari_literasi;
+            $sum_honor_literasi           += $honor_literasi;
+            $sum_tunjangan_rutin          += $tunjangan_rutin;
+            $sum_tunjangan_insidental     += $tunjangan_insidental;
+            $sum_potongan                 += $potongan;
+            $total_bersih                 += $bersih;
+
+            $niy_str = (string)($s->niy ?: ($s->nuptk ?: '-'));
+
             $rows[] = [
                 $td_c . $no++ . '</center>' . $td_end,
                 $td_l . $s->nama_ptk . ($s->gelar_belakang ? ', ' . $s->gelar_belakang : '') . '</left>' . $td_end,
                 $td_c . $s->penugasan . '</center>' . $td_end,
                 $td_c . $s->status_pegawai . '</center>' . $td_end,
-                $td_c . (string)($s->niy ?: ($s->nuptk ?: '-')) . '</center>' . $td_end,
-                $td_r . (float)$s->gaji_pokok . '</right>' . $td_end,
-                $td_c . (int)$s->total_jam_hadir . '</center>' . $td_end,
-                $td_r . (float)$s->honor_jam_hadir . '</right>' . $td_end,
-                $td_c . (int)$s->total_jam_titip_asli . '</center>' . $td_end,
-                $td_r . (float)$s->honor_jam_titip_asli . '</right>' . $td_end,
-                $td_c . (int)$s->total_jam_pengganti_titip . '</center>' . $td_end,
-                $td_r . (float)$s->honor_jam_pengganti_titip . '</right>' . $td_end,
-                $td_c . (int)$s->total_jam_pengganti_penuh . '</center>' . $td_end,
-                $td_r . (float)$s->honor_jam_pengganti_penuh . '</right>' . $td_end,
-                $td_c . (int)$s->total_hari_transport . '</center>' . $td_end,
-                $td_r . (float)$s->honor_transport . '</right>' . $td_end,
-                $td_c . (int)$s->total_hari_literasi . '</center>' . $td_end,
-                $td_r . (float)$s->honor_literasi . '</right>' . $td_end,
-                $td_r . (float)$s->total_tunjangan_rutin . '</right>' . $td_end,
-                $td_r . (float)$s->total_tunjangan_insidental . '</right>' . $td_end,
-                $td_r . (float)$s->total_potongan . '</right>' . $td_end,
-                $td_r_bold . (float)$s->gaji_bersih . '</right></b>' . $td_end,
+                $td_c . '<raw>' . $niy_str . '</raw></center>' . $td_end,
+                $td_r . $gaji_pokok . '</right>' . $td_end,
+                $td_c . $jp_hadir . '</center>' . $td_end,
+                $td_r . $honor_jp_hadir . '</right>' . $td_end,
+                $td_c . $jp_titip_asli . '</center>' . $td_end,
+                $td_r . $honor_jp_titip_asli . '</right>' . $td_end,
+                $td_c . $jp_pengganti_titip . '</center>' . $td_end,
+                $td_r . $honor_pengganti_titip . '</right>' . $td_end,
+                $td_c . $jp_pengganti_penuh . '</center>' . $td_end,
+                $td_r . $honor_pengganti_penuh . '</right>' . $td_end,
+                $td_c . $hari_transport . '</center>' . $td_end,
+                $td_r . $honor_transport . '</right>' . $td_end,
+                $td_c . $hari_piket . '</center>' . $td_end,
+                $td_r . $honor_piket . '</right>' . $td_end,
+                $td_c . $hari_literasi . '</center>' . $td_end,
+                $td_r . $honor_literasi . '</right>' . $td_end,
+                $td_r . $tunjangan_rutin . '</right>' . $td_end,
+                $td_r . $tunjangan_insidental . '</right>' . $td_end,
+                $td_r . $potongan . '</right>' . $td_end,
+                $td_r_bold . $bersih . '</right></b>' . $td_end,
                 $td_c . $s->status_pembayaran . '</center>' . $td_end
             ];
         }
@@ -724,15 +785,29 @@ class Penggajian extends MY_Controller
             $tf_label . 'TOTAL' . $th_end,
             $tf_label . 'TOTAL PENGELUARAN GAJI' . $th_end,
             $tf_blank, $tf_blank, $tf_blank,
-            $tf_blank, $tf_blank, $tf_blank, $tf_blank, $tf_blank,
-            $tf_blank, $tf_blank, $tf_blank, $tf_blank,
-            $tf_blank, $tf_blank, $tf_blank, $tf_blank,
-            $tf_blank, $tf_blank, $tf_blank,
+            $tf_val . $sum_gaji_pokok . '</right></b></style>',
+            $tf_label . $sum_jp_hadir . $th_end,
+            $tf_val . $sum_honor_jp_hadir . '</right></b></style>',
+            $tf_label . $sum_jp_titip_asli . $th_end,
+            $tf_val . $sum_honor_jp_titip_asli . '</right></b></style>',
+            $tf_label . $sum_jp_pengganti_titip . $th_end,
+            $tf_val . $sum_honor_jp_pengganti_titip . '</right></b></style>',
+            $tf_label . $sum_jp_pengganti_penuh . $th_end,
+            $tf_val . $sum_honor_jp_pengganti_penuh . '</right></b></style>',
+            $tf_label . $sum_hari_transport . $th_end,
+            $tf_val . $sum_honor_transport . '</right></b></style>',
+            $tf_label . $sum_hari_piket . $th_end,
+            $tf_val . $sum_honor_piket . '</right></b></style>',
+            $tf_label . $sum_hari_literasi . $th_end,
+            $tf_val . $sum_honor_literasi . '</right></b></style>',
+            $tf_val . $sum_tunjangan_rutin . '</right></b></style>',
+            $tf_val . $sum_tunjangan_insidental . '</right></b></style>',
+            $tf_val . $sum_potongan . '</right></b></style>',
             $tf_val . (float)$total_bersih . '</right></b></style>',
             $tf_blank
         ];
 
-        $xlsx = \Shuchkin\SimpleXLSXGen::fromArray($rows);
+        $xlsx = \Shuchkin\SimpleXLSXGen::fromArray($rows, 'Rekap Penggajian');
         $xlsx->setColWidth('A', 6);
         $xlsx->setColWidth('B', 30);
         $xlsx->setColWidth('C', 15);
@@ -751,11 +826,13 @@ class Penggajian extends MY_Controller
         $xlsx->setColWidth('P', 16);
         $xlsx->setColWidth('Q', 12);
         $xlsx->setColWidth('R', 16);
-        $xlsx->setColWidth('S', 16);
+        $xlsx->setColWidth('S', 12);
         $xlsx->setColWidth('T', 16);
         $xlsx->setColWidth('U', 16);
-        $xlsx->setColWidth('V', 20);
-        $xlsx->setColWidth('W', 15);
+        $xlsx->setColWidth('V', 16);
+        $xlsx->setColWidth('W', 16);
+        $xlsx->setColWidth('X', 20);
+        $xlsx->setColWidth('Y', 15);
 
         $xlsx->downloadAs($filename);
         exit;
@@ -903,9 +980,9 @@ class Penggajian extends MY_Controller
             $rows[] = [
                 $td_c . $no++ . '</center>' . $td_end,
                 $td_l . $nama_ptk . '</left>' . $td_end,
-                $td_c . (string)($s->niy ?: ($s->nuptk ?: '-')) . '</center>' . $td_end,
+                $td_c . '<raw>' . (string)($s->niy ?: ($s->nuptk ?: '-')) . '</raw></center>' . $td_end,
                 $td_c . ($s->nama_bank ?: '-') . '</center>' . $td_end,
-                $td_c . $rekening_str . '</center>' . $td_end,
+                $td_c . '<raw>' . $rekening_str . '</raw></center>' . $td_end,
                 $td_l . ($s->atas_nama ?: $s->nama_ptk) . '</left>' . $td_end,
                 $td_r . (float)$honor_dan_tunjangan . '</right>' . $td_end,
                 $td_r . (float)$potongan . '</right>' . $td_end,

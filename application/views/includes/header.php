@@ -1152,8 +1152,11 @@ elseif ($seg1 === 'guru') {
 
 
 
-        <?php if ($this->session->flashdata('alert')): $time = time();  ?>
-            <?php $alert_is_success = ($this->session->flashdata('alert-type') == "success"); ?>
+        <?php if ($this->session->flashdata('alert')): $time = time(); ?>
+            <?php
+            $alert_type_raw = $this->session->flashdata('alert-type') ?: $this->session->flashdata('alert_type');
+            $alert_is_success = ($alert_type_raw == "success");
+            ?>
             <section id="globalAlertSection" style="position: fixed; top: 20px; right: 20px; z-index: 99999; max-width: 480px; width: calc(100% - 40px); pointer-events: none;">
                 <div id="myAlert" class="alert <?php echo $alert_is_success ? 'alert-success bg-success-100 text-success-600 border-success-200' : 'alert-danger bg-danger-100 text-danger-600 border-danger-200'; ?> px-20 py-12 fw-semibold text-md radius-8 d-flex align-items-center justify-content-between shadow-lg fade show" style="pointer-events: auto; animation: slideInAlert 0.3s cubic-bezier(0.16, 1, 0.3, 1);" role="alert">
                     <div class="d-flex align-items-center gap-2">
