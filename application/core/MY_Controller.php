@@ -4,6 +4,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 
 
 
+#[\AllowDynamicProperties]
 class MY_Controller extends CI_Controller {
 
 
@@ -58,12 +59,40 @@ class MY_Controller extends CI_Controller {
 
 		], getUserlang() );
 
+		$current_class = strtolower((string) $this->router->fetch_class());
+		$current_method = strtolower((string) $this->router->fetch_method());
 
+		// Pengecualian halaman errors & maintenance publik tanpa harus login
+		if ($current_class === 'errors' && in_array($current_method, ['offline', 'maintenance'], true)) {
+			return;
+		}
 
 		if(!is_logged()){
 
 			redirect('login','refresh');
 
+		}
+
+		// Pemeriksaan Mode Pemeliharaan (Maintenance Mode)
+		if (setting('maintenance_mode') == '1' && !is_admin_user()) {
+			if ($this->input->is_ajax_request()) {
+				$this->output->set_status_header(503);
+				$this->output->set_content_type('application/json');
+				echo json_encode([
+					'status'  => 'maintenance',
+					'message' => 'Sistem sedang dalam mode perbaikan (maintenance).'
+				]);
+				exit;
+			}
+
+			$data = [
+				'maintenance_message' => setting('maintenance_message'),
+				'maintenance_until'   => setting('maintenance_until'),
+			];
+			$this->output->set_status_header(503);
+			$this->load->view('errors/maintenance', $data);
+			$this->output->_display();
+			exit;
 		}
 
 		$userId = logged('id');

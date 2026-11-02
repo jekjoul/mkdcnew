@@ -67,6 +67,53 @@ defined('BASEPATH') OR exit('No direct script access allowed'); ?>
                         </div>
                     </div>
 
+                    <!-- Mode Pemeliharaan (Maintenance Mode) -->
+                    <div class="mb-3 pt-4 border-top">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <h6 class="text-primary-600 mb-0">
+                                <iconify-icon icon="solar:wrench-bold" class="align-middle text-lg"></iconify-icon>
+                                Mode Perbaikan / Maintenance Sistem
+                            </h6>
+                            <?php if (setting('maintenance_mode') == '1'): ?>
+                                <span class="badge bg-warning-600 text-white px-12 py-6 radius-4 font-semibold">Sedang Aktif</span>
+                            <?php else: ?>
+                                <span class="badge bg-success-600 text-white px-12 py-6 radius-4 font-semibold">Non-Aktif (Normal)</span>
+                            <?php endif; ?>
+                        </div>
+                        <div class="text-xs text-secondary-light mb-3">
+                            Ketika diaktifkan, seluruh pengguna umum dan non-Admin tidak dapat mengakses aplikasi dan akan melihat halaman perbaikan sistem. Hanya <strong>Administrator</strong> yang dapat melakukan login dan mengakses sistem.
+                        </div>
+
+                        <div class="form-group mb-3">
+                            <label class="form-label fw-semibold text-secondary-light" for="maintenance_mode">Status Mode Maintenance</label>
+                            <select name="maintenance_mode" id="maintenance_mode" class="form-control">
+                                <option value="0" <?php echo setting('maintenance_mode') != '1' ? 'selected' : '' ?>>Non-Aktif (Sistem Beroperasi Normal untuk Semua Pengguna)</option>
+                                <option value="1" <?php echo setting('maintenance_mode') == '1' ? 'selected' : '' ?>>Aktif (Kunci Sistem: Hanya Administrator yang Bisa Masuk)</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group mb-3">
+                            <label class="form-label fw-semibold text-secondary-light" for="maintenance_message">Pesan / Keterangan Perbaikan untuk Pengguna</label>
+                            <?php 
+                                $def_msg = "Sistem Manajemen Data Center (MKDC) saat ini sedang dalam peningkatan performa dan pemeliharaan berkala untuk meningkatkan kualitas layanan.\nMohon maaf atas ketidaknyamanan Anda. Kami akan segera kembali.";
+                                $cur_msg = setting('maintenance_message');
+                                if (empty($cur_msg)) $cur_msg = $def_msg;
+                            ?>
+                            <textarea name="maintenance_message" id="maintenance_message" class="form-control" rows="3" placeholder="<?php echo html_escape($def_msg); ?>"><?php echo html_escape($cur_msg); ?></textarea>
+                            <div class="text-xs text-secondary-light mt-1">Pesan ini ditampilkan kepada pengguna non-Admin di layar perbaikan sistem.</div>
+                        </div>
+
+                        <div class="form-group mb-3">
+                            <label class="form-label fw-semibold text-secondary-light" for="maintenance_until">Estimasi Waktu Selesai (Opsional)</label>
+                            <?php 
+                                $until_val = setting('maintenance_until');
+                                $until_formatted = !empty($until_val) ? date('Y-m-d\TH:i', strtotime($until_val)) : '';
+                            ?>
+                            <input type="datetime-local" class="form-control" name="maintenance_until" id="maintenance_until" value="<?php echo $until_formatted; ?>" />
+                            <div class="text-xs text-secondary-light mt-1">Jika diisi, waktu estimasi selesai dan hitung mundur akan ditampilkan kepada pengunjung di halaman perbaikan. Kosongkan jika waktu belum ditentukan.</div>
+                        </div>
+                    </div>
+
                 </div>
                 
                 <div class="card-footer text-end bg-transparent border-top-0 pt-0 pb-24 px-24">

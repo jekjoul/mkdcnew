@@ -64,6 +64,18 @@
                 <h4 class="mb-12">Selamat datang</h4>
                 <p class="mb-32 text-secondary-light text-lg">Silahkan login menggunakan akun anda</p>
             </div>
+            <?php if (setting('maintenance_mode') == '1'): ?>
+                <div class="alert alert-warning border border-warning-200 bg-warning-50 text-warning-900 radius-12 p-16 mb-20 d-flex align-items-start gap-12" role="alert">
+                    <iconify-icon icon="solar:shield-warning-bold" class="text-2xl text-warning-600 flex-shrink-0 mt-1"></iconify-icon>
+                    <div>
+                        <div class="fw-bold mb-1">Mode Perbaikan / Maintenance Aktif</div>
+                        <div class="text-xs text-secondary-light line-height-base">
+                            Sistem sedang dalam pemeliharaan. Akses masuk saat ini dibatasi hanya untuk <strong>Administrator</strong>. Pengguna selain Admin dapat melihat status di <a href="<?php echo url('maintenance'); ?>" class="text-primary-600 fw-semibold text-decoration-underline">Halaman Perbaikan</a>.
+                        </div>
+                    </div>
+                </div>
+            <?php endif; ?>
+
             <?php if (!empty($message)): ?>
                 <div class="alert alert-<?php echo !empty($message_type) ? $message_type : 'danger' ?> mb-16">
                     <?php echo $message ?>

@@ -48,6 +48,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
  * @author		EllisLab Dev Team
  * @link		https://codeigniter.com/user_guide/libraries/utf8.html
  */
+#[\AllowDynamicProperties]
 class CI_Utf8 {
 
 	/**
@@ -158,7 +159,7 @@ class CI_Utf8 {
 	 */
 	public function is_ascii($str)
 	{
-		return (preg_match('/[^\x00-\x7F]/S', $str) === 0);
+		return (preg_match('/[^\x00-\x7F]/S', (string) $str) === 0);
 	}
 
 }

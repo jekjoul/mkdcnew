@@ -1,5 +1,22 @@
 [
   {
+    "version": "2.1.0",
+    "date": "2026-11-02",
+    "type": "Sistem Notifikasi Terpadu, Aplikasi Desktop Fingerprint Bridge, & Peningkatan Fitur Utama",
+    "details": [
+      "Sistem Notifikasi Terpadu (In-App Notification): Peluncuran modul notifikasi real-time terintegrasi di header aplikasi (bell notification counter, dropdown pratinjau cepat, dan halaman khusus /notifikasi). Notifikasi otomatis dikirim saat ada perubahan jadwal pelajaran/bentrok, agenda KBM guru, catatan pelanggaran siswa, rekam medis santri, kepanitiaan, penerbitan slip gaji, surat dinas, serta tugas tambahan PTK.",
+      "Aplikasi Desktop Fingerprint Bridge (FService WebService): Peluncuran aplikasi Desktop Windows native (C# .NET WinForms) untuk menjembatani sinkronisasi presensi otomatis dari mesin sidik jari (Fingerspot / Revo / EasyLink Series) langsung ke Server API Presensi MKDC via REST API secara aman dan real-time.",
+      "Sentralisasi Data Berkas & Integrasi Google Drive Sekolah: Integrasi resmi Google Drive API tingkat sekolah untuk penyimpanan cloud dokumen perangkat pembelajaran guru dan berkas kepanitiaan, lengkap dengan konfigurasi kredensial OAuth/Service Account dan uji koneksi di menu Pengaturan.",
+      "Penyempurnaan AI Generator Perangkat Pembelajaran: Kustomisasi prompt AI (Google Gemini) yang lebih fleksibel untuk menghasilkan modul ajar, prota, promes, dan alur tujuan pembelajaran (ATP) beserta antarmuka modal generate yang interaktif.",
+      "Dashboard & Modul Khusus Kepala Sekolah: Menu dan dashboard analitik khusus Kepala Sekolah untuk kontroling kehadiran mengajar guru, agenda pembelajaran kelas, pemantauan kedisiplinan dan presensi siswa, serta grafik statistik terpadu madrasah.",
+      "Pemisahan Menu Piket, Literasi, & Rekening Bank PTK: Pemisahan menu rekapitulasi transport piket harian dan piket literasi (pagi/siang), penambahan master nomor rekening bank pada profil guru dan slip gaji, serta sinkronisasi jadwal KBM riil dengan kalkulasi penggajian.",
+      "Penyempurnaan Modul Rapor PTS / STS & Tanda Tangan: Filter mata pelajaran rombel dinamis pada cetak rapor PTS Kurikulum Merdeka, fleksibilitas pengaturan format tanda tangan Kepala Sekolah dan Wali Kelas, serta pembaruan antarmuka monitoring persentase pengisian nilai.",
+      "Optimalisasi Modul Kepanitiaan & Berkas Kegiatan: Penyempurnaan struktur panitia, monitoring pemenuhan instrumen asesmen/ujian, dan pengunggahan berkas kegiatan yang terhubung langsung ke Google Drive.",
+      "Pembaruan Edit Inline PTK & Responsivitas Tampilan: Peningkatan performa dan kemudahan edit inline data PTK pada tabel master guru/staf serta penataan antarmuka responsif pada header dan bilah notifikasi.",
+      "Pembaruan Lingkungan Runtime PHP ke 8.5.12: Peningkatan kompatibilitas sistem dan modul core aplikasi untuk mendukung penuh PHP versi 8.5.12, penyesuaian fungsi deprecation, serta peningkatan stabilitas dan performa eksekusi server."
+    ]
+  },
+  {
     "version": "2.0.5",
     "date": "2026-09-30",
     "type": "Modul Kepanitiaan Terpadu & Pencadangan/Pemulihan Sistem",

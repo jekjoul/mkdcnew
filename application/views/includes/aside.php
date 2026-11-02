@@ -1216,7 +1216,7 @@
                 <!-- 14. DOWNLOAD FINGERPRINT BRIDGE (KHUSUS ADMIN) -->
                 <li class="menu-theme-gray">
                     <a href="<?php echo $url->assets ?>downloads/MKDC_Fingerprint_Bridge_Setup.exe" download class="d-flex align-items-center gap-2">
-                        <span class="menu-icon-box"><iconify-icon icon="solar:fingerprint-linear"></iconify-icon></span>
+                        <span class="menu-icon-box"><iconify-icon icon="lucide:fingerprint"></iconify-icon></span>
                         <span>Download Fingerprint Bridge</span>
                     </a>
                 </li>

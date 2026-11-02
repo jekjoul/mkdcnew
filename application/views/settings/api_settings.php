@@ -98,7 +98,7 @@ defined('BASEPATH') OR exit('No direct script access allowed'); ?>
                     <!-- Integrasi Mesin Sidik Jari -->
                     <div class="mb-3">
                         <h6 class="text-primary-600 mb-2">
-                            <iconify-icon icon="solar:fingerprint-linear" class="align-middle mr-1 text-lg"></iconify-icon>
+                            <iconify-icon icon="lucide:fingerprint" class="align-middle mr-1 text-lg"></iconify-icon>
                             Integrasi Mesin Sidik Jari (Fingerprint)
                         </h6>
                         <hr class="mt-1 mb-3">

@@ -11,7 +11,7 @@ if (! function_exists('get_app_version')) {
                 return 'MKDC V ' . $logs[0]['version'];
             }
         }
-        return 'MKDC V 2.0.5'; // Default Fallback
+        return 'MKDC V 2.1.0'; // Default Fallback
     }
 }
 
@@ -603,6 +603,91 @@ if (!function_exists('logged')) {
 		}
 
 		return isset($logged->{$key}) ? $logged->{$key} : null;
+	}
+}
+
+
+
+/**
+ * Memeriksa apakah user tertentu (atau user yang sedang login) berstatus Admin
+ *
+ * @param object|array|int|null $user_or_id
+ * @return bool
+ */
+if (!function_exists('is_admin_user')) {
+
+	function is_admin_user($user_or_id = null)
+	{
+		$CI = &get_instance();
+
+		$userId = null;
+		$roleId = null;
+		$username = null;
+
+		if ($user_or_id === null) {
+			if (!is_logged()) {
+				return false;
+			}
+			$userId = logged('id');
+			$roleId = logged('role');
+			$username = logged('username');
+		} elseif (is_numeric($user_or_id)) {
+			$userId = (int) $user_or_id;
+			$u_row = $CI->db->get_where('users', ['id' => $userId])->row();
+			if ($u_row) {
+				$roleId = $u_row->role;
+				$username = $u_row->username;
+			}
+		} elseif (is_object($user_or_id)) {
+			$userId = isset($user_or_id->id) ? (int) $user_or_id->id : null;
+			$roleId = isset($user_or_id->role) ? $user_or_id->role : null;
+			$username = isset($user_or_id->username) ? $user_or_id->username : null;
+		} elseif (is_array($user_or_id)) {
+			$userId = isset($user_or_id['id']) ? (int) $user_or_id['id'] : null;
+			$roleId = isset($user_or_id['role']) ? $user_or_id['role'] : null;
+			$username = isset($user_or_id['username']) ? $user_or_id['username'] : null;
+		}
+
+		// 1. Role ID 1 adalah Admin
+		if ((int) $roleId === 1) {
+			return true;
+		}
+
+		// 2. Cek username standar admin
+		$uname_clean = strtolower(trim((string) $username));
+		if ($uname_clean === 'admin' || $uname_clean === 'administrator') {
+			return true;
+		}
+
+		// 3. Cek di tabel user_roles jika ada multi-role
+		if ($userId && $CI->db->table_exists('user_roles')) {
+			$user_roles = $CI->db->get_where('user_roles', ['user_id' => $userId])->result();
+			foreach ($user_roles as $ur) {
+				if ((int) $ur->role_id === 1) {
+					return true;
+				}
+				$r_row = $CI->db->get_where('roles', ['id' => $ur->role_id])->row();
+				if ($r_row) {
+					$title = strtolower(trim((string) $r_row->title));
+					if ($title === 'admin' || $title === 'administrator' || $title === 'superadmin' || ($title !== 'tenaga administrasi sekolah' && strpos($title, 'administrasi') === false && strpos($title, 'admin') !== false)) {
+						return true;
+					}
+				}
+			}
+		}
+
+		// 4. Cek title pada roleId tunggal
+		if ($roleId) {
+			$r_row = $CI->db->get_where('roles', ['id' => $roleId])->row();
+			if ($r_row) {
+				$title = strtolower(trim((string) $r_row->title));
+				if ($title === 'admin' || $title === 'administrator' || $title === 'superadmin' || ($title !== 'tenaga administrasi sekolah' && strpos($title, 'administrasi') === false && strpos($title, 'admin') !== false)) {
+					return true;
+				}
+			}
+		}
+
+		return false;
 	}
 }
 

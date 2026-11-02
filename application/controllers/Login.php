@@ -19,6 +19,9 @@ class Login extends CI_Controller {
 
 		$current_method = $this->router->fetch_method();
 		if(is_logged() && $current_method !== 'google_callback' && $current_method !== 'logout'){
+			if (setting('maintenance_mode') == '1' && !is_admin_user()) {
+				redirect('maintenance', 'refresh');
+			}
 			redirect('dashboard','refresh');
 		}
 
@@ -190,6 +193,13 @@ class Login extends CI_Controller {
 			return;
 		}
 
+		if (setting('maintenance_mode') == '1' && !is_admin_user($user)) {
+			$this->data['message'] = 'Sistem sedang dalam mode perbaikan (maintenance). Hanya Administrator yang diizinkan untuk login.';
+			$this->data['message_type'] = 'warning';
+			$this->index();
+			return;
+		}
+
 		$expires_in = isset($token['expires_in']) ? (int)$token['expires_in'] : 3600;
 		$this->session->set_userdata('google_access_token', $token['access_token']);
 		$this->session->set_userdata('google_token_expires_at', time() + $expires_in);
@@ -226,6 +236,15 @@ class Login extends CI_Controller {
 
         	// If Allowed, then retreive user row and login the user
 			$user = $this->db->where( 'username', $username )->or_where( 'email', $username )->get( $this->users_model->table )->row();
+
+			// Cek apakah sistem sedang dalam mode maintenance
+			if (setting('maintenance_mode') == '1' && !is_admin_user($user)) {
+				$this->data['message'] = 'Sistem sedang dalam mode perbaikan (maintenance). Hanya Administrator yang diizinkan untuk login.';
+				$this->data['message_type'] = 'warning';
+				$this->index();
+				return;
+			}
+
         	$this->users_model->login( $user, post('remember_me') );
 
         }elseif( $attempt=='invalid_password' ){

@@ -58,6 +58,9 @@ $route['translate_uri_dashes'] = FALSE;
 // Halaman Offline (Tidak Ada Koneksi Internet)
 $route['offline'] = 'errors/offline';
 
+// Halaman Maintenance / Perbaikan Sistem
+$route['maintenance'] = 'errors/maintenance';
+
 // Dashboard Kepala Sekolah
 $route['kepala_sekolah'] = 'kepala_sekolah/index';
 $route['kepala_sekolah/kontroling_guru'] = 'kepala_sekolah/kontroling_guru';

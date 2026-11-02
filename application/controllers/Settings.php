@@ -217,6 +217,16 @@ class Settings extends MY_Controller {
 		$this->settings_model->updateByKey('daftar_ulang_start_date', $start_date);
 		$this->settings_model->updateByKey('daftar_ulang_end_date', $end_date);
 
+		// Mode Perbaikan / Maintenance Sistem
+		if (post('maintenance_mode') !== null) {
+			$this->settings_model->updateByKey('maintenance_mode', post('maintenance_mode') == '1' ? '1' : '0');
+			$this->settings_model->updateByKey('maintenance_message', trim((string) post('maintenance_message')));
+
+			$m_until = post('maintenance_until');
+			$m_until = !empty($m_until) ? date('Y-m-d H:i:s', strtotime($m_until)) : '';
+			$this->settings_model->updateByKey('maintenance_until', $m_until);
+		}
+
 		$this->session->set_flashdata('alert-type', 'success');
 		$this->session->set_flashdata('alert', 'Pengaturan Fitur berhasil diperbarui.');
 

@@ -28,6 +28,19 @@ class Errors extends MY_Controller {
 		$this->load->view('errors/offline');
 	}
 
+	/**
+	 * Halaman ditampilkan ketika sistem sedang dalam mode perbaikan (maintenance)
+	 */
+	public function maintenance()
+	{
+		$data = [
+			'maintenance_message' => setting('maintenance_message'),
+			'maintenance_until'   => setting('maintenance_until'),
+		];
+		$this->output->set_status_header(503);
+		$this->load->view('errors/maintenance', $data);
+	}
+
 }
 
 /* End of file Errors.php */

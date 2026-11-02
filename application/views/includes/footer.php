@@ -61,7 +61,7 @@ if ($is_guru) {
                 <span class="text-neutral-300">|</span>
                 <span>Made by <span class="text-primary-600">Zakaria Zulkarnain</span></span>
                 <span class="text-neutral-300">|</span>
-                <span class="badge bg-primary-50 text-primary-600 px-10 py-4 radius-4 fw-semibold text-xs"><?php echo get_app_version(); ?></span>
+                <a href="<?php echo url('update_log'); ?>" class="badge bg-primary-50 text-primary-600 px-10 py-4 radius-4 fw-semibold text-xs text-decoration-none hover-scale" title="Lihat Log Pembaruan Aplikasi"><?php echo get_app_version(); ?></a>
             </p>
         </div>
     </div>

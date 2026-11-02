@@ -131,6 +131,7 @@ class CI_DB_mysqli_driver extends CI_DB {
 			$socket = NULL;
 		}
 
+		mysqli_report(MYSQLI_REPORT_OFF);
 		$client_flags = ($this->compress === TRUE) ? MYSQLI_CLIENT_COMPRESS : 0;
 		$this->_mysqli = mysqli_init();
 
@@ -146,14 +147,17 @@ class CI_DB_mysqli_driver extends CI_DB {
 			{
 				$this->_mysqli->options(MYSQLI_INIT_COMMAND,
 					'SET SESSION sql_mode =
-					REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+					REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
 					@@sql_mode,
 					"STRICT_ALL_TABLES,", ""),
 					",STRICT_ALL_TABLES", ""),
 					"STRICT_ALL_TABLES", ""),
 					"STRICT_TRANS_TABLES,", ""),
 					",STRICT_TRANS_TABLES", ""),
-					"STRICT_TRANS_TABLES", "")'
+					"STRICT_TRANS_TABLES", ""),
+					"ONLY_FULL_GROUP_BY,", ""),
+					",ONLY_FULL_GROUP_BY", ""),
+					"ONLY_FULL_GROUP_BY", "")'
 				);
 			}
 		}

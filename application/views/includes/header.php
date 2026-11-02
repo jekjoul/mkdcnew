@@ -74,7 +74,7 @@ if (!isset($url) || !is_object($url)) {
     <!-- main css -->
     <link rel="stylesheet" href="<?php echo $url->assets ?>css/style.css">
     <link rel="stylesheet" href="<?php echo $url->assets ?>css/dark-theme.css">
-    <link rel="stylesheet" href="<?php echo $url->assets ?>css/mobile-app.css">
+    <link rel="stylesheet" href="<?php echo $url->assets ?>css/mobile-app.css?v=<?php echo file_exists(FCPATH . 'assets/css/mobile-app.css') ? filemtime(FCPATH . 'assets/css/mobile-app.css') : '1'; ?>">
     <link href=" https://cdn.jsdelivr.net/npm/sweetalert2@11.26.2/dist/sweetalert2.min.css " rel="stylesheet">
 
     <!-- Offline Detector Style -->
@@ -588,6 +588,12 @@ elseif ($seg1 === 'guru') {
                         $is_google_connected = ($current_user && !empty($current_user->google_id));
                         ?>
                         <div class="d-none d-sm-block d-flex align-items-center gap-2 me-12">
+                            <?php if (setting('maintenance_mode') == '1'): ?>
+                                <a href="<?php echo url('settings/feature_settings'); ?>" class="badge bg-warning-600 text-white radius-8 px-12 py-8 d-inline-flex align-items-center gap-1 text-decoration-none shadow-sm me-8" title="Mode Perbaikan Sedang Aktif. Klik untuk mengelola.">
+                                    <iconify-icon icon="solar:wrench-bold" class="text-sm"></iconify-icon>
+                                    <span class="text-xs fw-semibold">Mode Perbaikan Aktif</span>
+                                </a>
+                            <?php endif; ?>
                             <?php if ($is_google_connected): ?>
                                 <span class="badge bg-success-focus text-success-main radius-8 px-12 py-8 d-inline-flex align-items-center gap-1">
                                     <iconify-icon icon="logos:google-icon" class="align-middle"></iconify-icon>

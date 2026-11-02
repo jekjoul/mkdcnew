@@ -227,9 +227,41 @@ html[data-theme="dark"] .mobile-app-tile:hover {
     }
 
     html:not([data-theme="dark"]) .navbar-header [data-theme-toggle],
-    html[data-theme="light"] .navbar-header [data-theme-toggle] {
+    html:not([data-theme="dark"]) .navbar-header #mkdcNotifDropdownBtn,
+    html[data-theme="light"] .navbar-header [data-theme-toggle],
+    html[data-theme="light"] .navbar-header #mkdcNotifDropdownBtn {
         background-color: rgba(255, 255, 255, 0.18) !important;
         border: 1px solid rgba(255, 255, 255, 0.25) !important;
+    }
+
+    html:not([data-theme="dark"]) .navbar-header [data-theme-toggle]:hover,
+    html:not([data-theme="dark"]) .navbar-header #mkdcNotifDropdownBtn:hover,
+    html:not([data-theme="dark"]) .navbar-header #mkdcNotifDropdownBtn:focus,
+    html[data-theme="light"] .navbar-header [data-theme-toggle]:hover,
+    html[data-theme="light"] .navbar-header #mkdcNotifDropdownBtn:hover,
+    html[data-theme="light"] .navbar-header #mkdcNotifDropdownBtn:focus {
+        background-color: rgba(255, 255, 255, 0.28) !important;
+    }
+
+    html:not([data-theme="dark"]) .navbar-header #mkdcNotifDropdownBtn iconify-icon,
+    html[data-theme="light"] .navbar-header #mkdcNotifDropdownBtn iconify-icon {
+        color: #ffffff !important;
+    }
+
+    html[data-theme="dark"] .navbar-header [data-theme-toggle],
+    html[data-theme="dark"] .navbar-header #mkdcNotifDropdownBtn {
+        background-color: rgba(255, 255, 255, 0.08) !important;
+        border: 1px solid rgba(255, 255, 255, 0.15) !important;
+    }
+
+    html[data-theme="dark"] .navbar-header [data-theme-toggle]:hover,
+    html[data-theme="dark"] .navbar-header #mkdcNotifDropdownBtn:hover,
+    html[data-theme="dark"] .navbar-header #mkdcNotifDropdownBtn:focus {
+        background-color: rgba(255, 255, 255, 0.16) !important;
+    }
+
+    html[data-theme="dark"] .navbar-header #mkdcNotifDropdownBtn iconify-icon {
+        color: #ffffff !important;
     }
 
     html:not([data-theme="dark"]) .navbar-header [data-theme-toggle]::after,
@@ -237,16 +269,22 @@ html[data-theme="dark"] .mobile-app-tile:hover {
         color: #ffffff !important;
     }
 
-    html:not([data-theme="dark"]) .navbar-header .badge,
-    html[data-theme="light"] .navbar-header .badge {
+    html:not([data-theme="dark"]) .navbar-header .badge:not(#mkdcNotifBellBadge),
+    html[data-theme="light"] .navbar-header .badge:not(#mkdcNotifBellBadge) {
         background-color: rgba(255, 255, 255, 0.2) !important;
         color: #ffffff !important;
         border: 1px solid rgba(255, 255, 255, 0.25) !important;
     }
 
-    html:not([data-theme="dark"]) .navbar-header .badge *,
-    html[data-theme="light"] .navbar-header .badge * {
+    html:not([data-theme="dark"]) .navbar-header .badge:not(#mkdcNotifBellBadge) *,
+    html[data-theme="light"] .navbar-header .badge:not(#mkdcNotifBellBadge) * {
         color: #ffffff !important;
+    }
+
+    .navbar-header #mkdcNotifBellBadge {
+        background-color: #dc2626 !important;
+        color: #ffffff !important;
+        border: 1.5px solid #ffffff !important;
     }
 
     /* --- Fix Dropdown Menu Text Visibility (Profil & Logout) in Light Mode --- */
