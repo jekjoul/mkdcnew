@@ -383,8 +383,11 @@ $config['encryption_key'] = '';
 @ini_set('session.gc_maxlifetime', 2592000);
 $config['sess_driver'] = 'files';
 $config['sess_cookie_name'] = 'ci_session';
-$config['sess_expiration'] = 2592000; // 30 hari (1 bulan)
-$config['sess_save_path'] = NULL;
+$sess_path = APPPATH . 'cache/sessions';
+if (!is_dir($sess_path)) {
+	@mkdir($sess_path, 0700, true);
+}
+$config['sess_save_path'] = is_dir($sess_path) && is_writable($sess_path) ? $sess_path : sys_get_temp_dir();
 $config['sess_match_ip'] = FALSE;
 $config['sess_time_to_update'] = 86400;
 $config['sess_regenerate_destroy'] = FALSE;
