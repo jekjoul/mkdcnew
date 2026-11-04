@@ -232,6 +232,32 @@
                             </div>
                         </div>
 
+                        <!-- Pengaturan Rekening Utama Payroll (Sumber Transfer Bank) -->
+                        <div class="border radius-8 p-16 mb-4 bg-white">
+                            <div class="d-flex align-items-center gap-2 mb-3 border-bottom pb-2">
+                                <iconify-icon icon="solar:card-bold" class="text-primary-600 text-lg"></iconify-icon>
+                                <h6 class="text-sm fw-bold text-dark mb-0">Rekening Utama Payroll (Sumber Dana Transfer)</h6>
+                            </div>
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label class="form-label fw-semibold text-xs">Nama Bank</label>
+                                    <input type="text" name="rekening_utama_bank" class="form-control form-control-sm" value="<?php echo htmlspecialchars($tarif['rekening_utama_bank'] ?? 'Bank BJB'); ?>" placeholder="Contoh: Bank BJB">
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label fw-semibold text-xs">Nomor Rekening</label>
+                                    <input type="text" name="rekening_utama_nomor" class="form-control form-control-sm" value="<?php echo htmlspecialchars($tarif['rekening_utama_nomor'] ?? ''); ?>" placeholder="Nomor Rekening Sumber">
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label fw-semibold text-xs">Atas Nama Rekening</label>
+                                    <input type="text" name="rekening_utama_nama" class="form-control form-control-sm" value="<?php echo htmlspecialchars($tarif['rekening_utama_nama'] ?? 'Yayasan Miftahul Khoer El-Istohary'); ?>" placeholder="Nama pemilik rekening">
+                                </div>
+                            </div>
+                            <small class="text-muted d-block mt-2">
+                                <iconify-icon icon="solar:info-circle-bold" class="text-primary-600 align-middle"></iconify-icon>
+                                Rekening ini digunakan sebagai sumber transfer pada Lembar 1 Surat Pengantar Bank BJB dan informasi header lampiran daftar transfer.
+                            </small>
+                        </div>
+
                         <!-- Pengaturan Kode Surat Registrasi Slip Gaji -->
                         <div class="border radius-8 p-16 mb-4 bg-white">
                             <div class="d-flex align-items-center gap-2 mb-3 border-bottom pb-2">

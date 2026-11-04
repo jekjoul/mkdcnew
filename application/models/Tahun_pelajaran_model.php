@@ -164,4 +164,49 @@ class Tahun_pelajaran_model extends MY_Model
         $hari = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
         return $hari[(int) $day_number] ?? '';
     }
+
+    public function getKalenderByTahun($id_tahun)
+    {
+        return $this->db->where('id_tahun_pelajaran', (int)$id_tahun)
+            ->order_by('tanggal_mulai', 'ASC')
+            ->get('pembelajaran_kalender_pendidikan')
+            ->result();
+    }
+
+    public function tambahKalender($data)
+    {
+        return $this->db->insert('pembelajaran_kalender_pendidikan', $data);
+    }
+
+    public function hapusKalender($id_kalender)
+    {
+        return $this->db->delete('pembelajaran_kalender_pendidikan', ['id_kalender' => (int)$id_kalender]);
+    }
+
+    public function syncKalenderToHariEfektif($id_tahun)
+    {
+        $events = $this->getKalenderByTahun($id_tahun);
+        if (empty($events)) return 0;
+
+        $updated = 0;
+        foreach ($events as $ev) {
+            $status = 'Libur';
+            if (in_array($ev->jenis_hari, ['Ujian_STS', 'Ujian_SAS'], true)) {
+                $status = 'Luar Kelas';
+            } elseif ($ev->jenis_hari === 'Kegiatan_Sekolah') {
+                $status = 'Luar Kelas';
+            }
+
+            $this->db->where('id_tahun_pelajaran', (int)$id_tahun)
+                ->where('tanggal >=', $ev->tanggal_mulai)
+                ->where('tanggal <=', $ev->tanggal_selesai)
+                ->update($this->hari_efektif_table, [
+                    'status' => $status,
+                    'keterangan' => $ev->nama_kegiatan,
+                    'updated_at' => date('Y-m-d H:i:s')
+                ]);
+            $updated += $this->db->affected_rows();
+        }
+        return $updated;
+    }
 }

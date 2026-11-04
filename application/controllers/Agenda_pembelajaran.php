@@ -778,6 +778,77 @@ class Agenda_pembelajaran extends MY_Controller
         redirect('agenda_pembelajaran/detail/' . $item->id_pembelajaran_mapel);
     }
 
+    public function ripple_shift($id_agenda)
+    {
+        $item = $this->agenda_model->getItemAgenda($id_agenda);
+        if (!$item) {
+            if ($this->input->is_ajax_request()) {
+                header('Content-Type: application/json');
+                echo json_encode(['success' => false, 'message' => 'Agenda tidak ditemukan!']);
+                return;
+            }
+            redirect('agenda_pembelajaran');
+        }
+
+        $alasan = $this->input->post('alasan') ?: $this->input->get('alasan');
+        $res = $this->agenda_model->rippleShiftAgenda($id_agenda, $alasan);
+
+        if ($this->input->is_ajax_request()) {
+            header('Content-Type: application/json');
+            if ($res) {
+                echo json_encode(['success' => true, 'message' => 'Materi berhasil digeser berantai ke pertemuan selanjutnya!']);
+            } else {
+                echo json_encode(['success' => false, 'message' => 'Gagal menggeser materi berantai.']);
+            }
+            return;
+        }
+
+        if ($res) {
+            $this->session->set_flashdata('alert-type', 'success');
+            $this->session->set_flashdata('alert', 'Materi berhasil digeser berantai ke pertemuan selanjutnya.');
+        } else {
+            $this->session->set_flashdata('alert-type', 'danger');
+            $this->session->set_flashdata('alert', 'Gagal menggeser materi berantai.');
+        }
+
+        redirect('agenda_pembelajaran/detail/' . $item->id_pembelajaran_mapel);
+    }
+
+    public function drop_topic($id_agenda)
+    {
+        $item = $this->agenda_model->getItemAgenda($id_agenda);
+        if (!$item) {
+            if ($this->input->is_ajax_request()) {
+                header('Content-Type: application/json');
+                echo json_encode(['success' => false, 'message' => 'Agenda tidak ditemukan!']);
+                return;
+            }
+            redirect('agenda_pembelajaran');
+        }
+
+        $res = $this->agenda_model->dropTopicAndPullForward($id_agenda);
+
+        if ($this->input->is_ajax_request()) {
+            header('Content-Type: application/json');
+            if ($res) {
+                echo json_encode(['success' => true, 'message' => 'Materi telah dilewati. Materi berikutnya berhasil dimajukan ke pertemuan ini!']);
+            } else {
+                echo json_encode(['success' => false, 'message' => 'Gagal melewati materi.']);
+            }
+            return;
+        }
+
+        if ($res) {
+            $this->session->set_flashdata('alert-type', 'success');
+            $this->session->set_flashdata('alert', 'Materi telah dilewati. Materi berikutnya berhasil dimajukan ke pertemuan ini.');
+        } else {
+            $this->session->set_flashdata('alert-type', 'danger');
+            $this->session->set_flashdata('alert', 'Gagal melewati materi.');
+        }
+
+        redirect('agenda_pembelajaran/detail/' . $item->id_pembelajaran_mapel);
+    }
+
     /**
      * Halaman Semua Agenda - Menampilkan seluruh item agenda aktif dari semua guru/PTK
      */

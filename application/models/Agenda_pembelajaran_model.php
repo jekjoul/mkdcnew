@@ -1018,6 +1018,138 @@ class Agenda_pembelajaran_model extends MY_Model
         return $this->db->trans_status();
     }
 
+    public function rippleShiftAgenda($id_agenda, $alasan = '')
+    {
+        $current = $this->getItemAgenda($id_agenda);
+        if (!$current) return false;
+
+        $id_pm = $current->id_pembelajaran_mapel;
+        $all = $this->getAgendaByMapel($id_pm);
+
+        $currentIndex = -1;
+        foreach ($all as $idx => $row) {
+            if ($row->id_agenda == $id_agenda) {
+                $currentIndex = $idx;
+                break;
+            }
+        }
+        if ($currentIndex < 0) return false;
+
+        $content_fields = ['materi', 'kegiatan', 'catatan', 'hambatan', 'pemecahan', 'link_video', 'slide_drive_id', 'media_files', 'id_modul_ajar'];
+        $now = date('Y-m-d H:i:s');
+
+        $this->db->trans_start();
+
+        $lastRow = end($all);
+        $totalRows = count($all);
+
+        if (!empty($lastRow->materi) || $currentIndex == $totalRows - 1) {
+            $next_pertemuan = $lastRow->pertemuan_ke + 1;
+            $next_date = date('Y-m-d', strtotime($lastRow->tanggal . ' +7 days'));
+            $new_slot = [
+                'id_pembelajaran_mapel' => $id_pm,
+                'tanggal'               => $next_date,
+                'hari'                  => $lastRow->hari,
+                'pertemuan_ke'          => $next_pertemuan,
+                'status'                => 'Belum',
+                'status_kbm'            => 'Terlaksana',
+                'jumlah_jam'            => $lastRow->jumlah_jam ?: 2,
+                'jam_mulai'             => $lastRow->jam_mulai,
+                'jam_selesai'           => $lastRow->jam_selesai,
+                'created_at'            => $now,
+                'updated_at'            => $now
+            ];
+            $this->db->insert($this->agenda_table, $new_slot);
+            $all = $this->getAgendaByMapel($id_pm);
+            $totalRows = count($all);
+        }
+
+        for ($i = $totalRows - 1; $i > $currentIndex; $i--) {
+            $target = $all[$i];
+            $source = $all[$i - 1];
+
+            $update_data = [];
+            foreach ($content_fields as $f) {
+                $update_data[$f] = $source->$f;
+            }
+            $update_data['status'] = 'Belum';
+            $update_data['status_kbm'] = 'Terlaksana';
+            $update_data['updated_at'] = $now;
+
+            $this->db->where('id_agenda', (int)$target->id_agenda)->update($this->agenda_table, $update_data);
+        }
+
+        $interrupted_reason = trim((string)$alasan) ?: 'Jam Terpotong / Libur KBM';
+        $curr_update = [
+            'materi'      => 'KBM Terpotong: ' . $interrupted_reason,
+            'kegiatan'    => 'Materi pembelajaran digeser ke pertemuan berikutnya (' . $interrupted_reason . ')',
+            'hambatan'    => $interrupted_reason,
+            'pemecahan'   => 'Materi digeser berantai ke pertemuan selanjutnya',
+            'status'      => 'Belum',
+            'status_kbm'  => 'Terpotong_Libur',
+            'updated_at'  => $now
+        ];
+        $this->db->where('id_agenda', (int)$current->id_agenda)->update($this->agenda_table, $curr_update);
+
+        $this->db->trans_complete();
+        return $this->db->trans_status();
+    }
+
+    public function dropTopicAndPullForward($id_agenda)
+    {
+        $current = $this->getItemAgenda($id_agenda);
+        if (!$current) return false;
+
+        $id_pm = $current->id_pembelajaran_mapel;
+        $all = $this->getAgendaByMapel($id_pm);
+
+        $currentIndex = -1;
+        foreach ($all as $idx => $row) {
+            if ($row->id_agenda == $id_agenda) {
+                $currentIndex = $idx;
+                break;
+            }
+        }
+        if ($currentIndex < 0) return false;
+
+        $content_fields = ['materi', 'kegiatan', 'catatan', 'hambatan', 'pemecahan', 'link_video', 'slide_drive_id', 'media_files', 'id_modul_ajar'];
+        $now = date('Y-m-d H:i:s');
+        $totalRows = count($all);
+
+        $this->db->trans_start();
+
+        for ($i = $currentIndex; $i < $totalRows - 1; $i++) {
+            $target = $all[$i];
+            $source = $all[$i + 1];
+
+            $update_data = [];
+            foreach ($content_fields as $f) {
+                $update_data[$f] = $source->$f;
+            }
+            $update_data['updated_at'] = $now;
+            $this->db->where('id_agenda', (int)$target->id_agenda)->update($this->agenda_table, $update_data);
+        }
+
+        $lastRow = end($all);
+        $last_update = [
+            'materi'      => 'Review / Pendalaman Materi & Pengayaan',
+            'kegiatan'    => 'Diskusi dan penguatan materi sebelumnya',
+            'catatan'     => 'Slot cadangan hasil perampingan/pemadatan materi',
+            'hambatan'    => null,
+            'pemecahan'   => null,
+            'link_video'  => null,
+            'slide_drive_id' => null,
+            'id_modul_ajar' => null,
+            'status'      => 'Belum',
+            'status_kbm'  => 'Review',
+            'updated_at'  => $now
+        ];
+        $this->db->where('id_agenda', (int)$lastRow->id_agenda)->update($this->agenda_table, $last_update);
+
+        $this->db->trans_complete();
+        return $this->db->trans_status();
+    }
+
     /**
      * Get Pengaturan Kerangka Waktu Mingguan untuk suatu pembelajaran dan hari
      */

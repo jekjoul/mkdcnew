@@ -547,6 +547,11 @@ class Penggajian extends MY_Controller
             'rate_literasi_default'           => $this->input->post('rate_literasi_default'),
             'rate_literasi_pagi_default'      => $this->input->post('rate_literasi_pagi_default') ?: ($this->input->post('rate_literasi_default') ?: 7000),
             'rate_literasi_siang_default'     => $this->input->post('rate_literasi_siang_default') ?: ($this->input->post('rate_literasi_default') ?: 7000),
+
+            // Rekening Utama Sumber Payroll (Transfer Bank)
+            'rekening_utama_bank'             => $this->input->post('rekening_utama_bank') ?: 'Bank BJB',
+            'rekening_utama_nomor'            => $this->input->post('rekening_utama_nomor'),
+            'rekening_utama_nama'             => $this->input->post('rekening_utama_nama') ?: 'Yayasan Miftahul Khoer El-Istohary',
         ];
 
         if ($this->input->post('id_kode_surat_slip')) {
@@ -601,6 +606,14 @@ class Penggajian extends MY_Controller
             return;
         }
 
+        $periode = $this->gaji_model->get_periode_by_id($slip->id_periode);
+        if ($periode && $periode->status === 'Draft') {
+            $this->session->set_flashdata('alert_type', 'warning');
+            $this->session->set_flashdata('alert', 'Periode penggajian masih berstatus Draft. Silakan finalisasi periode gaji terlebih dahulu untuk mencetak slip.');
+            redirect('penggajian/periode_detail/' . $slip->id_periode);
+            return;
+        }
+
         // Ambil kop surat yayasan yang telah disetting & kota lembaga yayasan
         $kop          = $this->gaji_model->get_kop_yayasan();
         $kota_lembaga = $this->gaji_model->get_kota_yayasan();
@@ -618,6 +631,13 @@ class Penggajian extends MY_Controller
         $periode = $this->gaji_model->get_periode_by_id($id_periode);
         if (!$periode) {
             show_404();
+            return;
+        }
+
+        if ($periode->status === 'Draft') {
+            $this->session->set_flashdata('alert_type', 'warning');
+            $this->session->set_flashdata('alert', 'Periode penggajian masih berstatus Draft. Silakan finalisasi periode gaji terlebih dahulu untuk mencetak slip.');
+            redirect('penggajian/periode_detail/' . $id_periode);
             return;
         }
 
@@ -644,6 +664,13 @@ class Penggajian extends MY_Controller
         $periode = $this->gaji_model->get_periode_by_id($id_periode);
         if (!$periode) {
             show_404();
+            return;
+        }
+
+        if ($periode->status === 'Draft') {
+            $this->session->set_flashdata('alert_type', 'warning');
+            $this->session->set_flashdata('alert', 'Periode penggajian masih berstatus Draft. Silakan finalisasi periode gaji terlebih dahulu untuk mengunduh rekap Excel.');
+            redirect('penggajian/periode_detail/' . $id_periode);
             return;
         }
 
@@ -846,9 +873,25 @@ class Penggajian extends MY_Controller
             return;
         }
 
+        if ($periode->status === 'Draft') {
+            $this->session->set_flashdata('alert_type', 'warning');
+            $this->session->set_flashdata('alert', 'Periode penggajian masih berstatus Draft. Silakan finalisasi periode gaji terlebih dahulu untuk mencetak payroll.');
+            redirect('penggajian/periode_detail/' . $id_periode);
+            return;
+        }
+
         $slips        = $this->gaji_model->get_slip_list_by_periode($id_periode);
-        $kop          = $this->gaji_model->get_kop_yayasan();
+        $kop          = $this->gaji_model->get_kop_smp();
         $kota_lembaga = $this->gaji_model->get_kota_yayasan();
+
+        $kepsek    = $this->db->query("SELECT * FROM ptk WHERE penugasan = 'Kepala Sekolah' OR id_ptk = 12 LIMIT 1")->row();
+        $bendahara = $this->db->query("SELECT * FROM ptk WHERE nama_ptk LIKE '%Baehaqi%' OR id_ptk = 7 LIMIT 1")->row();
+
+        $bulan_indo = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni',
+            7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
+        ];
+        $nama_bulan = $bulan_indo[(int)$periode->bulan] ?? date('F', mktime(0, 0, 0, $periode->bulan, 10));
 
         // Hitung rekapitulasi pembayaran payroll
         $rekap = [
@@ -890,16 +933,21 @@ class Penggajian extends MY_Controller
             }
         }
 
-        $data['periode']            = $periode;
-        $data['slips']              = $slips;
-        $data['slips_transfer']     = $slips_transfer;
-        $data['slips_tunai']        = $slips_tunai;
-        $data['kop']                = $kop;
-        $data['kota_lembaga']       = $kota_lembaga;
-        $data['rekap']              = $rekap;
-        $data['terbilang']          = $this->gaji_model->terbilang($rekap['total_gaji']) . ' Rupiah';
-        $data['terbilang_transfer'] = $this->gaji_model->terbilang($rekap['nominal_transfer']) . ' Rupiah';
-        $data['terbilang_tunai']    = $this->gaji_model->terbilang($rekap['nominal_tunai']) . ' Rupiah';
+        $data['periode']                    = $periode;
+        $data['slips']                      = $slips;
+        $data['slips_transfer']             = $slips_transfer;
+        $data['slips_tunai']                = $slips_tunai;
+        $data['kop']                        = $kop;
+        $data['kota_lembaga']               = $kota_lembaga;
+        $data['rekap']                      = $rekap;
+        $data['nama_bulan']                 = $nama_bulan;
+        $data['kepsek']                     = $kepsek;
+        $data['bendahara']                  = $bendahara;
+        $data['terbilang_pegawai_transfer'] = $this->gaji_model->terbilang(count($slips_transfer));
+        $data['terbilang']                  = $this->gaji_model->terbilang($rekap['total_gaji']) . ' Rupiah';
+        $data['terbilang_transfer']         = $this->gaji_model->terbilang($rekap['nominal_transfer']) . ' Rupiah';
+        $data['terbilang_tunai']            = $this->gaji_model->terbilang($rekap['nominal_tunai']) . ' Rupiah';
+        $data['pengaturan']                 = $this->gaji_model->get_pengaturan();
 
         $this->load->view('penggajian/cetak_payroll', $data);
     }
@@ -909,6 +957,13 @@ class Penggajian extends MY_Controller
         $periode = $this->gaji_model->get_periode_by_id($id_periode);
         if (!$periode) {
             show_404();
+            return;
+        }
+
+        if ($periode->status === 'Draft') {
+            $this->session->set_flashdata('alert_type', 'warning');
+            $this->session->set_flashdata('alert', 'Periode penggajian masih berstatus Draft. Silakan finalisasi periode gaji terlebih dahulu.');
+            redirect('penggajian/periode_detail/' . $id_periode);
             return;
         }
 

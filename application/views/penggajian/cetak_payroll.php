@@ -142,6 +142,12 @@
         .table-payroll tbody tr:hover {
             background-color: #f8fafc;
         }
+        /* Pastikan tfoot tidak berulang di setiap halaman cetak */
+        .table-payroll tfoot,
+        .table-surat-bank tfoot,
+        tfoot {
+            display: table-row-group;
+        }
         .table-payroll tfoot th, 
         .table-payroll tfoot td {
             background-color: #f1f5f9;
@@ -206,11 +212,55 @@
             border: 1px solid #cbd5e1;
         }
 
+        /* Styling Khusus Surat Pengantar Resmi Bank (Lembar 1) */
+        .doc-section-surat {
+            background: #ffffff;
+            max-width: 860px;
+            margin: 0 auto 30px auto;
+            padding: 24px 34px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+            color: #000000;
+            font-family: 'Times New Roman', Times, serif;
+        }
+        .doc-section-surat .kop-surat {
+            border-bottom: 3px double #000000;
+            padding-bottom: 8px;
+            margin-bottom: 16px;
+        }
+        .doc-section-surat p {
+            margin-bottom: 12px;
+            line-height: 1.6;
+        }
+        .table-surat-bank th {
+            border: 1px solid #000000;
+            padding: 6px 8px;
+            text-align: center;
+            vertical-align: middle;
+            font-weight: 700;
+            background-color: #f8fafc;
+            color: #000000;
+        }
+        .table-surat-bank td {
+            border: 1px solid #000000;
+            padding: 6px 8px;
+            color: #000000;
+        }
+        .editable-field {
+            border-bottom: 1px dashed #94a3b8;
+            padding: 1px 4px;
+            display: inline-block;
+            outline: none;
+            min-width: 60px;
+        }
+        .editable-field:hover,
+        .editable-field:focus {
+            background-color: #fef08a;
+            border-bottom: 1px solid #ca8a04;
+        }
+
         @media print {
-            @page {
-                size: landscape;
-                margin: 8mm 6mm;
-            }
             body {
                 background: #ffffff !important;
                 padding: 0 !important;
@@ -229,6 +279,23 @@
                 max-width: 100% !important;
                 margin: 0 !important;
             }
+            .doc-section-surat {
+                page-break-after: always !important;
+                break-after: page !important;
+                max-width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                border: none !important;
+                box-shadow: none !important;
+            }
+            .doc-section-surat .editable-field {
+                border-bottom: none !important;
+            }
+            .table-surat-bank th {
+                background-color: #f1f5f9 !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
             .table-payroll th {
                 background-color: #e2e8f0 !important;
                 -webkit-print-color-adjust: exact;
@@ -239,6 +306,19 @@
             .table-payroll td {
                 border: 1px solid #64748b !important;
                 color: #000 !important;
+            }
+            /* Hilangkan pengulangan total nominal di setiap halaman jika tabel terbagi dua */
+            tfoot,
+            .table-payroll tfoot,
+            .table-surat-bank tfoot {
+                display: table-row-group !important;
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
+            }
+            .table-payroll tr,
+            .table-surat-bank tr {
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
             }
             .table-payroll tfoot th,
             .table-payroll tfoot td {
@@ -265,6 +345,26 @@
             }
         }
     </style>
+    <style id="dynamicPrintStyle">
+        @page {
+            size: auto;
+            margin: 8mm 6mm;
+        }
+        @page portrait-page {
+            size: portrait;
+            margin: 15mm 15mm;
+        }
+        @page landscape-page {
+            size: landscape;
+            margin: 8mm 6mm;
+        }
+        .doc-section-surat {
+            page: portrait-page;
+        }
+        .doc-section-landscape {
+            page: landscape-page;
+        }
+    </style>
 </head>
 <body>
 
@@ -280,15 +380,21 @@
         </div>
 
         <!-- Filter Pilihan Cetak Dokumen -->
-        <div class="d-flex align-items-center gap-1 nav-pills-custom bg-light p-1 rounded border">
-            <button type="button" class="btn btn-sm btn-light active" id="btnFilterAll" onclick="setDocFilter('all')">
-                <iconify-icon icon="solar:documents-minimalistic-bold" class="me-1"></iconify-icon> Semua (Dipisah Lembar)
+        <div class="d-flex align-items-center gap-1 nav-pills-custom bg-light p-1 rounded border flex-wrap">
+            <button type="button" class="btn btn-sm btn-light active" id="btnFilterBankAll" onclick="setDocFilter('bank_all')">
+                <iconify-icon icon="solar:documents-minimalistic-bold" class="me-1 text-success"></iconify-icon> Paket Bank (Surat + Lampiran)
+            </button>
+            <button type="button" class="btn btn-sm btn-light" id="btnFilterSurat" onclick="setDocFilter('surat')">
+                <iconify-icon icon="solar:letter-bold" class="me-1 text-info"></iconify-icon> Lembar 1: Surat Bank (Portrait)
             </button>
             <button type="button" class="btn btn-sm btn-light" id="btnFilterTransfer" onclick="setDocFilter('transfer')">
-                <iconify-icon icon="solar:card-transfer-bold" class="me-1 text-primary"></iconify-icon> Khusus Transfer Bank (Untuk Bank)
+                <iconify-icon icon="solar:card-transfer-bold" class="me-1 text-primary"></iconify-icon> Lembar 2: Lampiran Transfer
             </button>
             <button type="button" class="btn btn-sm btn-light" id="btnFilterTunai" onclick="setDocFilter('tunai')">
-                <iconify-icon icon="solar:wallet-bold" class="me-1 text-warning-800"></iconify-icon> Khusus Tunai (Arsip Kas)
+                <iconify-icon icon="solar:wallet-bold" class="me-1 text-warning-800"></iconify-icon> Khusus Tunai (Kas Internal)
+            </button>
+            <button type="button" class="btn btn-sm btn-light" id="btnFilterAll" onclick="setDocFilter('all')">
+                <iconify-icon icon="solar:folder-with-files-bold" class="me-1 text-secondary"></iconify-icon> Semua Dokumen
             </button>
         </div>
 
@@ -317,13 +423,22 @@
                 $logo_url = base_url('uploads/kop_logo/' . $kop->logo);
             }
         }
+        if (empty($logo_url)) {
+            $logo_url = base_url('assets/logoCiamis.jpg');
+        }
+
         $logo_kanan_url = '';
         if ($kop && !empty($kop->logo_kanan)) {
             if (file_exists(FCPATH . 'uploads/kop_logo/' . $kop->logo_kanan)) {
                 $logo_kanan_url = base_url('uploads/kop_logo/' . $kop->logo_kanan);
             } elseif (file_exists(FCPATH . 'uploads/kop/' . $kop->logo_kanan)) {
                 $logo_kanan_url = base_url('uploads/kop/' . $kop->logo_kanan);
+            } else {
+                $logo_kanan_url = base_url('uploads/kop_logo/' . $kop->logo_kanan);
             }
+        }
+        if (empty($logo_kanan_url)) {
+            $logo_kanan_url = base_url('assets/logo_smp.png');
         }
 
         $sz_naungan   = !empty($kop->font_size_naungan) ? $kop->font_size_naungan . 'px' : '14px';
@@ -350,7 +465,7 @@
                             <?php if ($kop && !empty($kop->naungan_2)): ?>
                                 <div class="kop-naungan-2" style="font-size: <?php echo $sz_naungan_2; ?>; text-transform: <?php echo $case_trans; ?>;"><?php echo html_escape($kop->naungan_2); ?></div>
                             <?php endif; ?>
-                            <div class="kop-lembaga" style="font-size: <?php echo $sz_lembaga; ?>; text-transform: <?php echo $case_trans; ?>;"><?php echo html_escape($kop ? $kop->nama_lembaga : 'YAYASAN MIFTAHUL KHOER EL-ISTOHARY'); ?></div>
+                            <div class="kop-lembaga" style="font-size: <?php echo $sz_lembaga; ?>; text-transform: <?php echo $case_trans; ?>;"><?php echo html_escape($kop ? $kop->nama_lembaga : 'SMP MIFTAHUL KHOER BOARDING SCHOOL'); ?></div>
                             <?php if ($kop && !empty($kop->sub_nama)): ?>
                                 <div class="kop-sub" style="font-size: <?php echo $sz_sub; ?>;"><?php echo html_escape($kop->sub_nama); ?></div>
                             <?php endif; ?>
@@ -368,39 +483,256 @@
             </div>
         <?php
         };
+
+        // Hitung total transfer bank untuk Lembar 1 (Surat Pengantar)
+        $sum_tf_bruto    = 0;
+        $sum_tf_potongan = 0;
+        $sum_tf_bersih   = 0;
+
+        foreach ($slips_transfer as $st) {
+            $bersih   = (float)($st->gaji_bersih ?? 0);
+            $potongan = (float)($st->total_potongan ?? 0);
+            $bruto    = $bersih + $potongan;
+
+            $sum_tf_bruto    += $bruto;
+            $sum_tf_potongan += $potongan;
+            $sum_tf_bersih   += $bersih;
+        }
+
+        $total_pegawai_tf  = count($slips_transfer);
+        $terbilang_pegawai = !empty($terbilang_pegawai_transfer) ? $terbilang_pegawai_transfer : $this->gaji_model->terbilang($total_pegawai_tf);
+        $terbilang_tf      = !empty($terbilang_transfer) ? $terbilang_transfer : ($this->gaji_model->terbilang($sum_tf_bersih) . ' Rupiah');
+        $nama_bulan_teks   = !empty($nama_bulan) ? $nama_bulan : date('F', mktime(0, 0, 0, $periode->bulan, 10));
+
+        $nama_kepsek = !empty($kepsek->nama_ptk) 
+            ? (($kepsek->gelar_depan ? $kepsek->gelar_depan . ' ' : '') . $kepsek->nama_ptk . ($kepsek->gelar_belakang ? ', ' . $kepsek->gelar_belakang : '')) 
+            : 'Dr. SITI JULAEHA, M.Pd.';
+        $niy_kepsek  = !empty($kepsek->niy) ? $kepsek->niy : '20150715002002';
+
+        $nama_bendahara = !empty($bendahara->nama_ptk) 
+            ? (($bendahara->gelar_depan ? $bendahara->gelar_depan . ' ' : '') . $bendahara->nama_ptk . ($bendahara->gelar_belakang ? ', ' . $bendahara->gelar_belakang : '')) 
+            : 'KIKI BAEHAQI S M, S.Pd.';
+        $niy_bendahara  = !empty($bendahara->niy) ? $bendahara->niy : '20150715001001';
+
+        if (!isset($pengaturan)) {
+            $pengaturan = $this->gaji_model->get_pengaturan();
+        }
+        $rek_utama_bank  = !empty($pengaturan['rekening_utama_bank']) ? $pengaturan['rekening_utama_bank'] : 'Bank BJB';
+        $rek_utama_nomor = !empty($pengaturan['rekening_utama_nomor']) ? $pengaturan['rekening_utama_nomor'] : '';
+        $rek_utama_nama  = !empty($pengaturan['rekening_utama_nama']) ? $pengaturan['rekening_utama_nama'] : 'Yayasan Miftahul Khoer El-Istohary';
         ?>
+
+        <!-- =================================================================== -->
+        <!-- LEMBAR 1: SURAT PENGANTAR STANDAR BANK (PERMOHONAN PEMINDAHBUKUAN) -->
+        <!-- =================================================================== -->
+        <div class="doc-section doc-section-surat" id="docSectionSurat">
+            <?php $renderKop(); ?>
+
+            <!-- Meta Surat & Tujuan -->
+            <table class="table-surat-meta" style="width: 100%; border-collapse: collapse; margin-top: 10px; margin-bottom: 20px; font-size: 11pt; line-height: 1.45;">
+                <tr>
+                    <td style="width: 58%; vertical-align: top; padding: 0;">
+                        <table style="width: 100%; border-collapse: collapse;">
+                            <tr>
+                                <td style="width: 80px; vertical-align: top;">Nomor</td>
+                                <td style="width: 15px; vertical-align: top; text-align: center;">:</td>
+                                <td style="vertical-align: top;">
+                                    <span class="editable-field" contenteditable="true" title="Klik untuk mengedit nomor surat">
+                                        <?php echo !empty($periode->nomor_surat) ? html_escape($periode->nomor_surat) : '421.3/' . str_pad($periode->id_periode, 3, '0', STR_PAD_LEFT) . '-SMP-MK/TU/' . date('m') . '/' . $periode->tahun; ?>
+                                    </span>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td style="vertical-align: top;">Sifat</td>
+                                <td style="vertical-align: top; text-align: center;">:</td>
+                                <td style="vertical-align: top; font-weight: 600;">Penting</td>
+                            </tr>
+                            <tr>
+                                <td style="vertical-align: top;">Lampiran</td>
+                                <td style="vertical-align: top; text-align: center;">:</td>
+                                <td style="vertical-align: top;">1 (Satu) Stel</td>
+                            </tr>
+                            <tr>
+                                <td style="vertical-align: top;">Hal</td>
+                                <td style="vertical-align: top; text-align: center;">:</td>
+                                <td style="vertical-align: top; font-weight: 700; line-height: 1.35;">
+                                    Permohonan Pemindahbukuan untuk Pembayaran Honor Pegawai Tetap Yayasan Bulan <?php echo $nama_bulan_teks; ?> <?php echo $periode->tahun; ?>
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                    <td style="width: 42%; vertical-align: top; padding-left: 15px;">
+                        <div style="margin-bottom: 14px; text-align: right; padding-right: 5px;">
+                            <span class="editable-field" contenteditable="true" title="Klik untuk edit kota & tanggal">Ciamis, <?php echo $nama_bulan_teks; ?> <?php echo $periode->tahun; ?></span>
+                        </div>
+                        <div style="line-height: 1.4;">
+                            Kepada :<br>
+                            Yth. <strong>Pimpinan Bank BJB</strong><br>
+                            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<strong>Cabang Ciamis</strong><br>
+                            di<br>
+                            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<strong>Tempat</strong>
+                        </div>
+                    </td>
+                </tr>
+            </table>
+
+            <!-- Paragraf Isi Surat -->
+            <div style="font-size: 11pt; line-height: 1.6; text-align: justify; margin-bottom: 14px; color: #000000;">
+                <p style="text-indent: 32px; margin-bottom: 12px;">
+                    Disampaikan dengan hormat, bahwa penyaluran uang untuk Pembayaran Gaji bagi Pegawai Tetap Yayasan (GTY) SMP Miftahul Khoer Boarding School Bulan <strong><?php echo $nama_bulan_teks; ?> <?php echo $periode->tahun; ?></strong> akan dibayarkan. Pembayaran Gaji tersebut dibayarkan melalui Bank Jabar dan Banten Cabang Ciamis.
+                </p>
+                <p style="text-indent: 32px; margin-bottom: 14px;">
+                    Guna kepentingan tersebut di atas, bersama ini kami sampaikan bukti penarikan dari Bank Jabar dan Banten yang telah ditanda-tangani oleh SMP Miftahul Khoer Boarding School Ciamis untuk <strong><?php echo $total_pegawai_tf; ?> (<?php echo ucwords(trim($terbilang_pegawai)); ?>)</strong> pegawai, sebesar <strong>Rp. <?php echo number_format($sum_tf_bersih, 0, ',', '.'); ?>,- (<?php echo ucwords(trim($terbilang_tf)); ?>)</strong> kepada Bank Jabar dan Banten Cabang Ciamis untuk disalurkan melalui program non-tunai ke rekening dengan rincian sebagai berikut :
+                </p>
+            </div>
+
+            <!-- Tabel Rekapitulasi Pemindahbukuan Sesuai Format Standar Bank -->
+            <table class="table-surat-bank" style="width: 100%; border-collapse: collapse; margin-bottom: 18px; font-size: 10.5pt;">
+                <thead>
+                    <tr>
+                        <th rowspan="2" style="border: 1px solid #000; padding: 6px 4px; text-align: center; vertical-align: middle; width: 35px;">No</th>
+                        <th rowspan="2" style="border: 1px solid #000; padding: 6px 8px; text-align: center; vertical-align: middle;">Nama / Nomor Rekening / Bank</th>
+                        <th colspan="3" style="border: 1px solid #000; padding: 5px 8px; text-align: center; vertical-align: middle;">Nominal</th>
+                        <th rowspan="2" style="border: 1px solid #000; padding: 6px 8px; text-align: center; vertical-align: middle; width: 85px;">Ket</th>
+                    </tr>
+                    <tr>
+                        <th style="border: 1px solid #000; padding: 5px 6px; text-align: center; width: 120px;">Bruto</th>
+                        <th style="border: 1px solid #000; padding: 5px 6px; text-align: center; width: 95px;">Pajak</th>
+                        <th style="border: 1px solid #000; padding: 5px 6px; text-align: center; width: 130px;">Jumlah Transferan</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="border: 1px solid #000; padding: 8px 6px; text-align: center; vertical-align: top;">1</td>
+                        <td style="border: 1px solid #000; padding: 8px 10px; vertical-align: top; line-height: 1.35;">
+                            <div style="font-weight: 700;"><?php echo html_escape($rek_utama_nama); ?></div>
+                            <div style="font-size: 10pt; margin-top: 2px;">Bank : <strong><?php echo html_escape($rek_utama_bank); ?></strong></div>
+                            <div style="font-size: 10pt;">No Rekening : <em><?php echo !empty($rek_utama_nomor) ? html_escape($rek_utama_nomor) : 'Terlampir'; ?></em></div>
+                        </td>
+                        <td style="border: 1px solid #000; padding: 8px 8px; text-align: right; vertical-align: middle; white-space: nowrap;">
+                            Rp <?php echo number_format($sum_tf_bruto, 0, ',', '.'); ?>
+                        </td>
+                        <td style="border: 1px solid #000; padding: 8px 8px; text-align: right; vertical-align: middle; white-space: nowrap;">
+                            <?php echo ($sum_tf_potongan > 0) ? 'Rp ' . number_format($sum_tf_potongan, 0, ',', '.') : '-'; ?>
+                        </td>
+                        <td style="border: 1px solid #000; padding: 8px 8px; text-align: right; vertical-align: middle; font-weight: 700; white-space: nowrap;">
+                            Rp <?php echo number_format($sum_tf_bersih, 0, ',', '.'); ?>
+                        </td>
+                        <td style="border: 1px solid #000; padding: 8px 6px; text-align: center; vertical-align: middle; font-weight: 600;">
+                            Terlampir
+                        </td>
+                    </tr>
+                </tbody>
+                <tfoot>
+                    <tr style="font-weight: 700; background-color: #f8fafc;">
+                        <td colspan="2" style="border: 1px solid #000; padding: 7px 10px; text-align: center;">JUMLAH</td>
+                        <td style="border: 1px solid #000; padding: 7px 8px; text-align: right; white-space: nowrap;">
+                            Rp <?php echo number_format($sum_tf_bruto, 0, ',', '.'); ?>
+                        </td>
+                        <td style="border: 1px solid #000; padding: 7px 8px; text-align: right; white-space: nowrap;">
+                            <?php echo ($sum_tf_potongan > 0) ? 'Rp ' . number_format($sum_tf_potongan, 0, ',', '.') : '-'; ?>
+                        </td>
+                        <td style="border: 1px solid #000; padding: 7px 8px; text-align: right; white-space: nowrap;">
+                            Rp <?php echo number_format($sum_tf_bersih, 0, ',', '.'); ?>
+                        </td>
+                        <td style="border: 1px solid #000; padding: 7px 6px;"></td>
+                    </tr>
+                </tfoot>
+            </table>
+
+            <!-- Paragraf Penutup -->
+            <p style="font-size: 11pt; line-height: 1.6; margin-bottom: 25px;">
+                Demikian atas bantuan dan kerjasamanya yang baik, kami sampaikan terima kasih.
+            </p>
+
+            <!-- Tanda Tangan Pengesahan Sesuai Acuan Dokumen -->
+            <table style="width: 100%; border-collapse: collapse; font-size: 11pt; margin-top: 15px; page-break-inside: avoid;">
+                <tr>
+                    <td style="width: 50%; vertical-align: top; padding-left: 15px;">
+                        <div style="font-weight: 700; margin-bottom: 58px;">
+                            Kepala SMP Miftahul Khoer BS
+                        </div>
+                        <div>
+                            <strong style="text-decoration: underline; font-size: 11.5pt;">
+                                <?php echo html_escape($nama_kepsek); ?>
+                            </strong>
+                        </div>
+                        <div style="font-size: 10pt; color: #000000; margin-top: 2px;">
+                            NIY. <?php echo html_escape($niy_kepsek); ?>
+                        </div>
+                    </td>
+                    <td style="width: 50%; vertical-align: top; text-align: left; padding-left: 50px;">
+                        <div style="margin-bottom: 4px;">
+                            <span class="editable-field" contenteditable="true" title="Klik untuk edit kota & tanggal">Panjalu, <?php echo $nama_bulan_teks; ?> <?php echo $periode->tahun; ?></span>
+                        </div>
+                        <div style="font-weight: 700; margin-bottom: 58px;">
+                            Bendahara Gaji,
+                        </div>
+                        <div>
+                            <strong style="text-decoration: underline; font-size: 11.5pt;">
+                                <?php echo html_escape($nama_bendahara); ?>
+                            </strong>
+                        </div>
+                        <div style="font-size: 10pt; color: #000000; margin-top: 2px;">
+                            NIY. <?php echo html_escape($niy_bendahara); ?>
+                        </div>
+                    </td>
+                </tr>
+            </table>
+
+            <div class="no-print mt-4 pt-2 border-top text-muted d-flex justify-content-between align-items-center" style="font-size: 10px; font-family: sans-serif;">
+                <span><iconify-icon icon="solar:info-circle-bold" class="text-primary me-1"></iconify-icon> <em>Teks dengan garis bawah putus-putus (Nomor Surat, Kota, Tanggal) dapat diedit langsung di layar sebelum dicetak.</em></span>
+                <span class="badge bg-light text-dark border">Lembar 1: Permohonan Bank</span>
+            </div>
+        </div>
+
+        <!-- DIVIDER VISUAL DI LAYAR (SEBELUM LEMBAR 2) -->
+        <div class="page-break-divider no-print" id="dividerTransfer">
+            <span>Lembar 2: Lampiran Distribusi Payroll Transfer Bank (Format Landscape)</span>
+        </div>
 
         <!-- =================================================================== -->
         <!-- DOKUMEN 1: KHUSUS TRANSFER BANK (DISERAHKAN KE PETUGAS BANK)        -->
         <!-- =================================================================== -->
-        <div class="doc-section" id="docSectionTransfer">
+        <div class="doc-section doc-section-landscape" id="docSectionTransfer">
             <?php $renderKop(); ?>
 
             <div class="payroll-header">
                 <h4>DAFTAR DISTRIBUSI PAYROLL GAJI (TRANSFER BANK)</h4>
                 <div class="sub-header">
-                    DAFTAR INSTRUKSI PEMINDAHBUKUAN / BATCH TRANSFER GAJI DAN HONOR GURU & PEGAWAI
+                    LAMPIRAN SURAT PERMOHONAN PEMINDAHBUKUAN / BATCH TRANSFER GAJI DAN HONOR GURU & PEGAWAI
                 </div>
             </div>
 
-            <!-- Informasi Periode Sederhana (Hanya info periode, tanpa total keseluruhan di atas) -->
+            <!-- Informasi Periode & Rekening Sumber Payroll (2 Kolom x 3 Baris) -->
             <div class="mb-2">
-                <table class="info-meta-table">
+                <table class="info-meta-table" style="width: 100%;">
                     <tr>
-                        <td width="160"><strong>Nama Periode</strong></td>
-                        <td width="10">:</td>
-                        <td><strong><?php echo html_escape($periode->nama_periode); ?></strong> (Bulan <?php echo date('F', mktime(0, 0, 0, $periode->bulan, 10)); ?> <?php echo $periode->tahun; ?>)</td>
-                        <td width="160"><strong>Tanggal Transfer</strong></td>
-                        <td width="10">:</td>
+                        <td style="width: 175px; white-space: nowrap;"><strong>Nama Periode</strong></td>
+                        <td style="width: 8px;">:</td>
+                        <td style="width: 38%;"><strong><?php echo html_escape($periode->nama_periode); ?></strong> (Bulan <?php echo date('F', mktime(0, 0, 0, $periode->bulan, 10)); ?> <?php echo $periode->tahun; ?>)</td>
+
+                        <td style="width: 140px; padding-left: 24px; white-space: nowrap;"><strong>Tanggal Transfer</strong></td>
+                        <td style="width: 8px;">:</td>
                         <td><strong><?php echo $periode->tanggal_pembayaran ? date('d F Y', strtotime($periode->tanggal_pembayaran)) : date('d F Y'); ?></strong></td>
                     </tr>
                     <tr>
-                        <td><strong>Rentang Hari Efektif KBM</strong></td>
+                        <td style="white-space: nowrap;"><strong>Rentang Hari Efektif KBM</strong></td>
                         <td>:</td>
                         <td><?php echo date('d/m/Y', strtotime($periode->tanggal_mulai)); ?> s/d <?php echo date('d/m/Y', strtotime($periode->tanggal_selesai)); ?></td>
-                        <td><strong>Total Penerima Transfer</strong></td>
+
+                        <td style="padding-left: 24px; white-space: nowrap;"><strong>Nomor Rekening</strong></td>
+                        <td>:</td>
+                        <td><strong><?php echo html_escape($rek_utama_nomor ?: '-'); ?></strong><?php echo !empty($rek_utama_bank) ? ' (' . html_escape($rek_utama_bank) . ')' : ''; ?></td>
+                    </tr>
+                    <tr>
+                        <td style="white-space: nowrap;"><strong>Total Penerima Transfer</strong></td>
                         <td>:</td>
                         <td><span class="badge bg-primary px-2 py-0.5"><?php echo count($slips_transfer); ?> Orang</span></td>
+
+                        <td style="padding-left: 24px; white-space: nowrap;"><strong>Atas Nama</strong></td>
+                        <td>:</td>
+                        <td><strong><?php echo html_escape($rek_utama_nama ?: '-'); ?></strong></td>
                     </tr>
                 </table>
             </div>
@@ -556,7 +888,7 @@
             <!-- =================================================================== -->
             <!-- DOKUMEN 2: KHUSUS PEMBAYARAN TUNAI (TANDA TERIMA KAS INTERNAL)      -->
             <!-- =================================================================== -->
-            <div class="doc-section page-break" id="docSectionTunai">
+            <div class="doc-section doc-section-landscape page-break" id="docSectionTunai">
                 <?php $renderKop(); ?>
 
                 <div class="payroll-header">
@@ -698,56 +1030,101 @@
     <!-- JAVASCRIPT FILTER TAMPILAN CETAK -->
     <script>
         function setDocFilter(mode) {
+            const secSurat      = document.getElementById('docSectionSurat');
             const secTransfer   = document.getElementById('docSectionTransfer');
             const secTunai      = document.getElementById('docSectionTunai');
+            const dividerTransfer = document.getElementById('dividerTransfer');
             const dividerTunai  = document.getElementById('dividerTunai');
+            const printStyle    = document.getElementById('dynamicPrintStyle');
 
-            const btnAll        = document.getElementById('btnFilterAll');
+            const btnBankAll    = document.getElementById('btnFilterBankAll');
+            const btnSurat      = document.getElementById('btnFilterSurat');
             const btnTransfer   = document.getElementById('btnFilterTransfer');
             const btnTunai      = document.getElementById('btnFilterTunai');
+            const btnAll        = document.getElementById('btnFilterAll');
 
             // Reset tombol
-            btnAll.classList.remove('active');
-            btnTransfer.classList.remove('active');
-            btnTunai.classList.remove('active');
+            [btnBankAll, btnSurat, btnTransfer, btnTunai, btnAll].forEach(function(b) {
+                if (b) b.classList.remove('active');
+            });
 
-            if (mode === 'transfer') {
-                btnTransfer.classList.add('active');
-                if (secTransfer) {
-                    secTransfer.style.display = '';
-                    secTransfer.classList.remove('doc-hidden-print');
-                }
-                if (secTunai) {
-                    secTunai.style.display = 'none';
-                    secTunai.classList.add('doc-hidden-print');
-                }
+            if (mode === 'surat') {
+                if (btnSurat) btnSurat.classList.add('active');
+                if (secSurat) { secSurat.style.display = ''; secSurat.classList.remove('doc-hidden-print'); }
+                if (secTransfer) { secTransfer.style.display = 'none'; secTransfer.classList.add('doc-hidden-print'); }
+                if (secTunai) { secTunai.style.display = 'none'; secTunai.classList.add('doc-hidden-print'); }
+                if (dividerTransfer) dividerTransfer.style.display = 'none';
                 if (dividerTunai) dividerTunai.style.display = 'none';
+                if (printStyle) {
+                    printStyle.innerHTML = "@page { size: portrait; margin: 15mm 15mm; } .doc-section-surat { page-break-after: auto !important; break-after: auto !important; }";
+                }
+            } else if (mode === 'transfer') {
+                if (btnTransfer) btnTransfer.classList.add('active');
+                if (secSurat) { secSurat.style.display = 'none'; secSurat.classList.add('doc-hidden-print'); }
+                if (secTransfer) { 
+                    secTransfer.style.display = ''; 
+                    secTransfer.classList.remove('doc-hidden-print'); 
+                    secTransfer.classList.remove('page-break');
+                }
+                if (secTunai) { secTunai.style.display = 'none'; secTunai.classList.add('doc-hidden-print'); }
+                if (dividerTransfer) dividerTransfer.style.display = 'none';
+                if (dividerTunai) dividerTunai.style.display = 'none';
+                if (printStyle) {
+                    printStyle.innerHTML = "@page { size: landscape; margin: 8mm 6mm; }";
+                }
+            } else if (mode === 'bank_all') {
+                if (btnBankAll) btnBankAll.classList.add('active');
+                if (secSurat) { secSurat.style.display = ''; secSurat.classList.remove('doc-hidden-print'); }
+                if (secTransfer) { 
+                    secTransfer.style.display = ''; 
+                    secTransfer.classList.remove('doc-hidden-print'); 
+                    secTransfer.classList.add('page-break'); 
+                }
+                if (secTunai) { secTunai.style.display = 'none'; secTunai.classList.add('doc-hidden-print'); }
+                if (dividerTransfer) dividerTransfer.style.display = '';
+                if (dividerTunai) dividerTunai.style.display = 'none';
+                if (printStyle) {
+                    printStyle.innerHTML = "@page { size: auto; margin: 8mm 6mm; } @page portrait-page { size: portrait; margin: 15mm 15mm; } @page landscape-page { size: landscape; margin: 8mm 6mm; } .doc-section-surat { page: portrait-page; page-break-after: always !important; } .doc-section-landscape { page: landscape-page; }";
+                }
             } else if (mode === 'tunai') {
-                btnTunai.classList.add('active');
-                if (secTransfer) {
-                    secTransfer.style.display = 'none';
-                    secTransfer.classList.add('doc-hidden-print');
+                if (btnTunai) btnTunai.classList.add('active');
+                if (secSurat) { secSurat.style.display = 'none'; secSurat.classList.add('doc-hidden-print'); }
+                if (secTransfer) { secTransfer.style.display = 'none'; secTransfer.classList.add('doc-hidden-print'); }
+                if (secTunai) { 
+                    secTunai.style.display = ''; 
+                    secTunai.classList.remove('doc-hidden-print'); 
+                    secTunai.classList.remove('page-break');
                 }
-                if (secTunai) {
-                    secTunai.style.display = '';
-                    secTunai.classList.remove('doc-hidden-print');
-                    secTunai.classList.remove('page-break'); // jika cuma tunai, tidak perlu page break awal
-                }
+                if (dividerTransfer) dividerTransfer.style.display = 'none';
                 if (dividerTunai) dividerTunai.style.display = 'none';
-            } else {
-                btnAll.classList.add('active');
-                if (secTransfer) {
-                    secTransfer.style.display = '';
-                    secTransfer.classList.remove('doc-hidden-print');
+                if (printStyle) {
+                    printStyle.innerHTML = "@page { size: landscape; margin: 8mm 6mm; }";
                 }
-                if (secTunai) {
-                    secTunai.style.display = '';
-                    secTunai.classList.remove('doc-hidden-print');
-                    secTunai.classList.add('page-break');
+            } else { // 'all'
+                if (btnAll) btnAll.classList.add('active');
+                if (secSurat) { secSurat.style.display = ''; secSurat.classList.remove('doc-hidden-print'); }
+                if (secTransfer) { 
+                    secTransfer.style.display = ''; 
+                    secTransfer.classList.remove('doc-hidden-print'); 
+                    secTransfer.classList.add('page-break');
                 }
+                if (secTunai) { 
+                    secTunai.style.display = ''; 
+                    secTunai.classList.remove('doc-hidden-print'); 
+                    secTunai.classList.add('page-break'); 
+                }
+                if (dividerTransfer) dividerTransfer.style.display = '';
                 if (dividerTunai) dividerTunai.style.display = '';
+                if (printStyle) {
+                    printStyle.innerHTML = "@page { size: auto; margin: 8mm 6mm; } @page portrait-page { size: portrait; margin: 15mm 15mm; } @page landscape-page { size: landscape; margin: 8mm 6mm; } .doc-section-surat { page: portrait-page; page-break-after: always !important; } .doc-section-landscape { page: landscape-page; }";
+                }
             }
         }
+
+        // Default: Mode Paket Bank (Surat Bank + Lampiran Transfer)
+        document.addEventListener('DOMContentLoaded', function() {
+            setDocFilter('bank_all');
+        });
     </script>
 </body>
 </html>

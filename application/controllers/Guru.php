@@ -195,8 +195,10 @@ class Guru extends MY_Controller
         }
 
         $fields = [
-            'file_cp', 'file_tp', 'file_atp', 'file_kktp', 'file_modul_ajar',
-            'file_kisi_sts', 'file_soal_sts', 'file_kisi_sas', 'file_soal_sas'
+            'file_prota', 'file_cp_atp', 'file_kktp',
+            'file_promes', 'file_kisi_sts', 'file_soal_sts',
+            'file_kisi_sas', 'file_soal_sas', 'file_remedial',
+            'file_cp', 'file_tp', 'file_atp', 'file_modul_ajar'
         ];
 
         // Support single field upload from item-level forms
@@ -272,8 +274,16 @@ class Guru extends MY_Controller
         }
         
         $fields = [
-            'cp' => 'file_cp', 'tp' => 'file_tp', 'atp' => 'file_atp', 'kktp' => 'file_kktp', 'modul_ajar' => 'file_modul_ajar',
-            'kisi_sts' => 'file_kisi_sts', 'soal_sts' => 'file_soal_sts', 'kisi_sas' => 'file_kisi_sas', 'soal_sas' => 'file_soal_sas'
+            'prota' => 'file_prota',
+            'cp_atp' => 'file_cp_atp',
+            'kktp' => 'file_kktp',
+            'promes' => 'file_promes',
+            'kisi_sts' => 'file_kisi_sts',
+            'soal_sts' => 'file_soal_sts',
+            'kisi_sas' => 'file_kisi_sas',
+            'soal_sas' => 'file_soal_sas',
+            'remedial' => 'file_remedial',
+            'cp' => 'file_cp', 'tp' => 'file_tp', 'atp' => 'file_atp', 'modul_ajar' => 'file_modul_ajar'
         ];
 
         if (!isset($fields[$jenis])) {
@@ -2214,8 +2224,16 @@ class Guru extends MY_Controller
         }
 
         $fields = [
-            'cp' => 'file_cp', 'tp' => 'file_tp', 'atp' => 'file_atp', 'kktp' => 'file_kktp', 'modul_ajar' => 'file_modul_ajar',
-            'kisi_sts' => 'file_kisi_sts', 'soal_sts' => 'file_soal_sts', 'kisi_sas' => 'file_kisi_sas', 'soal_sas' => 'file_soal_sas'
+            'prota' => 'file_prota',
+            'cp_atp' => 'file_cp_atp',
+            'kktp' => 'file_kktp',
+            'promes' => 'file_promes',
+            'kisi_sts' => 'file_kisi_sts',
+            'soal_sts' => 'file_soal_sts',
+            'kisi_sas' => 'file_kisi_sas',
+            'soal_sas' => 'file_soal_sas',
+            'remedial' => 'file_remedial',
+            'cp' => 'file_cp', 'tp' => 'file_tp', 'atp' => 'file_atp', 'modul_ajar' => 'file_modul_ajar'
         ];
 
         if (!isset($fields[$jenis])) {
@@ -2332,41 +2350,62 @@ class Guru extends MY_Controller
 
         $field = post('field');
         $valid_fields = [
+            'file_prota' => ['name' => 'Program Tahunan (Prota)', 'ext' => 'docx', 'type' => 'word'],
+            'file_cp_atp' => ['name' => 'Capaian Pembelajaran (CP) & Alur Tujuan Pembelajaran (ATP)', 'ext' => 'docx', 'type' => 'word'],
             'file_cp' => ['name' => 'Capaian Pembelajaran (CP)', 'ext' => 'docx', 'type' => 'word'],
             'file_tp' => ['name' => 'Tujuan Pembelajaran (TP)', 'ext' => 'docx', 'type' => 'word'],
             'file_atp' => ['name' => 'Alur Tujuan Pembelajaran (ATP)', 'ext' => 'docx', 'type' => 'word'],
             'file_kktp' => ['name' => 'Kriteria Ketercapaian Tujuan Pembelajaran (KKTP)', 'ext' => 'docx', 'type' => 'word'],
+            'file_promes' => ['name' => 'Program Semester (Promes)', 'ext' => 'docx', 'type' => 'word'],
             'file_kisi_sts' => ['name' => 'Kisi-kisi ATS', 'ext' => 'docx', 'type' => 'word'],
             'file_soal_sts' => ['name' => 'Soal ATS', 'ext' => 'docx', 'type' => 'word'],
             'file_kisi_sas' => ['name' => 'Kisi-kisi AAS', 'ext' => 'docx', 'type' => 'word'],
-            'file_soal_sas' => ['name' => 'Soal AAS', 'ext' => 'docx', 'type' => 'word']
+            'file_soal_sas' => ['name' => 'Soal AAS', 'ext' => 'docx', 'type' => 'word'],
+            'file_remedial' => ['name' => 'Program Evaluasi, Remedial & Pengayaan', 'ext' => 'docx', 'type' => 'word']
         ];
 
         if (!isset($valid_fields[$field])) {
             show_404();
         }
 
-        $seq_order = ['file_cp', 'file_tp', 'file_atp', 'file_kktp', 'file_kisi_sts', 'file_soal_sts', 'file_kisi_sas', 'file_soal_sas'];
-        $current_idx = array_search($field, $seq_order);
+        // Validasi urutan berjenjang per kelompok dokumen (Tahunan & Semesteran)
         $perangkat = $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
+        $field_info = $valid_fields[$field];
 
-        if ($current_idx > 0) {
-            $prev_field = $seq_order[$current_idx - 1];
-            $prev_uploaded = $perangkat ? $perangkat->$prev_field : null;
-            if (!$prev_uploaded) {
-                $this->session->set_flashdata('alert-type', 'danger');
-                $this->session->set_flashdata('alert', 'Gagal Generate! Anda harus mengisi/mengunggah dokumen sebelum berkas ini terlebih dahulu secara berurutan.');
-                redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel);
-                return;
+        $seq_tahunan = ['file_prota', 'file_cp_atp', 'file_kktp'];
+        $seq_semesteran = ['file_promes', 'file_kisi_sts', 'file_soal_sts', 'file_kisi_sas', 'file_soal_sas', 'file_remedial'];
+
+        $target_seq = in_array($field, $seq_tahunan) ? $seq_tahunan : (in_array($field, $seq_semesteran) ? $seq_semesteran : null);
+        $current_idx = $target_seq ? array_search($field, $target_seq) : -1;
+
+        if ($target_seq && $current_idx > 0) {
+            for ($i = 0; $i < $current_idx; $i++) {
+                $chk = $target_seq[$i];
+                $has_file = false;
+                if ($perangkat) {
+                    if ($chk === 'file_cp_atp') {
+                        $has_file = !empty($perangkat->file_cp_atp) || (!empty($perangkat->file_cp) && !empty($perangkat->file_atp));
+                    } else {
+                        $has_file = !empty($perangkat->$chk);
+                    }
+                }
+                if (!$has_file) {
+                    $this->session->set_flashdata('alert-type', 'warning');
+                    $this->session->set_flashdata('alert', 'Harap upload atau generate dokumen ' . $valid_fields[$chk]['name'] . ' terlebih dahulu sebelum membuat dokumen ini.');
+                    redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel);
+                    return;
+                }
             }
         }
 
-        $field_info = $valid_fields[$field];
-
+        // Fetch previous file content as reference to force consistency
         $prev_file_context = "";
-        if ($current_idx > 0) {
-            $prev_field = $seq_order[$current_idx - 1];
+        if ($target_seq && $current_idx > 0) {
+            $prev_field = $target_seq[$current_idx - 1];
             $prev_file_name = $perangkat ? $perangkat->$prev_field : null;
+            if (!$prev_file_name && $prev_field === 'file_cp_atp' && $perangkat) {
+                $prev_file_name = !empty($perangkat->file_cp) ? $perangkat->file_cp : null;
+            }
             if ($prev_file_name) {
                 $prev_path = './uploads/perangkat_pembelajaran/' . $prev_file_name;
                 $temp_prev = false;
@@ -2618,6 +2657,34 @@ class Guru extends MY_Controller
                                     . "\nE. Tujuan Pembelajaran Kelas Terkait (harus memuat tabel Elemen dan Tujuan Pembelajaran)"
                                     . "\nF. Alur Tujuan Pembelajaran"
                                     . "\nG. Contoh Urutan Pembelajaran (harus memuat tabel Program Semester yang memuat urutan per minggu, materi, kode aktivitas, dan asesmen)\n";
+                } elseif ($field === 'file_prota') {
+                    $word_layout = "landscape";
+                    $cp_instruction = "\nKHUSUS UNTUK PROGRAM TAHUNAN (PROTA), buat dokumen dengan format orientasi landscape yang memuat struktur standar Kurikulum Merdeka:"
+                                    . "\n1. Judul: PROGRAM TAHUNAN (PROTA)"
+                                    . "\n2. Identitas: Satuan Pendidikan, Mata Pelajaran, Fase/Kelas, Tahun Pelajaran"
+                                    . "\n3. Rasional & Capaian Pembelajaran Fase Terkait"
+                                    . "\n4. Tabel Distribusi Alokasi Waktu Tahunan: Kolom No, Elemen / Bab Materi Pokok, Alur Tujuan Pembelajaran (ATP), Alokasi Waktu (JP) Semester Ganjil, Alokasi Waktu (JP) Semester Genap, Keterangan"
+                                    . "\n5. Rekapitulasi Total Jam Pelajaran (JP) Efektif Tahunan & Jam Cadangan\n";
+                } elseif ($field === 'file_cp_atp') {
+                    $cp_instruction = "\nKHUSUS UNTUK CP, ATP, & ALOKASI WAKTU (1 DOKUMEN TERPADU), pastikan dokumen memuat struktur dan urutan judul persis seperti berikut:"
+                                    . "\nA. Rasional dan Konteks Mata Pelajaran"
+                                    . "\nB. Capaian Pembelajaran Fase & Elemen Terkait (Tabel Elemen dan Deskripsi Capaian Pembelajaran)"
+                                    . "\nC. Tujuan Pembelajaran (TP) per Elemen dan Materi Pokok"
+                                    . "\nD. Alur Tujuan Pembelajaran (ATP) Lengkap dengan Alokasi Waktu (JP) per Semester (Ganjil & Genap) serta Profil Pelajar Pancasila"
+                                    . "\nE. Glosarium dan Sumber Pembelajaran Utama\n";
+                } elseif ($field === 'file_promes') {
+                    $word_layout = "landscape";
+                    $cp_instruction = "\nKHUSUS UNTUK PROGRAM SEMESTER (PROMES), buat dokumen format landscape yang memuat matriks distribusi mingguan:"
+                                    . "\n1. Judul: PROGRAM SEMESTER (PROMES) KURIKULUM MERDEKA"
+                                    . "\n2. Identitas: Satuan Pendidikan, Mata Pelajaran, Kelas, Semester ({$semester}), Tahun Pelajaran ({$item->tahun_pelajaran})"
+                                    . "\n3. Tabel Matriks Program Semester: Kolom No, Elemen/Bab Pokok Bahasan, Tujuan Pembelajaran, Alokasi Waktu (JP), dan kolom-kolom distribusi minggu efektif untuk 6 bulan semester ini (misal Juli-Desember atau Januari-Juni) dengan penanda JP di minggu efektif serta arsiran untuk PTS/PAS/Libur Semester"
+                                    . "\n4. Total JP Semester\n";
+                } elseif ($field === 'file_remedial') {
+                    $cp_instruction = "\nKHUSUS UNTUK PROGRAM EVALUASI, REMEDIAL & PENGAYAAN, pastikan dokumen memuat:"
+                                    . "\nA. Latar Belakang & Pendekatan Tindak Lanjut Asesmen"
+                                    . "\nB. Format Program Remedial (Tabel: No, Nama Murid, Indikator/TP Belum Tuntas, Bentuk Bimbingan Remedial, Nomor Soal/Tugas Remedial, Nilai Sebelum, Nilai Sesudah, Keterangan Tuntas)"
+                                    . "\nC. Format Program Pengayaan (Tabel: No, Nama Murid, Indikator/TP yang Dilampaui, Bentuk Pengayaan/Penugasan Mandiri/Proyek, Hasil Evaluasi)"
+                                    . "\nD. Analisis Hasil dan Catatan Guru Pembimbing\n";
                 } elseif ($field === 'file_kktp') {
                     $cp_instruction = "\nKHUSUS UNTUK KRITERIA KETERCAPAIAN TUJUAN PEMBELAJARAN (KKTP), pastikan dokumen memuat struktur dan urutan judul persis seperti berikut (jangan ada yang terlewat):"
                                     . "\nA. Pendekatan Penentuan Ketercapaian Tujuan Pembelajaran"

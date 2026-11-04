@@ -46,6 +46,24 @@ class Perangkat_pembelajaran_model extends MY_Model
                     'rangkuman_ai' => ['type' => 'MEDIUMTEXT', 'null' => true]
                 ]);
             }
+            // Kolom 8 Berkas Terpadu & Drive File ID
+            $new_perangkat_cols = [
+                'file_prota' => ['type' => 'VARCHAR', 'constraint' => 255, 'null' => true],
+                'prota_drive_file_id' => ['type' => 'VARCHAR', 'constraint' => 100, 'null' => true],
+                'file_cp_atp' => ['type' => 'VARCHAR', 'constraint' => 255, 'null' => true],
+                'cp_atp_drive_file_id' => ['type' => 'VARCHAR', 'constraint' => 100, 'null' => true],
+                'file_kktp' => ['type' => 'VARCHAR', 'constraint' => 255, 'null' => true],
+                'kktp_drive_file_id' => ['type' => 'VARCHAR', 'constraint' => 100, 'null' => true],
+                'file_promes' => ['type' => 'VARCHAR', 'constraint' => 255, 'null' => true],
+                'promes_drive_file_id' => ['type' => 'VARCHAR', 'constraint' => 100, 'null' => true],
+                'file_remedial' => ['type' => 'VARCHAR', 'constraint' => 255, 'null' => true],
+                'remedial_drive_file_id' => ['type' => 'VARCHAR', 'constraint' => 100, 'null' => true],
+            ];
+            foreach ($new_perangkat_cols as $c_name => $c_def) {
+                if (!$this->db->field_exists($c_name, 'perangkat_pembelajaran')) {
+                    $this->dbforge->add_column('perangkat_pembelajaran', [$c_name => $c_def]);
+                }
+            }
         }
 
         if (!$this->db->table_exists('agenda_pembelajaran')) {
@@ -81,6 +99,21 @@ class Perangkat_pembelajaran_model extends MY_Model
                     'link_video' => ['type' => 'VARCHAR', 'constraint' => 255, 'null' => true]
                 ]);
             }
+            if (!$this->db->field_exists('id_modul_ajar', 'agenda_pembelajaran')) {
+                $this->dbforge->add_column('agenda_pembelajaran', [
+                    'id_modul_ajar' => ['type' => 'INT', 'constraint' => 11, 'null' => true]
+                ]);
+            }
+            if (!$this->db->field_exists('urutan_materi', 'agenda_pembelajaran')) {
+                $this->dbforge->add_column('agenda_pembelajaran', [
+                    'urutan_materi' => ['type' => 'INT', 'constraint' => 11, 'default' => 1]
+                ]);
+            }
+            if (!$this->db->field_exists('status_kbm', 'agenda_pembelajaran')) {
+                $this->dbforge->add_column('agenda_pembelajaran', [
+                    'status_kbm' => ['type' => 'VARCHAR', 'constraint' => 50, 'default' => 'Terlaksana']
+                ]);
+            }
         }
     }
 
@@ -109,11 +142,53 @@ class Perangkat_pembelajaran_model extends MY_Model
         $item = $this->getPembelajaranMapel($id_pembelajaran_mapel);
         if (!$item) return null;
 
-        return $this->db->get_where($this->perangkat_table, [
+        $perangkat = $this->db->get_where($this->perangkat_table, [
             'id_tahun_pelajaran' => $item->id_tahun_pelajaran,
             'id_tingkat_sekolah' => $item->id_tingkat_sekolah,
             'id_mapel' => $item->id_mapel
         ])->row();
+
+        // Auto-inherit berkas tahunan jika semester Genap aktif
+        if (strtolower((string) $item->semester) === 'genap') {
+            $ganjil_tp = $this->db->get_where('pembelajaran_tahun_pelajaran', [
+                'tahun_pelajaran' => $item->tahun_pelajaran,
+                'semester'        => 'Ganjil'
+            ])->row();
+
+            if ($ganjil_tp) {
+                $perangkat_ganjil = $this->db->get_where($this->perangkat_table, [
+                    'id_tahun_pelajaran' => $ganjil_tp->id_tahun_pelajaran,
+                    'id_tingkat_sekolah' => $item->id_tingkat_sekolah,
+                    'id_mapel'           => $item->id_mapel
+                ])->row();
+
+                if ($perangkat_ganjil) {
+                    if (!$perangkat) {
+                        $perangkat = new stdClass();
+                        $perangkat->id_perangkat = null;
+                        $perangkat->id_tahun_pelajaran = $item->id_tahun_pelajaran;
+                        $perangkat->id_tingkat_sekolah = $item->id_tingkat_sekolah;
+                        $perangkat->id_mapel = $item->id_mapel;
+                    }
+                    $tahunan_cols = [
+                        'file_prota', 'prota_drive_file_id',
+                        'file_cp_atp', 'cp_atp_drive_file_id',
+                        'file_kktp', 'kktp_drive_file_id',
+                        'file_cp', 'cp_drive_file_id',
+                        'file_tp', 'tp_drive_file_id',
+                        'file_atp', 'atp_drive_file_id'
+                    ];
+                    foreach ($tahunan_cols as $tc) {
+                        if (empty($perangkat->$tc) && !empty($perangkat_ganjil->$tc)) {
+                            $perangkat->$tc = $perangkat_ganjil->$tc;
+                            $perangkat->{'inherited_' . $tc} = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        return $perangkat;
     }
 
     public function getPerangkatDocTextByMapel($id_pembelajaran_mapel, $docType = 'atp')
@@ -134,7 +209,12 @@ class Perangkat_pembelajaran_model extends MY_Model
         if (!$perangkat || empty($perangkat->$file_col)) {
             $perangkat = $this->getPerangkatByMapel($id_pembelajaran_mapel);
             if (!$perangkat || empty($perangkat->$file_col)) {
-                return '';
+                if (in_array($docType, ['cp', 'atp', 'tp']) && !empty($perangkat->file_cp_atp)) {
+                    $file_col = 'file_cp_atp';
+                    $drive_col = 'cp_atp_drive_file_id';
+                } else {
+                    return '';
+                }
             }
         }
 
@@ -693,6 +773,14 @@ class Perangkat_pembelajaran_model extends MY_Model
 
         // 2. Pemetaan jenis/tipe file
         $type_map = [
+            'file_prota' => 'Prota',
+            'prota' => 'Prota',
+            'file_cp_atp' => 'CP-ATP',
+            'cp_atp' => 'CP-ATP',
+            'file_promes' => 'Promes',
+            'promes' => 'Promes',
+            'file_remedial' => 'Remedial-Pengayaan',
+            'remedial' => 'Remedial-Pengayaan',
             'file_cp' => 'CP',
             'cp' => 'CP',
             'file_tp' => 'TP',

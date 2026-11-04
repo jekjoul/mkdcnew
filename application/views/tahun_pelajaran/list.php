@@ -53,6 +53,9 @@
                                         </td>
                                         <td class="text-center">
                                             <div class="d-flex align-items-center gap-10 justify-content-center">
+                                                <a href="<?php echo url('tahun_pelajaran/kalender/' . $row->id_tahun_pelajaran) ?>" class="bg-primary-100 text-primary-600 bg-hover-primary-200 fw-medium w-40-px h-40-px d-flex justify-content-center align-items-center rounded-circle" title="Kalender Pendidikan">
+                                                    <iconify-icon icon="solar:calendar-date-bold" class="menu-icon"></iconify-icon>
+                                                </a>
                                                 <?php if ($row->hari_efektif->total > 0): ?>
                                                     <a href="<?php echo url('tahun_pelajaran/hari_efektif/' . $row->id_tahun_pelajaran) ?>" class="bg-info-100 text-info-600 bg-hover-info-200 fw-medium w-40-px h-40-px d-flex justify-content-center align-items-center rounded-circle" title="Hari Efektif">
                                                         <iconify-icon icon="solar:calendar-mark-linear" class="menu-icon"></iconify-icon>

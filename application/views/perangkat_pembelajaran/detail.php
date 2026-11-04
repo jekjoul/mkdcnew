@@ -110,7 +110,7 @@ $drive_disabled_msg = $is_central
             <div class="alert alert-success bg-success-50 border-success-200 radius-8 p-12 mb-24 d-flex flex-wrap flex-md-nowrap align-items-center justify-content-between gap-2" role="alert">
                 <div class="d-flex align-items-center gap-2 text-xs text-success-900">
                     <iconify-icon icon="solar:cloud-check-bold" class="text-xl text-success-600 flex-shrink-0"></iconify-icon>
-                    <span><strong>Google Drive Sekolah Terpusat Aktif:</strong> Berkas perangkat dan dokumen AI otomatis tersimpan ke Google Drive Sekolah<?php echo !empty($school_email) ? ' (<code>' . html_escape($school_email) . '</code>)' : ''; ?> dalam folder <em>Datacenter Jangan dihapus</em>. Anda dapat mengunggah, membuat dokumen AI, serta mengedit langsung menggunakan akun Google masing-masing tanpa batasan sesi Google login.</span>
+                    <span><strong>Google Drive Sekolah Terpusat Aktif:</strong> Berkas perangkat dan dokumen AI otomatis tersimpan ke Google Drive Sekolah. Anda dapat mengunggah, membuat dokumen AI, serta mengedit langsung menggunakan akun Google masing-masing tanpa batasan sesi Google login.</span>
                 </div>
                 <span class="badge bg-success-600 text-white radius-4 px-8 py-4 text-2xs fw-semibold flex-shrink-0 text-nowrap">Drive Sekolah Terhubung</span>
             </div>
@@ -152,8 +152,15 @@ $drive_disabled_msg = $is_central
     <!-- Navigation Tabs -->
     <ul class="nav nav-tabs border-bottom mb-24 gap-2" id="perangkatTabs" role="tablist">
         <li class="nav-item" role="presentation">
-            <button class="nav-link active btn btn-outline-primary radius-8 px-20 py-10" id="berkas-tab" data-bs-toggle="tab" data-bs-target="#tab-berkas" type="button" role="tab">
-                <iconify-icon icon="solar:folder-with-files-linear" class="me-1"></iconify-icon> Berkas Perangkat
+            <button class="nav-link active btn btn-outline-primary radius-8 px-20 py-10" id="berkas-tab" data-bs-toggle="tab" data-bs-target="#tab-tahunan" type="button" role="tab">
+                <iconify-icon icon="solar:calendar-date-bold" class="me-1"></iconify-icon> Dokumen Tahunan
+                <span class="badge bg-primary-100 text-primary-700 ms-1 text-2xs">3 Berkas</span>
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link btn btn-outline-primary radius-8 px-20 py-10" id="semesteran-tab" data-bs-toggle="tab" data-bs-target="#tab-semesteran" type="button" role="tab">
+                <iconify-icon icon="solar:notes-bold" class="me-1"></iconify-icon> Dokumen Semester <?php echo html_escape($item->semester) ?>
+                <span class="badge bg-primary-100 text-primary-700 ms-1 text-2xs">6 Berkas</span>
             </button>
         </li>
         <li class="nav-item" role="presentation">
@@ -180,31 +187,373 @@ $drive_disabled_msg = $is_central
         </li>
     </ul>
 
+    <?php
+    $files_tahunan = [
+        'file_prota'     => ['label' => 'Program Tahunan (Prota)',                                      'key' => 'prota',    'accept' => '.docx,.xlsx,.pdf', 'hint' => 'Dokumen Tahunan (Auto-Inherit Ganjil ke Genap)', 'tipe' => 'Tahunan'],
+        'file_cp_atp'    => ['label' => 'CP, ATP & Alokasi Waktu Terpadu',                             'key' => 'cp_atp',   'accept' => '.docx,.xlsx,.pdf', 'hint' => 'Dokumen Tahunan (CP & ATP 1 Berkas Terpadu)',    'tipe' => 'Tahunan'],
+        'file_kktp'      => ['label' => 'Kriteria Ketercapaian Tujuan Pembelajaran (KKTP)',             'key' => 'kktp',     'accept' => '.docx,.xlsx,.pdf', 'hint' => 'Dokumen Tahunan (4 Interval Ketercapaian)',      'tipe' => 'Tahunan'],
+    ];
+
+    $files_semesteran = [
+        'file_promes'    => ['label' => 'Program Semester (Promes)',                                    'key' => 'promes',   'accept' => '.docx,.xlsx,.pdf', 'hint' => 'Matriks Distribusi Mingguan per Semester',        'tipe' => 'Semesteran'],
+        'file_kisi_sts'  => ['label' => 'Kisi-kisi Asesmen Tengah Semester (ATS)',                     'key' => 'kisi_sts', 'accept' => '.docx,.xlsx,.pdf', 'hint' => 'Matriks Sebaran KD/TP & Indikator Soal ATS',     'tipe' => 'Semesteran'],
+        'file_soal_sts'  => ['label' => 'Naskah Soal, Kunci & Rubrik ATS',                             'key' => 'soal_sts', 'accept' => '.docx,.xlsx,.pdf', 'hint' => 'Naskah Evaluasi + Kunci Jawaban ATS',            'tipe' => 'Semesteran'],
+        'file_kisi_sas'  => ['label' => 'Kisi-kisi Asesmen Akhir Semester (AAS)',                      'key' => 'kisi_sas', 'accept' => '.docx,.xlsx,.pdf', 'hint' => 'Matriks Sebaran KD/TP & Indikator Soal AAS',     'tipe' => 'Semesteran'],
+        'file_soal_sas'  => ['label' => 'Naskah Soal, Kunci & Rubrik AAS / PSAS',                      'key' => 'soal_sas', 'accept' => '.docx,.xlsx,.pdf', 'hint' => 'Naskah Evaluasi + Kunci Jawaban AAS / PSAS',      'tipe' => 'Semesteran'],
+        'file_remedial'  => ['label' => 'Program Evaluasi, Remedial & Pengayaan',                      'key' => 'remedial', 'accept' => '.docx,.xlsx,.pdf', 'hint' => 'Format Tindak Lanjut & Bimbingan Murid',         'tipe' => 'Semesteran'],
+    ];
+
+    $render_berkas_section = function($files, $section_id, $perangkat, $is_google_connected, $unduh_berkas_url, $hapus_berkas_url, $save_berkas_url, $ekstrak_materi_cp_url = null) {
+    ?>
+        <style>
+        .accordion-button::after { display: none !important; }
+        .accordion-button { padding-inline-end: 16px !important; }
+        .btn-direct-scan { display: none !important; }
+        </style>
+
+        <!-- Desktop Table View -->
+        <div class="table-responsive d-none d-md-block">
+            <table class="table bordered-table align-middle">
+                <thead>
+                    <tr>
+                        <th width="40" class="text-center">No</th>
+                        <th width="280">Nama Dokumen / Perangkat</th>
+                        <th width="150" class="text-center">Status</th>
+                        <th>File & Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php
+                    $no = 1;
+                    $seq_keys = array_keys($files);
+                    foreach ($files as $field => $cfg):
+                        $uploaded_file = $perangkat ? $perangkat->$field : null;
+
+                        $current_idx = array_search($field, $seq_keys);
+                        $can_generate_ai = true;
+                        $prev_label = '';
+
+                        if ($current_idx > 0) {
+                            for ($i = 0; $i < $current_idx; $i++) {
+                                $chk = $seq_keys[$i];
+                                $has_file = false;
+                                if ($perangkat) {
+                                    if ($chk === 'file_cp_atp') {
+                                        $has_file = !empty($perangkat->file_cp_atp) || (!empty($perangkat->file_cp) && !empty($perangkat->file_atp));
+                                    } else {
+                                        $has_file = !empty($perangkat->$chk);
+                                    }
+                                }
+                                if (!$has_file) {
+                                    $can_generate_ai = false;
+                                    $prev_label = $files[$chk]['label'];
+                                    break;
+                                }
+                            }
+                        }
+                    ?>
+                        <tr>
+                            <td class="text-center fw-semibold"><?php echo $no++ ?></td>
+                            <td>
+                                <span class="fw-semibold text-primary-light d-block"><?php echo $cfg['label'] ?></span>
+                                <span class="text-muted text-xs"><?php echo $cfg['hint'] ?></span>
+                            </td>
+                            <td class="text-center">
+                                <?php if ($uploaded_file): ?>
+                                    <span class="badge bg-success-focus text-success-main px-12 py-6 radius-4">Sudah Ada</span>
+                                    <?php if (!empty($perangkat->is_inherited) && in_array($field, ['file_prota', 'file_cp_atp', 'file_kktp', 'file_cp', 'file_tp', 'file_atp'])): ?>
+                                        <span class="badge bg-info-focus text-info-main px-8 py-3 radius-4 text-xs mt-1 d-block" title="Berkas tahunan diwariskan dari Semester Ganjil">Auto-Inherit Ganjil</span>
+                                    <?php endif; ?>
+                                <?php else: ?>
+                                    <span class="badge bg-warning-focus text-warning-main px-12 py-6 radius-4">Belum Ada</span>
+                                <?php endif; ?>
+                            </td>
+                            <td>
+                                <?php if ($uploaded_file): ?>
+                                    <div class="d-flex align-items-center gap-8">
+                                        <?php
+                                        $key_drive = $cfg['key'] . '_drive_file_id';
+                                        $drive_file_id = $perangkat ? $perangkat->$key_drive : null;
+                                        if ($drive_file_id):
+                                        ?>
+                                            <button type="button"
+                                                class="btn btn-sm btn-info-100 text-info-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1 btn-preview-doc"
+                                                data-drive-id="<?php echo html_escape($drive_file_id) ?>"
+                                                data-title="<?php echo html_escape($cfg['label']) ?>">
+                                                <iconify-icon icon="lucide:eye"></iconify-icon> Lihat (Preview)
+                                            </button>
+                                        <?php endif; ?>
+
+                                        <a href="<?php echo $unduh_berkas_url . '/' . $cfg['key'] ?>"
+                                            class="btn btn-sm btn-secondary-100 text-secondary-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1">
+                                            <iconify-icon icon="lucide:download"></iconify-icon> Unduh
+                                        </a>
+
+                                        <?php if ($drive_file_id):
+                                            $is_xlsx = (strpos($uploaded_file, '.xlsx') !== false);
+                                            $editor_base = $is_xlsx ? 'https://docs.google.com/spreadsheets/d/' : 'https://docs.google.com/document/d/';
+                                            $drive_url = $editor_base . html_escape($drive_file_id) . '/edit';
+                                        ?>
+                                            <a href="<?php echo $drive_url ?>"
+                                                target="_blank"
+                                                class="btn btn-sm btn-success-100 text-success-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1">
+                                                <iconify-icon icon="logos:google-drive" class="align-middle"></iconify-icon> Edit Online
+                                            </a>
+                                        <?php endif; ?>
+
+                                        <?php if ($field === 'file_cp' || $field === 'file_cp_atp'): ?>
+                                            <a href="<?php echo isset($ekstrak_materi_cp_url) ? $ekstrak_materi_cp_url : '#'; ?>"
+                                                onclick="return confirm('Sistem akan mengekstrak daftar materi pokok dari dokumen CP/ATP dan memasukkannya ke tabel Modul Ajar sebagai list materi draft. Lanjutkan?')"
+                                                class="btn btn-sm btn-primary-600 text-white radius-8 px-12 py-8 d-inline-flex align-items-center gap-1"
+                                                title="Ekstrak materi pokok dari dokumen CP/ATP ke daftar Modul Ajar">
+                                                <iconify-icon icon="solar:magic-stick-3-bold"></iconify-icon> Ekstrak Materi ke Modul Ajar
+                                            </a>
+                                        <?php endif; ?>
+
+                                        <a href="<?php echo $hapus_berkas_url . '/' . $cfg['key'] ?>"
+                                            onclick="return confirm('Hapus berkas ini? Rombel lain yang sama tingkat & mapelnya juga tidak bisa mengaksesnya.')"
+                                            class="btn btn-sm btn-danger-100 text-danger-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1">
+                                            <iconify-icon icon="lucide:trash-2"></iconify-icon> Hapus & Upload Ulang
+                                        </a>
+                                    </div>
+                                <?php else: ?>
+                                    <div class="d-flex flex-column gap-2">
+                                        <?php echo form_open_multipart($save_berkas_url, ['class' => 'd-flex align-items-center gap-8']); ?>
+                                        <input type="hidden" name="single_field" value="<?php echo $field ?>">
+                                        <input type="file" name="<?php echo $field ?>" required class="form-control radius-8 form-control-sm w-auto" accept="<?php echo $cfg['accept'] ?>" <?php echo !$is_google_connected ? 'disabled' : ''; ?>>
+                                        <button type="submit" class="btn btn-sm btn-primary-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1" <?php echo !$is_google_connected ? 'disabled title="Akun Google Drive belum terhubung / sesi habis"' : ''; ?>>
+                                            <iconify-icon icon="lucide:upload-cloud"></iconify-icon> Upload
+                                        </button>
+                                        <?php echo form_close(); ?>
+
+                                        <div class="d-flex align-items-center gap-8">
+                                            <?php if (!$is_google_connected): ?>
+                                                <button type="button" 
+                                                    disabled 
+                                                    title="Google Drive belum terhubung atau sesi telah kedaluwarsa"
+                                                    class="btn btn-sm btn-light text-muted radius-8 px-12 py-8 d-inline-flex align-items-center gap-1">
+                                                    <iconify-icon icon="solar:lock-bold" class="text-xs"></iconify-icon>
+                                                    Generate via AI (Drive Terkunci)
+                                                </button>
+                                            <?php elseif ($can_generate_ai): ?>
+                                                <button type="button" 
+                                                    data-field="<?php echo html_escape($field) ?>"
+                                                    data-label="<?php echo html_escape($cfg['label']) ?>"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#modalAiGenerateConfig"
+                                                    class="btn btn-sm btn-success-100 text-success-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1 btn-trigger-ai-modal">
+                                                    <iconify-icon icon="logos:google-gemini" class="align-middle"></iconify-icon>
+                                                    Generate via AI
+                                                </button>
+                                            <?php else: ?>
+                                                <button type="button" 
+                                                    disabled 
+                                                    title="Silakan upload/generate <?php echo html_escape($prev_label) ?> terlebih dahulu"
+                                                    class="btn btn-sm btn-light text-muted radius-8 px-12 py-8 d-inline-flex align-items-center gap-1">
+                                                    <iconify-icon icon="lucide:lock-keyhole" class="text-xs"></iconify-icon>
+                                                    Generate via AI (Terkunci)
+                                                </button>
+                                                <span class="text-xs text-danger fst-italic ms-1 d-inline-block">Terkunci! Butuh <?php echo html_escape(preg_replace('/^\d+\.\s+/', '', $prev_label)) ?></span>
+                                            <?php endif; ?>
+                                        </div>
+                                    </div>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Mobile Accordion View -->
+        <div class="accordion d-block d-md-none" id="accordionBerkas_<?php echo $section_id; ?>">
+            <?php
+            $m_no = 1;
+            foreach ($files as $field => $cfg):
+                $uploaded_file = $perangkat ? $perangkat->$field : null;
+
+                $current_idx = array_search($field, $seq_keys);
+                $can_generate_ai = true;
+                $prev_label = '';
+
+                if ($current_idx > 0) {
+                    for ($i = 0; $i < $current_idx; $i++) {
+                        $chk = $seq_keys[$i];
+                        $has_file = false;
+                        if ($perangkat) {
+                            if ($chk === 'file_cp_atp') {
+                                $has_file = !empty($perangkat->file_cp_atp) || (!empty($perangkat->file_cp) && !empty($perangkat->file_atp));
+                            } else {
+                                $has_file = !empty($perangkat->$chk);
+                            }
+                        }
+                        if (!$has_file) {
+                            $can_generate_ai = false;
+                            $prev_label = $files[$chk]['label'];
+                            break;
+                        }
+                    }
+                }
+            ?>
+                <div class="accordion-item border radius-12 mb-12 shadow-xs overflow-hidden">
+                    <h2 class="accordion-header" id="headingBerkas_<?php echo $section_id . '_' . $cfg['key'] ?>">
+                        <button class="accordion-button <?php echo ($m_no === 1) ? '' : 'collapsed'; ?> bg-base text-primary-light px-16 py-12" 
+                                type="button" 
+                                data-bs-toggle="collapse" 
+                                data-bs-target="#collapseBerkas_<?php echo $section_id . '_' . $cfg['key'] ?>" 
+                                aria-expanded="<?php echo ($m_no === 1) ? 'true' : 'false'; ?>" 
+                                aria-controls="collapseBerkas_<?php echo $section_id . '_' . $cfg['key'] ?>">
+                            <div class="w-100 me-2 d-flex align-items-center justify-content-between gap-2">
+                                <div>
+                                    <span class="fw-bold text-primary-900 text-sm"><?php echo html_escape($cfg['label']) ?></span>
+                                </div>
+                                <div>
+                                    <?php if ($uploaded_file): ?>
+                                        <span class="badge bg-success-focus text-success-main px-8 py-3 radius-4 text-xs">Sudah Ada</span>
+                                        <?php if (!empty($perangkat->is_inherited) && in_array($field, ['file_prota', 'file_cp_atp', 'file_kktp', 'file_cp', 'file_tp', 'file_atp'])): ?>
+                                            <span class="badge bg-info-focus text-info-main px-6 py-2 radius-4 text-2xs d-inline-block" title="Berkas tahunan diwariskan dari Ganjil">Auto-Inherit Ganjil</span>
+                                        <?php endif; ?>
+                                    <?php else: ?>
+                                        <span class="badge bg-warning-focus text-warning-main px-8 py-3 radius-4 text-xs">Belum Ada</span>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        </button>
+                    </h2>
+                    <div id="collapseBerkas_<?php echo $section_id . '_' . $cfg['key'] ?>" 
+                         class="accordion-collapse collapse <?php echo ($m_no === 1) ? 'show' : ''; ?>" 
+                         aria-labelledby="headingBerkas_<?php echo $section_id . '_' . $cfg['key'] ?>" 
+                         data-bs-parent="#accordionBerkas_<?php echo $section_id; ?>">
+                        <div class="accordion-body bg-neutral-50 p-16">
+                            <span class="text-muted text-xs d-block mb-12"><?php echo $cfg['hint'] ?></span>
+                            <?php if ($uploaded_file): ?>
+                                <div class="d-flex flex-column gap-2">
+                                    <?php
+                                    $key_drive = $cfg['key'] . '_drive_file_id';
+                                    $drive_file_id = $perangkat ? $perangkat->$key_drive : null;
+                                    if ($drive_file_id):
+                                    ?>
+                                        <button type="button"
+                                            class="btn btn-sm btn-info-100 text-info-600 radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 btn-preview-doc w-100"
+                                            data-drive-id="<?php echo html_escape($drive_file_id) ?>"
+                                            data-title="<?php echo html_escape($cfg['label']) ?>">
+                                            <iconify-icon icon="lucide:eye"></iconify-icon> Lihat (Preview)
+                                        </button>
+                                    <?php endif; ?>
+
+                                    <a href="<?php echo $unduh_berkas_url . '/' . $cfg['key'] ?>"
+                                        class="btn btn-sm btn-secondary-100 text-secondary-600 radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 w-100">
+                                        <iconify-icon icon="lucide:download"></iconify-icon> Unduh
+                                    </a>
+
+                                    <?php if ($drive_file_id):
+                                        $is_xlsx = (strpos($uploaded_file, '.xlsx') !== false);
+                                        $editor_base = $is_xlsx ? 'https://docs.google.com/spreadsheets/d/' : 'https://docs.google.com/document/d/';
+                                        $drive_url = $editor_base . html_escape($drive_file_id) . '/edit';
+                                    ?>
+                                        <a href="<?php echo $drive_url ?>"
+                                            target="_blank"
+                                            class="btn btn-sm btn-success-100 text-success-600 radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 w-100">
+                                            <iconify-icon icon="logos:google-drive" class="align-middle"></iconify-icon> Edit Online
+                                        </a>
+                                    <?php endif; ?>
+
+                                    <?php if ($field === 'file_cp' || $field === 'file_cp_atp'): ?>
+                                        <a href="<?php echo isset($ekstrak_materi_cp_url) ? $ekstrak_materi_cp_url : '#'; ?>"
+                                            onclick="return confirm('Sistem akan mengekstrak daftar materi pokok dari dokumen CP/ATP dan memasukkannya ke tabel Modul Ajar sebagai list materi draft. Lanjutkan?')"
+                                            class="btn btn-sm btn-primary-600 text-white radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 w-100"
+                                            title="Ekstrak materi pokok dari dokumen CP/ATP ke daftar Modul Ajar">
+                                            <iconify-icon icon="solar:magic-stick-3-bold"></iconify-icon> Ekstrak Materi ke Modul Ajar
+                                        </a>
+                                    <?php endif; ?>
+
+                                    <a href="<?php echo $hapus_berkas_url . '/' . $cfg['key'] ?>"
+                                        onclick="return confirm('Hapus berkas ini? Rombel lain yang sama tingkat & mapelnya juga tidak bisa mengaksesnya.')"
+                                        class="btn btn-sm btn-danger-100 text-danger-600 radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 w-100">
+                                        <iconify-icon icon="lucide:trash-2"></iconify-icon> Hapus & Upload Ulang
+                                    </a>
+                                </div>
+                            <?php else: ?>
+                                <div class="d-flex flex-column gap-2">
+                                    <?php echo form_open_multipart($save_berkas_url, ['class' => 'd-flex flex-column gap-2']); ?>
+                                    <input type="hidden" name="single_field" value="<?php echo $field ?>">
+                                    <input type="file" name="<?php echo $field ?>" required class="form-control radius-8 form-control-sm w-100" accept="<?php echo $cfg['accept'] ?>" <?php echo !$is_google_connected ? 'disabled' : ''; ?>>
+                                    <button type="submit" class="btn btn-sm btn-primary-600 radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 w-100" <?php echo !$is_google_connected ? 'disabled title="Akun Google Drive belum terhubung / sesi habis"' : ''; ?>>
+                                        <iconify-icon icon="lucide:upload-cloud"></iconify-icon> Upload
+                                    </button>
+                                    <?php echo form_close(); ?>
+
+                                    <div class="mt-2">
+                                        <?php if (!$is_google_connected): ?>
+                                            <button type="button" 
+                                                disabled 
+                                                title="Google Drive belum terhubung atau sesi telah kedaluwarsa"
+                                                class="btn btn-sm btn-light text-muted radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 w-100">
+                                                <iconify-icon icon="solar:lock-bold" class="text-xs"></iconify-icon>
+                                                Generate via AI (Drive Terkunci)
+                                            </button>
+                                        <?php elseif ($can_generate_ai): ?>
+                                            <button type="button" 
+                                                data-field="<?php echo html_escape($field) ?>"
+                                                data-label="<?php echo html_escape($cfg['label']) ?>"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#modalAiGenerateConfig"
+                                                class="btn btn-sm btn-success-100 text-success-600 radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 w-100 btn-trigger-ai-modal">
+                                                <iconify-icon icon="logos:google-gemini" class="align-middle"></iconify-icon>
+                                                Generate via AI
+                                            </button>
+                                        <?php else: ?>
+                                            <button type="button" 
+                                                disabled 
+                                                title="Silakan upload/generate <?php echo html_escape($prev_label) ?> terlebih dahulu"
+                                                class="btn btn-sm btn-light text-muted radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 w-100">
+                                                <iconify-icon icon="lucide:lock-keyhole" class="text-xs"></iconify-icon>
+                                                Generate via AI (Terkunci)
+                                            </button>
+                                            <span class="text-xs text-danger fst-italic mt-1 d-block text-center">Terkunci! Butuh <?php echo html_escape(preg_replace('/^\d+\.\s+/', '', $prev_label)) ?></span>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
+            <?php $m_no++; endforeach; ?>
+        </div>
+    <?php
+    };
+    ?>
+
     <!-- Tab Contents -->
     <div class="tab-content">
 
         <!-- ============================================================ -->
-        <!-- TAB 1: Berkas Perangkat                                      -->
+        <!-- TAB 1: Dokumen Pertahun (Tahunan)                             -->
         <!-- ============================================================ -->
-        <div class="tab-pane fade show active" id="tab-berkas" role="tabpanel">
+        <div class="tab-pane fade show active" id="tab-tahunan" role="tabpanel">
 
-            <!-- Info bersama: berkas berlaku untuk tingkat & mapel yang sama -->
-            <div class="alert bg-info-focus text-info-main border border-info-200 radius-12 p-16 d-flex align-items-start gap-12 mb-24">
-                <iconify-icon icon="lucide:info" class="icon text-xl flex-shrink-0 mt-1"></iconify-icon>
+            <!-- Info bersama: berkas berlaku 1 tahun penuh -->
+            <div class="alert bg-primary-50 text-primary-900 border border-primary-200 radius-12 p-16 d-flex align-items-start gap-12 mb-24">
+                <iconify-icon icon="solar:calendar-date-bold" class="icon text-xl flex-shrink-0 mt-1 text-primary-600"></iconify-icon>
                 <div class="text-sm">
-                    <strong>Informasi:</strong> Berkas perangkat ini berlaku bersama untuk seluruh rombel
-                    <strong class="text-info-main"><?php echo html_escape($item->nama_tingkat) ?></strong>
-                    yang mengampu mata pelajaran <strong class="text-info-main"><?php echo html_escape($item->nama_mapel) ?></strong>
-                    di tahun pelajaran yang sama. Upload sekali, berlaku untuk semua rombel.
+                    <strong>Dokumen Pertahun (Tahunan):</strong> Berkas di bawah ini berlaku untuk <strong>1 Tahun Pelajaran Penuh</strong> (Semester Ganjil & Genap) pada tingkat <strong class="text-primary-700"><?php echo html_escape($item->nama_tingkat) ?></strong> mata pelajaran <strong class="text-primary-700"><?php echo html_escape($item->nama_mapel) ?></strong>.
+                    <?php if (strtolower($item->semester) === 'genap' || $item->semester == '2'): ?>
+                        <div class="mt-2 text-xs text-info-main fw-semibold">
+                            <iconify-icon icon="solar:info-circle-bold" class="align-middle"></iconify-icon> Saat ini Semester Genap aktif: Jika berkas tahunan belum diunggah di semester ini, sistem otomatis mewarisi (Auto-Inherit) berkas dari Semester Ganjil.
+                        </div>
+                    <?php endif; ?>
                 </div>
             </div>
 
             <div class="card border-0 shadow-sm radius-12">
                 <div class="card-header bg-transparent border-bottom p-24 d-flex flex-wrap justify-content-between align-items-center gap-3">
                     <div>
-                        <h6 class="mb-0 text-primary-light">Unggah & Kelola Dokumen Pembelajaran</h6>
+                        <h6 class="mb-0 text-primary-light d-flex align-items-center gap-2">
+                            <iconify-icon icon="solar:calendar-date-bold" class="text-primary-600"></iconify-icon>
+                            Dokumen Pertahun (3 Berkas Utama)
+                        </h6>
                         <span class="text-secondary-light text-xs mt-4 d-block">
-                            Berkas ini diupload otomatis ke <?php echo $is_central ? 'Google Drive Sekolah' : 'akun Google Drive Anda'; ?> dan dikelola bersama untuk pembelajaran tingkat <strong><?php echo html_escape($item->nama_tingkat . ' — ' . $item->nama_mapel) ?></strong>
+                            Program Tahunan (Prota), CP/ATP/Alokasi Waktu Terpadu, dan Kriteria Ketercapaian Tujuan Pembelajaran (KKTP).
                         </span>
                     </div>
                     <!-- Tombol Salin dari Tahun Lalu -->
@@ -218,318 +567,41 @@ $drive_disabled_msg = $is_central
                     <?php echo form_close(); ?>
                 </div>
                 <div class="card-body p-24">
-                    <style>
-                    .accordion-button::after {
-                        display: none !important;
-                    }
-                    .accordion-button {
-                        padding-inline-end: 16px !important;
-                    }
-                    </style>
-                    <!-- Desktop Table View -->
-                    <div class="table-responsive d-none d-md-block">
-                        <table class="table bordered-table align-middle">
-                            <thead>
-                                <tr>
-                                    <th width="40" class="text-center">No</th>
-                                    <th width="280">Nama Dokumen / Perangkat</th>
-                                    <th width="150" class="text-center">Status</th>
-                                    <th>File & Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php
-                                $files_config = [
-                                    'file_cp'        => ['label' => '1. Capaian Pembelajaran (CP)',              'key' => 'cp',        'accept' => '.docx,.xlsx',                                                          'hint' => 'DOCX / XLSX saja'],
-                                    'file_tp'        => ['label' => '2. Tujuan Pembelajaran (TP)',               'key' => 'tp',        'accept' => '.docx,.xlsx',                                                          'hint' => 'DOCX / XLSX saja'],
-                                    'file_atp'       => ['label' => '3. Alur Tujuan Pembelajaran (ATP)',         'key' => 'atp',       'accept' => '.docx,.xlsx',                                                          'hint' => 'DOCX / XLSX saja'],
-                                    'file_kktp'      => ['label' => '4. Kriteria Ketercapaian Tujuan Pembelajaran (KKTP)', 'key' => 'kktp', 'accept' => '.docx,.xlsx',                                                      'hint' => 'DOCX / XLSX saja'],
-                                    'file_kisi_sts'  => ['label' => '5. Kisi-kisi Asesmen Tengah Semester (ATS)', 'key' => 'kisi_sts', 'accept' => '.docx,.xlsx',                                                          'hint' => 'DOCX / XLSX saja'],
-                                    'file_soal_sts'  => ['label' => '6. Soal Asesmen Tengah Semester (ATS)',    'key' => 'soal_sts',  'accept' => '.docx,.xlsx',                                                          'hint' => 'DOCX / XLSX saja'],
-                                    'file_kisi_sas'  => ['label' => '7. Kisi-kisi Asesmen Akhir Semester (AAS)', 'key' => 'kisi_sas',  'accept' => '.docx,.xlsx',                                                          'hint' => 'DOCX / XLSX saja'],
-                                    'file_soal_sas'  => ['label' => '8. Soal Asesmen Akhir Semester (AAS)',     'key' => 'soal_sas',  'accept' => '.docx,.xlsx',                                                          'hint' => 'DOCX / XLSX saja'],
-                                ];
-                                $no = 1;
-                                foreach ($files_config as $field => $cfg):
-                                    $uploaded_file = $perangkat ? $perangkat->$field : null;
-                                ?>
-                                    <tr>
-                                        <td class="text-center fw-semibold"><?php echo $no++ ?></td>
-                                        <td>
-                                            <span class="fw-semibold text-primary-light d-block"><?php echo $cfg['label'] ?></span>
-                                            <span class="text-muted text-xs"><?php echo $cfg['hint'] ?></span>
-                                        </td>
-                                        <td class="text-center">
-                                            <?php if ($uploaded_file): ?>
-                                                <span class="badge bg-success-focus text-success-main px-12 py-6 radius-4">Sudah Upload</span>
-                                            <?php else: ?>
-                                                <span class="badge bg-warning-focus text-warning-main px-12 py-6 radius-4">Belum Ada</span>
-                                            <?php endif; ?>
-                                        </td>
-                                        <td>
-                                            <?php if ($uploaded_file): ?>
-                                                <div class="d-flex align-items-center gap-8">
-                                                    <?php
-                                                    $key_drive = $cfg['key'] . '_drive_file_id';
-                                                    $drive_file_id = $perangkat ? $perangkat->$key_drive : null;
-                                                    if ($drive_file_id):
-                                                    ?>
-                                                        <button type="button"
-                                                            class="btn btn-sm btn-info-100 text-info-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1 btn-preview-doc"
-                                                            data-drive-id="<?php echo html_escape($drive_file_id) ?>"
-                                                            data-title="<?php echo html_escape($cfg['label']) ?>">
-                                                            <iconify-icon icon="lucide:eye"></iconify-icon> Lihat (Preview)
-                                                        </button>
-                                                    <?php endif; ?>
-
-                                                    <a href="<?php echo $unduh_berkas_url . '/' . $cfg['key'] ?>"
-                                                        class="btn btn-sm btn-secondary-100 text-secondary-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1">
-                                                        <iconify-icon icon="lucide:download"></iconify-icon> Unduh
-                                                    </a>
-
-                                                    <?php if ($drive_file_id):
-                                                        // Build dynamic edit link
-                                                        $is_xlsx = (strpos($uploaded_file, '.xlsx') !== false);
-                                                        $editor_base = $is_xlsx ? 'https://docs.google.com/spreadsheets/d/' : 'https://docs.google.com/document/d/';
-                                                        $drive_url = $editor_base . html_escape($drive_file_id) . '/edit';
-                                                    ?>
-                                                        <a href="<?php echo $drive_url ?>"
-                                                            target="_blank"
-                                                            class="btn btn-sm btn-success-100 text-success-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1">
-                                                            <iconify-icon icon="logos:google-drive" class="align-middle"></iconify-icon> Edit Online
-                                                        </a>
-                                                    <?php endif; ?>
-
-                                                    <?php if ($field === 'file_cp'): ?>
-                                                        <a href="<?php echo isset($ekstrak_materi_cp_url) ? $ekstrak_materi_cp_url : '#'; ?>"
-                                                            onclick="return confirm('Sistem akan mengekstrak daftar materi pokok dari tabel CP dan memasukkannya ke tabel Modul Ajar sebagai list materi draft (tanpa meng-generate dokumennya). Lanjutkan?')"
-                                                            class="btn btn-sm btn-primary-600 text-white radius-8 px-12 py-8 d-inline-flex align-items-center gap-1"
-                                                            title="Ekstrak materi pokok dari tabel CP ke daftar Modul Ajar">
-                                                            <iconify-icon icon="solar:magic-stick-3-bold"></iconify-icon> Ekstrak Materi ke Modul Ajar
-                                                        </a>
-                                                    <?php endif; ?>
-
-                                                    <a href="<?php echo $hapus_berkas_url . '/' . $cfg['key'] ?>"
-                                                        onclick="return confirm('Hapus berkas ini? Rombel lain yang sama tingkat & mapelnya juga tidak bisa mengaksesnya.')"
-                                                        class="btn btn-sm btn-danger-100 text-danger-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1">
-                                                        <iconify-icon icon="lucide:trash-2"></iconify-icon> Hapus & Upload Ulang
-                                                    </a>
-                                                </div>
-                                            <?php else: ?>
-                                                 <?php 
-                                                 // Determine sequential generation access
-                                                 $seq_order = ['file_cp', 'file_tp', 'file_atp', 'file_kktp', 'file_kisi_sts', 'file_soal_sts', 'file_kisi_sas', 'file_soal_sas'];
-                                                 $current_idx = array_search($field, $seq_order);
-                                                 $can_generate_ai = true;
-                                                 $prev_label = '';
-                                                 
-                                                 if ($current_idx > 0) {
-                                                     $prev_field = $seq_order[$current_idx - 1];
-                                                     $prev_uploaded = $perangkat ? $perangkat->$prev_field : null;
-                                                     if (!$prev_uploaded) {
-                                                         $can_generate_ai = false;
-                                                         // Find label of previous field
-                                                         foreach ($files_config as $f_k => $cfg_item) {
-                                                             if ($f_k === $prev_field) {
-                                                                 $prev_label = $cfg_item['label'];
-                                                                 break;
-                                                             }
-                                                         }
-                                                     }
-                                                 }
-                                                 ?>
-                                                 <div class="d-flex flex-column gap-2">
-                                                     <?php echo form_open_multipart($save_berkas_url, ['class' => 'd-flex align-items-center gap-8']); ?>
-                                                     <input type="hidden" name="single_field" value="<?php echo $field ?>">
-                                                     <input type="file" name="<?php echo $field ?>" required class="form-control radius-8 form-control-sm w-auto scan-enabled" accept="<?php echo $cfg['accept'] ?>" <?php echo !$is_google_connected ? 'disabled' : ''; ?>>
-                                                     <button type="submit" class="btn btn-sm btn-primary-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1" <?php echo !$is_google_connected ? 'disabled title="Akun Google Drive belum terhubung / sesi habis"' : ''; ?>>
-                                                         <iconify-icon icon="lucide:upload-cloud"></iconify-icon> Upload
-                                                     </button>
-                                                     <?php echo form_close(); ?>
-
-                                                     <div class="d-flex align-items-center gap-8">
-                                                         <?php if (!$is_google_connected): ?>
-                                                             <button type="button" 
-                                                                 disabled 
-                                                                 title="Google Drive belum terhubung atau sesi telah kedaluwarsa"
-                                                                 class="btn btn-sm btn-light text-muted radius-8 px-12 py-8 d-inline-flex align-items-center gap-1">
-                                                                 <iconify-icon icon="solar:lock-bold" class="text-xs"></iconify-icon>
-                                                                 Generate via AI (Drive Terkunci)
-                                                             </button>
-                                                         <?php elseif ($can_generate_ai): ?>
-                                                             <button type="button" 
-                                                                 data-field="<?php echo html_escape($field) ?>"
-                                                                 data-label="<?php echo html_escape($cfg['label']) ?>"
-                                                                 data-bs-toggle="modal"
-                                                                 data-bs-target="#modalAiGenerateConfig"
-                                                                 class="btn btn-sm btn-success-100 text-success-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1 btn-trigger-ai-modal">
-                                                                 <iconify-icon icon="logos:google-gemini" class="align-middle"></iconify-icon>
-                                                                 Generate via AI
-                                                             </button>
-                                                         <?php else: ?>
-                                                             <button type="button" 
-                                                                 disabled 
-                                                                 title="Silakan upload/generate <?php echo html_escape($prev_label) ?> terlebih dahulu"
-                                                                 class="btn btn-sm btn-light text-muted radius-8 px-12 py-8 d-inline-flex align-items-center gap-1">
-                                                                 <iconify-icon icon="lucide:lock-keyhole" class="text-xs"></iconify-icon>
-                                                                 Generate via AI (Terkunci)
-                                                             </button>
-                                                             <span class="text-xs text-danger fst-italic">Terkunci! Butuh <?php echo html_escape(preg_replace('/^\d+\.\s+/', '', $prev_label)) ?></span>
-                                                         <?php endif; ?>
-                                                     </div>
-                                                 </div>
-                                            <?php endif; ?>
-                                        </td>
-                                    </tr>
-                                <?php endforeach; ?>
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <!-- Mobile Accordion View -->
-                    <div class="accordion d-block d-md-none" id="accordionBerkasPerangkat">
-                        <?php
-                        $m_no = 1;
-                        foreach ($files_config as $field => $cfg):
-                            $uploaded_file = $perangkat ? $perangkat->$field : null;
-                        ?>
-                            <div class="accordion-item border radius-12 mb-12 shadow-xs overflow-hidden">
-                                <h2 class="accordion-header" id="headingBerkas<?php echo $cfg['key'] ?>">
-                                    <button class="accordion-button <?php echo ($m_no === 1) ? '' : 'collapsed'; ?> bg-base text-primary-light px-16 py-12" 
-                                            type="button" 
-                                            data-bs-toggle="collapse" 
-                                            data-bs-target="#collapseBerkas<?php echo $cfg['key'] ?>" 
-                                            aria-expanded="<?php echo ($m_no === 1) ? 'true' : 'false'; ?>" 
-                                            aria-controls="collapseBerkas<?php echo $cfg['key'] ?>">
-                                        <div class="w-100 me-2 d-flex align-items-center justify-content-between gap-2">
-                                            <div>
-                                                <span class="fw-bold text-primary-900 text-sm"><?php echo html_escape($cfg['label']) ?></span>
-                                            </div>
-                                            <div>
-                                                <?php if ($uploaded_file): ?>
-                                                    <span class="badge bg-success-focus text-success-main px-8 py-3 radius-4 text-xs">Sudah Upload</span>
-                                                <?php else: ?>
-                                                    <span class="badge bg-warning-focus text-warning-main px-8 py-3 radius-4 text-xs">Belum Ada</span>
-                                                <?php endif; ?>
-                                            </div>
-                                        </div>
-                                    </button>
-                                </h2>
-                                <div id="collapseBerkas<?php echo $cfg['key'] ?>" 
-                                     class="accordion-collapse collapse <?php echo ($m_no === 1) ? 'show' : ''; ?>" 
-                                     aria-labelledby="headingBerkas<?php echo $cfg['key'] ?>" 
-                                     data-bs-parent="#accordionBerkasPerangkat">
-                                    <div class="accordion-body bg-neutral-50 p-16">
-                                        <span class="text-muted text-xs d-block mb-12"><?php echo $cfg['hint'] ?></span>
-                                        <?php if ($uploaded_file): ?>
-                                            <div class="d-flex flex-column gap-2">
-                                                <?php
-                                                $key_drive = $cfg['key'] . '_drive_file_id';
-                                                $drive_file_id = $perangkat ? $perangkat->$key_drive : null;
-                                                if ($drive_file_id):
-                                                ?>
-                                                    <button type="button"
-                                                        class="btn btn-sm btn-info-100 text-info-600 radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 btn-preview-doc w-100"
-                                                        data-drive-id="<?php echo html_escape($drive_file_id) ?>"
-                                                        data-title="<?php echo html_escape($cfg['label']) ?>">
-                                                        <iconify-icon icon="lucide:eye"></iconify-icon> Lihat (Preview)
-                                                    </button>
-                                                <?php endif; ?>
-
-                                                <a href="<?php echo $unduh_berkas_url . '/' . $cfg['key'] ?>"
-                                                    class="btn btn-sm btn-secondary-100 text-secondary-600 radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 w-100">
-                                                    <iconify-icon icon="lucide:download"></iconify-icon> Unduh
-                                                </a>
-
-                                                <?php if ($drive_file_id):
-                                                    $is_xlsx = (strpos($uploaded_file, '.xlsx') !== false);
-                                                    $editor_base = $is_xlsx ? 'https://docs.google.com/spreadsheets/d/' : 'https://docs.google.com/document/d/';
-                                                    $drive_url = $editor_base . html_escape($drive_file_id) . '/edit';
-                                                ?>
-                                                    <a href="<?php echo $drive_url ?>"
-                                                        target="_blank"
-                                                        class="btn btn-sm btn-success-100 text-success-600 radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 w-100">
-                                                        <iconify-icon icon="logos:google-drive" class="align-middle"></iconify-icon> Edit Online
-                                                    </a>
-                                                <?php endif; ?>
-
-                                                <a href="<?php echo $hapus_berkas_url . '/' . $cfg['key'] ?>"
-                                                    onclick="return confirm('Hapus berkas ini? Rombel lain yang sama tingkat & mapelnya juga tidak bisa mengaksesnya.')"
-                                                    class="btn btn-sm btn-danger-100 text-danger-600 radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 w-100">
-                                                    <iconify-icon icon="lucide:trash-2"></iconify-icon> Hapus & Upload Ulang
-                                                </a>
-                                            </div>
-                                        <?php else: ?>
-                                            <?php 
-                                            $seq_order = ['file_cp', 'file_tp', 'file_atp', 'file_kktp', 'file_kisi_sts', 'file_soal_sts', 'file_kisi_sas', 'file_soal_sas'];
-                                            $current_idx = array_search($field, $seq_order);
-                                            $can_generate_ai = true;
-                                            $prev_label = '';
-                                            
-                                            if ($current_idx > 0) {
-                                                $prev_field = $seq_order[$current_idx - 1];
-                                                $prev_uploaded = $perangkat ? $perangkat->$prev_field : null;
-                                                if (!$prev_uploaded) {
-                                                    $can_generate_ai = false;
-                                                    foreach ($files_config as $f_k => $cfg_item) {
-                                                        if ($f_k === $prev_field) {
-                                                            $prev_label = $cfg_item['label'];
-                                                            break;
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                            ?>
-
-                                            <div class="d-flex flex-column gap-2">
-                                                <?php echo form_open_multipart($save_berkas_url, ['class' => 'd-flex flex-column gap-2']); ?>
-                                                <input type="hidden" name="single_field" value="<?php echo $field ?>">
-                                                <input type="file" name="<?php echo $field ?>" required class="form-control radius-8 form-control-sm w-100 scan-enabled" accept="<?php echo $cfg['accept'] ?>" <?php echo !$is_google_connected ? 'disabled' : ''; ?>>
-                                                <button type="submit" class="btn btn-sm btn-primary-600 radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 w-100" <?php echo !$is_google_connected ? 'disabled title="Akun Google Drive belum terhubung / sesi habis"' : ''; ?>>
-                                                    <iconify-icon icon="lucide:upload-cloud"></iconify-icon> Upload
-                                                </button>
-                                                <?php echo form_close(); ?>
-
-                                                <div class="mt-2">
-                                                    <?php if (!$is_google_connected): ?>
-                                                        <button type="button" 
-                                                            disabled 
-                                                            title="Google Drive belum terhubung atau sesi telah kedaluwarsa"
-                                                            class="btn btn-sm btn-light text-muted radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 w-100">
-                                                            <iconify-icon icon="solar:lock-bold" class="text-xs"></iconify-icon>
-                                                            Generate via AI (Drive Terkunci)
-                                                        </button>
-                                                    <?php elseif ($can_generate_ai): ?>
-                                                        <button type="button" 
-                                                            data-field="<?php echo html_escape($field) ?>"
-                                                            data-label="<?php echo html_escape($cfg['label']) ?>"
-                                                            data-bs-toggle="modal"
-                                                            data-bs-target="#modalAiGenerateConfig"
-                                                            class="btn btn-sm btn-success-100 text-success-600 radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 w-100 btn-trigger-ai-modal">
-                                                            <iconify-icon icon="logos:google-gemini" class="align-middle"></iconify-icon>
-                                                            Generate via AI
-                                                        </button>
-                                                    <?php else: ?>
-                                                        <button type="button" 
-                                                            disabled 
-                                                            title="Silakan upload/generate <?php echo html_escape($prev_label) ?> terlebih dahulu"
-                                                            class="btn btn-sm btn-light text-muted radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 w-100">
-                                                            <iconify-icon icon="lucide:lock-keyhole" class="text-xs"></iconify-icon>
-                                                            Generate via AI (Terkunci)
-                                                        </button>
-                                                        <span class="text-xs text-danger fst-italic mt-1 d-block text-center">Terkunci! Butuh <?php echo html_escape(preg_replace('/^\d+\.\s+/', '', $prev_label)) ?></span>
-                                                    <?php endif; ?>
-                                                </div>
-                                            </div>
-                                        <?php endif; ?>
-                                    </div>
-                                </div>
-                            </div>
-                        <?php $m_no++; endforeach; ?>
-                    </div>
+                    <?php $render_berkas_section($files_tahunan, 'tahunan', $perangkat, $is_google_connected, $unduh_berkas_url, $hapus_berkas_url, $save_berkas_url, $ekstrak_materi_cp_url); ?>
                 </div>
             </div>
-    </div><!-- /tab-berkas -->
+        </div><!-- /tab-tahunan -->
+
+        <!-- ============================================================ -->
+        <!-- TAB 2: Dokumen Persemester (Semesteran)                       -->
+        <!-- ============================================================ -->
+        <div class="tab-pane fade" id="tab-semesteran" role="tabpanel">
+
+            <!-- Info: berkas khusus semester aktif -->
+            <div class="alert bg-info-50 text-info-900 border border-info-200 radius-12 p-16 d-flex align-items-start gap-12 mb-24">
+                <iconify-icon icon="solar:notes-bold" class="icon text-xl flex-shrink-0 mt-1 text-info-600"></iconify-icon>
+                <div class="text-sm">
+                    <strong>Dokumen Persemester:</strong> Berkas di bawah ini disusun khusus untuk <strong>Semester <?php echo html_escape($item->semester) ?></strong> Tahun Pelajaran <strong><?php echo html_escape($item->tahun_pelajaran) ?></strong> pada tingkat <strong class="text-info-main"><?php echo html_escape($item->nama_tingkat) ?></strong> mata pelajaran <strong class="text-info-main"><?php echo html_escape($item->nama_mapel) ?></strong>.
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm radius-12">
+                <div class="card-header bg-transparent border-bottom p-24 d-flex flex-wrap justify-content-between align-items-center gap-3">
+                    <div>
+                        <h6 class="mb-0 text-primary-light d-flex align-items-center gap-2">
+                            <iconify-icon icon="solar:notes-bold" class="text-info-600"></iconify-icon>
+                            Dokumen Persemester (6 Berkas Evaluasi & Promes)
+                        </h6>
+                        <span class="text-secondary-light text-xs mt-4 d-block">
+                            Program Semester (Promes), Kisi & Soal Asesmen Tengah Semester (ATS), Kisi & Soal Asesmen Akhir Semester (AAS / PSAS), dan Program Evaluasi, Remedial/Pengayaan.
+                        </span>
+                    </div>
+                </div>
+                <div class="card-body p-24">
+                    <?php $render_berkas_section($files_semesteran, 'semesteran', $perangkat, $is_google_connected, $unduh_berkas_url, $hapus_berkas_url, $save_berkas_url, $ekstrak_materi_cp_url); ?>
+                </div>
+            </div>
+        </div><!-- /tab-semesteran -->
     <!-- ============================================================ -->
     <!-- TAB 2: Modul Ajar / RPP (Multifile & AI Generator)           -->
     <!-- ============================================================ -->
@@ -1334,17 +1406,22 @@ $drive_disabled_msg = $is_central
                     </div>
                 </div>
 
-                <!-- Bagian 1: Prompt Default Sistem (Read-Only) -->
+                <!-- Bagian 1: Keterangan Format Dokumen Otomatis -->
                 <div class="mb-20">
                     <div class="d-flex align-items-center justify-content-between mb-8">
                         <label class="form-label text-xs fw-bold text-secondary-light mb-0 d-inline-flex align-items-center gap-1">
                             <iconify-icon icon="solar:document-text-bold" class="text-primary-600 text-sm"></iconify-icon>
-                            Prompt Default Sistem (Standar Kurikulum Nasional)
+                            Format Dokumen yang Akan Dibuat
                         </label>
-                        <span class="badge bg-neutral-200 text-secondary-light text-xs radius-4 px-6 py-2">Otomatis Aplikasi</span>
+                        <span class="badge bg-primary-50 text-primary-700 border border-primary-200 text-xs radius-4 px-6 py-2">Standar Kurikulum</span>
                     </div>
-                    <textarea id="ai-default-prompt" class="form-control radius-8 text-xs bg-light font-monospace" rows="5" readonly style="resize: vertical; font-size: 11.5px; line-height: 1.5; color: #374151;"></textarea>
-                    <span class="text-xs text-muted mt-4 d-block">Prompt standar yang otomatis disiapkan sistem sesuai ketentuan kurikulum nasional.</span>
+                    <div class="p-16 radius-8 bg-neutral-50 border border-neutral-200 text-xs text-neutral-800 d-flex align-items-start gap-12" style="line-height: 1.6;">
+                        <iconify-icon icon="solar:info-circle-bold" class="text-primary-600 text-lg flex-shrink-0 mt-1"></iconify-icon>
+                        <div id="ai-keterangan-text" class="fw-medium">
+                            AI akan membuatkan anda dokumen Program Tahunan dengan format mulai dari Identitas Sekolah & Guru, Tabel Distribusi Alokasi Waktu: Bab/Materi Pokok, Capaian Pembelajaran, Alokasi JP, dan Keterangan Pertemuan.
+                        </div>
+                    </div>
+                    <textarea id="ai-default-prompt" class="d-none" readonly></textarea>
                 </div>
 
                 <!-- Bagian 2: Prompt Tambahan / Kustom dari Pengguna -->
@@ -1403,7 +1480,19 @@ $drive_disabled_msg = $is_central
         const urlParams = new URLSearchParams(window.location.search);
         const activeTab = urlParams.get('tab');
         const hashTab = window.location.hash;
-        if (activeTab === 'agenda') {
+        if (activeTab === 'semesteran' || hashTab === '#tab-semesteran') {
+            const el = document.querySelector('#semesteran-tab');
+            if (el) {
+                const semesteranTabBtn = new bootstrap.Tab(el);
+                semesteranTabBtn.show();
+            }
+        } else if (activeTab === 'tahunan' || hashTab === '#tab-tahunan' || activeTab === 'berkas' || hashTab === '#tab-berkas') {
+            const el = document.querySelector('#berkas-tab');
+            if (el) {
+                const tahunanTabBtn = new bootstrap.Tab(el);
+                tahunanTabBtn.show();
+            }
+        } else if (activeTab === 'agenda') {
             const el = document.querySelector('#agenda-tab');
             if (el) {
                 const agendaTabBtn = new bootstrap.Tab(el);
@@ -1725,7 +1814,15 @@ $drive_disabled_msg = $is_central
         var lembagaName = <?php echo json_encode(isset($item->nama_lembaga) ? $item->nama_lembaga : 'Satuan Pendidikan'); ?>;
 
         function getPromptDefaultByField(field) {
-            if (field === 'file_cp') {
+            if (field === 'file_prota') {
+                return "Anda adalah pakar kurikulum dan pendidik di Indonesia. Buatlah draft dokumen resmi 'Program Tahunan (Prota)' Kurikulum Merdeka yang mendalam dan komprehensif untuk mata pelajaran '" + subjectName + "', tingkat kelas '" + classLevel + "', tahun pelajaran '" + semesterName + "', dengan acuan '" + kurikulumName + "'.\n\nKHUSUS UNTUK PROGRAM TAHUNAN (PROTA), pastikan dokumen memuat struktur standar:\n1. Judul: PROGRAM TAHUNAN (PROTA) KURIKULUM MERDEKA\n2. Identitas: Satuan Pendidikan: " + lembagaName + ", Mata Pelajaran: " + subjectName + ", Fase/Kelas: " + classLevel + "\n3. Rasional dan Capaian Pembelajaran Fase\n4. Tabel Distribusi Alokasi Waktu Tahunan: Kolom No, Elemen / Bab Pokok Bahasan, Alur Tujuan Pembelajaran (ATP), Alokasi Waktu (JP) Semester Ganjil, Alokasi Waktu (JP) Semester Genap, Keterangan\n5. Rekapitulasi Total JP Efektif Tahunan & Jam Cadangan.\n\nDesainlah isian dokumen dengan format HTML terstruktur rapi. Gunakan kata 'murid' sebagai pengganti 'peserta didik'.";
+            } else if (field === 'file_cp_atp') {
+                return "Anda adalah pakar kurikulum dan pendidik di Indonesia. Buatlah draft dokumen resmi 'Capaian Pembelajaran (CP), Alur Tujuan Pembelajaran (ATP) & Alokasi Waktu Terpadu' (1 dokumen utuh) untuk mata pelajaran '" + subjectName + "', tingkat kelas '" + classLevel + "', semester '" + semesterName + "', dengan acuan '" + kurikulumName + "'.\n\nKHUSUS UNTUK DOKUMEN TERPADU CP, ATP & ALOKASI WAKTU, pastikan memuat struktur:\nA. Rasional dan Karakteristik Mata Pelajaran\nB. Capaian Pembelajaran Fase & Elemen Terkait (Tabel Elemen dan Deskripsi CP)\nC. Rumusan Tujuan Pembelajaran (TP) per Elemen dan Bab Materi Pokok\nD. Alur Tujuan Pembelajaran (ATP) Lengkap dengan Alokasi Waktu (JP) per Semester (Ganjil & Genap) serta Profil Pelajar Pancasila\nE. Glosarium dan Sumber Pembelajaran Utama.\n\nDesainlah isian dokumen dengan format HTML rapi dan tabel yang jelas. Gunakan kata 'murid' sebagai pengganti 'peserta didik'.";
+            } else if (field === 'file_promes') {
+                return "Anda adalah pakar kurikulum dan pendidik di Indonesia. Buatlah draft dokumen resmi 'Program Semester (Promes)' Kurikulum Merdeka untuk mata pelajaran '" + subjectName + "', tingkat kelas '" + classLevel + "', semester '" + semesterName + "', acuan '" + kurikulumName + "'.\n\nKHUSUS UNTUK PROGRAM SEMESTER (PROMES), pastikan memuat matriks mingguan:\n1. Judul: PROGRAM SEMESTER (PROMES) KURIKULUM MERDEKA\n2. Identitas: Satuan Pendidikan: " + lembagaName + ", Mapel: " + subjectName + ", Kelas/Semester: " + classLevel + " / " + semesterName + "\n3. Tabel Matriks Program Semester: Kolom No, Elemen/Bab Materi Pokok, Tujuan Pembelajaran (TP), Alokasi Waktu (JP), dan kolom-kolom distribusi minggu efektif untuk 6 bulan semester ini beserta tanda JP dan alokasi agenda evaluasi (ATS, AAS, Libur Semester).\n4. Total Jam Pelajaran Semester.\n\nDesainlah dokumen dengan HTML tabel terstruktur rapi. Gunakan kata 'murid' sebagai pengganti 'peserta didik'.";
+            } else if (field === 'file_remedial') {
+                return "Anda adalah pakar asesmen dan bimbingan pembelajaran di Indonesia. Buatlah draft dokumen resmi 'Program Evaluasi, Remedial & Pengayaan' untuk mata pelajaran '" + subjectName + "', tingkat kelas '" + classLevel + "', semester '" + semesterName + "', acuan '" + kurikulumName + "'.\n\nKHUSUS PROGRAM EVALUASI, REMEDIAL & PENGAYAAN, pastikan dokumen memuat:\nA. Landasan dan Pendekatan Tindak Lanjut Asesmen Murid\nB. Tabel Program Remedial (Kolom: No, Nama Murid, Indikator/TP Belum Tuntas, Bentuk Bimbingan Remedial, Nomor Soal/Tugas Remedial, Nilai Awal, Nilai Akhir, Keterangan Tuntas)\nC. Tabel Program Pengayaan (Kolom: No, Nama Murid, Indikator/TP yang Dilampaui, Bentuk Pengayaan/Proyek Pendalaman, Hasil Evaluasi)\nD. Catatan Refleksi & Rekomendasi Guru Pengampu.\n\nDesainlah dokumen dengan format HTML terstruktur rapi. Gunakan kata 'murid' sebagai pengganti 'peserta didik'.";
+            } else if (field === 'file_cp') {
                 return "Anda adalah pakar kurikulum dan pendidik di Indonesia. Buatlah draft dokumen resmi 'Capaian Pembelajaran (CP)' yang mendalam dan komprehensif untuk mata pelajaran '" + subjectName + "', tingkat kelas '" + classLevel + "', semester '" + semesterName + "', dengan acuan '" + kurikulumName + "'.\n\nKHUSUS UNTUK CAPAIAN PEMBELAJARAN (CP), pastikan dokumen memuat struktur dan urutan judul persis seperti berikut (jangan ada yang terlewat):\nA. Rasional Mata Pelajaran\nB. Tujuan Mata Pelajaran\nC. Karakteristik Mata Pelajaran (harus memuat penjelasan dan tabel yang berisi kolom Elemen dan Deskripsinya)\nD. Capaian Pembelajaran (harus memuat tabel yang berisi kolom Elemen dan Capaian Pembelajaran)\n\nDesainlah isian dokumen tersebut dengan format HTML terstruktur rapi menggunakan heading (h1, h2, h3), list (ul, ol), dan tabel yang menarik untuk dibaca. PENTING: Gunakan kata 'murid' sebagai pengganti istilah 'peserta didik'.";
             } else if (field === 'file_tp') {
                 return "Anda adalah pakar kurikulum dan pendidik di Indonesia. Buatlah draft dokumen resmi 'Tujuan Pembelajaran (TP)' yang mendalam dan komprehensif untuk mata pelajaran '" + subjectName + "', tingkat kelas '" + classLevel + "', semester '" + semesterName + "', dengan acuan '" + kurikulumName + "'. Selaraskan dengan dokumen CP yang telah dibuat.\n\nKHUSUS UNTUK TUJUAN PEMBELAJARAN (TP), pastikan dokumen memuat struktur dan urutan judul persis seperti berikut (jangan ada yang terlewat):\nA. Rasional dan Acuan Perumusan Tujuan Pembelajaran\nB. Capaian Pembelajaran (CP) Fase Terkait Berdasarkan Elemen\nC. Tabel Pemetaan Capaian Pembelajaran ke Tujuan Pembelajaran (harus memuat tabel yang berisi kolom: No, Elemen, Capaian Pembelajaran, Lingkup Materi / Pokok Bahasan, Kompetensi, Rumusan Tujuan Pembelajaran (TP), dan Alokasi Waktu / Pertemuan)\nD. Target Profil Pelajar Pancasila / Karakter Murid\nE. Catatan dan Rekomendasi Pelaksanaan Pembelajaran\n\nDesainlah isian dokumen tersebut dengan format HTML terstruktur rapi. PENTING: Gunakan kata 'murid' sebagai pengganti istilah 'peserta didik'.";
@@ -1755,6 +1852,39 @@ $drive_disabled_msg = $is_central
             return "Anda adalah pakar kurikulum dan pendidik di Indonesia. Buatlah draft dokumen pembelajaran resmi yang mendalam dan komprehensif untuk mata pelajaran '" + subjectName + "', tingkat kelas '" + classLevel + "', semester '" + semesterName + "'. Gunakan kata 'murid' sebagai pengganti istilah 'peserta didik'.";
         }
 
+        function getKeteranganFormatByField(field, label) {
+            if (field === 'file_prota') {
+                return "AI akan membuatkan anda dokumen Program Tahunan dengan format mulai dari Identitas Sekolah & Guru, Tabel Distribusi Alokasi Waktu: Bab/Materi Pokok, Capaian Pembelajaran, Alokasi JP, dan Keterangan Pertemuan.";
+            } else if (field === 'file_cp_atp') {
+                return "AI akan membuatkan anda dokumen Capaian Pembelajaran (CP) & Alur Tujuan Pembelajaran (ATP) Terpadu dengan format mulai dari Identitas Sekolah & Guru, Karakteristik Mapel, Capaian Pembelajaran Fase, Rumusan Tujuan Pembelajaran (TP) per Bab, Alur Pembelajaran (ATP), Alokasi Waktu (JP) per Semester, dan Dimensi Profil Pelajar Pancasila.";
+            } else if (field === 'file_kktp') {
+                return "AI akan membuatkan anda dokumen Kriteria Ketercapaian Tujuan Pembelajaran (KKTP) dengan format mulai dari Identitas Sekolah & Guru, Pendekatan Interval Nilai Ketercapaian, Tabel Pemetaan TP & Indikator Ketercapaian, serta Rekomendasi Tindak Lanjut Remedial dan Pengayaan.";
+            } else if (field === 'file_promes') {
+                return "AI akan membuatkan anda dokumen Program Semester (Promes) dengan format mulai dari Identitas Sekolah & Guru, Matriks Distribusi Alokasi Waktu Mingguan per Bulan, Pemetaan Materi Pokok, Agenda Evaluasi (ATS & AAS), dan Total Alokasi Jam Pelajaran.";
+            } else if (field === 'file_kisi_sts') {
+                var bntk = $('#kisi-bentuk-soal').val() || 'Pilihan Ganda & Essai';
+                var wkt = $('#kisi-alokasi-waktu').val() || '90';
+                return "AI akan membuatkan anda dokumen Kisi-kisi Asesmen Tengah Semester (ATS) dengan format mulai dari Identitas Penilaian, Alokasi Waktu (" + wkt + " Menit), Bentuk Soal (" + bntk + "), Tabel Distribusi Indikator Soal dari paruh pertama materi semester, Level Kognitif, dan Bobot Penskoran.";
+            } else if (field === 'file_soal_sts') {
+                return "AI akan membuatkan anda lembar naskah Soal Ujian, Kunci Jawaban & Rubrik Penilaian ATS yang disusun selaras 100% dengan kisi-kisi, lengkap dengan butir soal Pilihan Ganda & Essai beserta pedoman penskoran.";
+            } else if (field === 'file_kisi_sas') {
+                var bntk = $('#kisi-bentuk-soal').val() || 'Pilihan Ganda & Essai';
+                var wkt = $('#kisi-alokasi-waktu').val() || '90';
+                return "AI akan membuatkan anda dokumen Kisi-kisi Asesmen Akhir Semester (AAS / PSAS) dengan format mulai dari Identitas Penilaian, Alokasi Waktu (" + wkt + " Menit), Bentuk Soal (" + bntk + "), Tabel Distribusi Indikator Soal mencakup seluruh materi semester secara proporsional, Level Kognitif, dan Bobot Penskoran.";
+            } else if (field === 'file_soal_sas') {
+                return "AI akan membuatkan anda lembar naskah Soal Ujian, Kunci Jawaban & Rubrik Penilaian AAS / PSAS yang disusun selaras 100% dengan kisi-kisi, lengkap dengan butir soal komprehensif seluruh materi semester beserta kunci jawaban dan pedoman penskoran.";
+            } else if (field === 'file_remedial') {
+                return "AI akan membuatkan anda dokumen Program Evaluasi, Remedial & Pengayaan dengan format mulai dari Identitas Guru & Kelas, Format Tabel Bimbingan Remedial Murid, Format Program Pengayaan / Pendalaman Materi, dan Lembar Refleksi Pembelajaran.";
+            } else if (field === 'file_cp') {
+                return "AI akan membuatkan anda dokumen Capaian Pembelajaran (CP) dengan format mulai dari Rasional, Tujuan, Karakteristik Mapel (Elemen & Deskripsi), dan Capaian Pembelajaran Fase per Elemen.";
+            } else if (field === 'file_tp') {
+                return "AI akan membuatkan anda dokumen Tujuan Pembelajaran (TP) dengan format mulai dari Rasional, CP Fase, Tabel Pemetaan Elemen ke Lingkup Materi, Kompetensi, Rumusan TP, Alokasi Waktu, dan Target Profil Pelajar Pancasila.";
+            } else if (field === 'file_atp') {
+                return "AI akan membuatkan anda dokumen Alur Tujuan Pembelajaran (ATP) dengan format mulai dari Rasional, Peta Konsep, Alur Urutan Pembelajaran, dan Contoh Matriks Semesteran.";
+            }
+            return "AI akan membuatkan anda dokumen " + (label || 'Pembelajaran') + " dengan susunan lengkap dan berstandar kurikulum nasional yang rapi dan siap digunakan.";
+        }
+
         $(document).on('click', '.btn-trigger-ai-modal', function(e) {
             var field = $(this).data('field') || $(this).attr('data-field');
             var label = $(this).data('label') || $(this).attr('data-label') || 'Dokumen';
@@ -1776,6 +1906,9 @@ $drive_disabled_msg = $is_central
                 $('#kisi-parameters-section').addClass('d-none');
             }
 
+            if (typeof getKeteranganFormatByField === 'function') {
+                $('#ai-keterangan-text').text(getKeteranganFormatByField(field, label));
+            }
             if (typeof getPromptDefaultByField === 'function') {
                 $('#ai-default-prompt').val(getPromptDefaultByField(field));
             }
@@ -1813,6 +1946,9 @@ $drive_disabled_msg = $is_central
                     } else {
                         $('#kisi-parameters-section').addClass('d-none');
                     }
+                    if (typeof getKeteranganFormatByField === 'function') {
+                        $('#ai-keterangan-text').text(getKeteranganFormatByField(field, label));
+                    }
                     if (typeof getPromptDefaultByField === 'function') {
                         $('#ai-default-prompt').val(getPromptDefaultByField(field));
                     }
@@ -1836,7 +1972,11 @@ $drive_disabled_msg = $is_central
                 $('#form-group-essai').show();
             }
             var curField = $('#ai-field-input').val();
+            var curLabel = $('#aiConfigDocLabel').text();
             if (curField === 'file_kisi_sts' || curField === 'file_kisi_sas') {
+                if (typeof getKeteranganFormatByField === 'function') {
+                    $('#ai-keterangan-text').text(getKeteranganFormatByField(curField, curLabel));
+                }
                 $('#ai-default-prompt').val(getPromptDefaultByField(curField));
             }
         });
@@ -1844,7 +1984,11 @@ $drive_disabled_msg = $is_central
         // Update default prompt real-time saat parameter kisi diubah
         $(document).on('input change', '#kisi-jumlah-pg, #kisi-jumlah-essai, #kisi-alokasi-waktu', function() {
             var curField = $('#ai-field-input').val();
+            var curLabel = $('#aiConfigDocLabel').text();
             if (curField === 'file_kisi_sts' || curField === 'file_kisi_sas') {
+                if (typeof getKeteranganFormatByField === 'function') {
+                    $('#ai-keterangan-text').text(getKeteranganFormatByField(curField, curLabel));
+                }
                 $('#ai-default-prompt').val(getPromptDefaultByField(curField));
             }
         });

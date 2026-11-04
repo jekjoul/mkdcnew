@@ -1065,6 +1065,18 @@ class Surat extends MY_Controller
             return;
         }
 
+        // Jika surat dibuat dari Permohonan Pemindahbukuan Payroll
+        if ($row->jenis_template === 'payroll_pemindahbukuan') {
+            $periode = $this->db->get_where('gaji_periode', ['id_surat_keluar' => $id])->row();
+            $this->flashSuccess('Surat Permohonan Pemindahbukuan dikelola melalui modul Penggajian.');
+            if ($periode) {
+                redirect('penggajian/periode_detail/' . $periode->id_periode);
+                return;
+            }
+            redirect('penggajian/periode');
+            return;
+        }
+
         // Jika surat memiliki id_template_surat dengan target_url
         if (!empty($row->id_template_surat)) {
             $tmpl = $this->db->get_where('surat_template', ['id_template_surat' => $row->id_template_surat])->row();
@@ -1559,6 +1571,10 @@ class Surat extends MY_Controller
 
             $this->db->where('id_surat_keluar', $id);
             $this->db->delete('surat_keluar');
+
+            $this->db->where('id_surat_keluar', $id)->update('gaji_periode', ['id_surat_keluar' => null, 'nomor_surat' => null]);
+            $this->db->where('id_surat_keluar', $id)->update('gaji_slip', ['id_surat_keluar' => null]);
+
             $this->flashSuccess('Surat keluar berhasil dihapus');
         }
         redirect('surat/keluar');
@@ -1652,6 +1668,15 @@ class Surat extends MY_Controller
             $slip = $this->db->get_where('gaji_slip', ['id_surat_keluar' => $surat->id_surat_keluar])->row();
             if ($slip) {
                 redirect('penggajian/slip_cetak/' . $slip->id_slip);
+                return;
+            }
+        }
+
+        // Jika surat adalah Permohonan Pemindahbukuan Payroll, redirect langsung ke cetak payroll
+        if ($surat->jenis_template === 'payroll_pemindahbukuan') {
+            $periode = $this->db->get_where('gaji_periode', ['id_surat_keluar' => $surat->id_surat_keluar])->row();
+            if ($periode) {
+                redirect('penggajian/cetak_payroll/' . $periode->id_periode);
                 return;
             }
         }

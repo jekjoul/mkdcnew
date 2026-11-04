@@ -82,6 +82,7 @@
                         </span>
                     </div>
                 </div>
+                <?php $is_final = in_array($periode->status, ['Final', 'Dibayarkan']); ?>
                 <div class="d-flex flex-wrap gap-2">
                     <button type="button" class="btn btn-success-600 text-white radius-8 px-14 py-8 d-flex align-items-center gap-2 fw-semibold shadow-sm" data-bs-toggle="modal" data-bs-target="#modalTunjanganKolektif">
                         <iconify-icon icon="solar:users-group-rounded-bold" class="text-lg"></iconify-icon> + Tunjangan Tambahan Kolektif
@@ -92,15 +93,27 @@
                     <button type="button" class="btn <?php echo ($periode->status === 'Draft') ? 'btn-warning-600 text-white shadow-sm' : 'btn-outline-warning'; ?> radius-8 px-14 py-8 d-flex align-items-center gap-2 fw-semibold" data-bs-toggle="modal" data-bs-target="#modalFinalisasiGaji">
                         <iconify-icon icon="<?php echo ($periode->status === 'Draft') ? 'solar:lock-bold' : 'solar:shield-check-bold'; ?>" class="text-lg"></iconify-icon> Finalisasi Periode Gaji
                     </button>
-                    <a href="<?php echo url('penggajian/cetak_payroll/' . $periode->id_periode); ?>" target="_blank" class="btn btn-warning-600 text-white radius-8 px-14 py-8 d-flex align-items-center gap-2 shadow-sm fw-semibold">
-                        <iconify-icon icon="solar:card-transfer-bold" class="text-lg"></iconify-icon> Cetak Payroll (Bank & Arsip)
-                    </a>
-                    <a href="<?php echo url('penggajian/slip_cetak_massal/' . $periode->id_periode); ?>" target="_blank" class="btn btn-secondary radius-8 px-14 py-8 d-flex align-items-center gap-2">
-                        <iconify-icon icon="solar:printer-bold" class="text-lg"></iconify-icon> Cetak Semua Slip
-                    </a>
-                    <a href="<?php echo url('penggajian/export_excel/' . $periode->id_periode); ?>" class="btn btn-success radius-8 px-14 py-8 d-flex align-items-center gap-2">
-                        <iconify-icon icon="solar:file-download-bold" class="text-lg"></iconify-icon> Export Excel (.xlsx)
-                    </a>
+                    <?php if ($is_final): ?>
+                        <a href="<?php echo url('penggajian/cetak_payroll/' . $periode->id_periode); ?>" target="_blank" class="btn btn-warning-600 text-white radius-8 px-14 py-8 d-flex align-items-center gap-2 shadow-sm fw-semibold">
+                            <iconify-icon icon="solar:card-transfer-bold" class="text-lg"></iconify-icon> Cetak Payroll (Bank & Arsip)
+                        </a>
+                        <a href="<?php echo url('penggajian/slip_cetak_massal/' . $periode->id_periode); ?>" target="_blank" class="btn btn-secondary radius-8 px-14 py-8 d-flex align-items-center gap-2">
+                            <iconify-icon icon="solar:printer-bold" class="text-lg"></iconify-icon> Cetak Semua Slip
+                        </a>
+                        <a href="<?php echo url('penggajian/export_excel/' . $periode->id_periode); ?>" class="btn btn-success radius-8 px-14 py-8 d-flex align-items-center gap-2">
+                            <iconify-icon icon="solar:file-download-bold" class="text-lg"></iconify-icon> Export Excel (.xlsx)
+                        </a>
+                    <?php else: ?>
+                        <button type="button" class="btn btn-outline-secondary radius-8 px-14 py-8 d-flex align-items-center gap-2 opacity-60" disabled title="Periode belum difinalisasi. Silakan finalisasi periode gaji terlebih dahulu untuk mencetak payroll.">
+                            <iconify-icon icon="solar:lock-bold" class="text-lg"></iconify-icon> Cetak Payroll (Terkunci)
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary radius-8 px-14 py-8 d-flex align-items-center gap-2 opacity-60" disabled title="Periode belum difinalisasi. Silakan finalisasi periode gaji terlebih dahulu untuk mencetak slip.">
+                            <iconify-icon icon="solar:lock-bold" class="text-lg"></iconify-icon> Cetak Semua Slip (Terkunci)
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary radius-8 px-14 py-8 d-flex align-items-center gap-2 opacity-60" disabled title="Periode belum difinalisasi. Silakan finalisasi periode gaji terlebih dahulu untuk mengunduh rekap.">
+                            <iconify-icon icon="solar:lock-bold" class="text-lg"></iconify-icon> Export Excel (Terkunci)
+                        </button>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>
@@ -176,9 +189,15 @@
                                         <button type="button" class="btn btn-sm btn-primary-600 text-white radius-8 px-12 py-6 d-flex align-items-center gap-1 shadow-sm" title="Lihat Rincian Seluruh Sumber Gaji & Kelola Tunjangan Tambahan" onclick="openDetailModal(<?php echo $s->id_slip; ?>)">
                                             <iconify-icon icon="solar:eye-bold" class="text-sm"></iconify-icon> Rincian
                                         </button>
-                                        <a href="<?php echo url('penggajian/slip_cetak/' . $s->id_slip); ?>" target="_blank" class="btn btn-sm btn-outline-success radius-8 px-12 py-6 d-flex align-items-center gap-1 shadow-xs" title="Cetak Slip Gaji Resmi">
-                                            <iconify-icon icon="solar:printer-bold" class="text-sm"></iconify-icon> Cetak Slip
-                                        </a>
+                                        <?php if ($is_final): ?>
+                                            <a href="<?php echo url('penggajian/slip_cetak/' . $s->id_slip); ?>" target="_blank" class="btn btn-sm btn-outline-success radius-8 px-12 py-6 d-flex align-items-center gap-1 shadow-xs" title="Cetak Slip Gaji Resmi">
+                                                <iconify-icon icon="solar:printer-bold" class="text-sm"></iconify-icon> Cetak Slip
+                                            </a>
+                                        <?php else: ?>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary radius-8 px-12 py-6 d-flex align-items-center gap-1 opacity-60" disabled title="Periode belum difinalisasi. Silakan finalisasi periode gaji terlebih dahulu untuk mencetak slip.">
+                                                <iconify-icon icon="solar:lock-bold" class="text-sm"></iconify-icon> Slip (Terkunci)
+                                            </button>
+                                        <?php endif; ?>
                                     </div>
                                 </td>
                             </tr>
@@ -249,9 +268,15 @@
                                     <button type="button" class="btn btn-sm btn-primary-600 text-white w-50 radius-6 py-6 d-flex align-items-center justify-content-center gap-1 shadow-sm" onclick="openDetailModal(<?php echo $s->id_slip; ?>)">
                                         <iconify-icon icon="solar:eye-bold" class="text-sm"></iconify-icon> Rincian
                                     </button>
-                                    <a href="<?php echo url('penggajian/slip_cetak/' . $s->id_slip); ?>" target="_blank" class="btn btn-sm btn-outline-success w-50 radius-6 py-6 d-flex align-items-center justify-content-center gap-1 shadow-xs">
-                                        <iconify-icon icon="solar:printer-bold" class="text-sm"></iconify-icon> Cetak Slip
-                                    </a>
+                                    <?php if ($is_final): ?>
+                                        <a href="<?php echo url('penggajian/slip_cetak/' . $s->id_slip); ?>" target="_blank" class="btn btn-sm btn-outline-success w-50 radius-6 py-6 d-flex align-items-center justify-content-center gap-1 shadow-xs">
+                                            <iconify-icon icon="solar:printer-bold" class="text-sm"></iconify-icon> Cetak Slip
+                                        </a>
+                                    <?php else: ?>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary w-50 radius-6 py-6 d-flex align-items-center justify-content-center gap-1 opacity-60" disabled title="Periode belum difinalisasi.">
+                                            <iconify-icon icon="solar:lock-bold" class="text-sm"></iconify-icon> Terkunci
+                                        </button>
+                                    <?php endif; ?>
                                 </div>
                             </div>
                         </div>

@@ -45,12 +45,23 @@ class Gaji_model extends CI_Model
             'rate_literasi_pagi_default'   => 7000,
             'rate_literasi_siang_default'  => 7000,
             'rate_piket_default'           => 7000,
+
+            // Rekening Utama Sumber Payroll (Transfer Bank)
+            'rekening_utama_bank'          => 'Bank BJB',
+            'rekening_utama_nomor'         => '',
+            'rekening_utama_nama'          => 'Yayasan Miftahul Khoer El-Istohary',
+            'id_kode_surat_payroll'        => 6,
         ];
 
+        $string_keys = ['rekening_utama_bank', 'rekening_utama_nomor', 'rekening_utama_nama'];
         $query = $this->db->get('gaji_pengaturan');
         if ($query && $query->num_rows() > 0) {
             foreach ($query->result() as $row) {
-                $defaults[$row->key_name] = (float)$row->value;
+                if (in_array($row->key_name, $string_keys)) {
+                    $defaults[$row->key_name] = (string)$row->value;
+                } else {
+                    $defaults[$row->key_name] = is_numeric($row->value) ? (float)$row->value : (string)$row->value;
+                }
             }
         }
         return $defaults;
@@ -244,8 +255,13 @@ class Gaji_model extends CI_Model
 
     public function save_pengaturan($data)
     {
+        $string_keys = ['rekening_utama_bank', 'rekening_utama_nomor', 'rekening_utama_nama'];
         foreach ($data as $key => $val) {
-            $val_clean = preg_replace('/[^0-9.]/', '', (string)$val);
+            if (in_array($key, $string_keys)) {
+                $val_clean = trim((string)$val);
+            } else {
+                $val_clean = preg_replace('/[^0-9.]/', '', (string)$val);
+            }
             $check = $this->db->get_where('gaji_pengaturan', ['key_name' => $key])->row();
             if ($check) {
                 $this->db->where('key_name', $key)->update('gaji_pengaturan', ['value' => $val_clean]);
@@ -1729,6 +1745,32 @@ class Gaji_model extends CI_Model
         return $this->db->get('surat_kode')->row();
     }
 
+    public function get_kode_surat_payroll()
+    {
+        $pengaturan = $this->get_pengaturan();
+        $id_kode_surat = (int)($pengaturan['id_kode_surat_payroll'] ?? 6);
+        if ($id_kode_surat > 0) {
+            $kode = $this->db->get_where('surat_kode', ['id_kode_surat' => $id_kode_surat])->row();
+            if ($kode) return $kode;
+        }
+
+        $kode = $this->db->get_where('surat_kode', ['id_kode_surat' => 6])->row();
+        if ($kode) return $kode;
+
+        $kode = $this->db->get_where('surat_kode', ['kode_jenis' => '421.3', 'id_lembaga' => 1])->row();
+        if ($kode) return $kode;
+
+        return (object)[
+            'id_kode_surat' => 6,
+            'id_lembaga'    => 1,
+            'kode_jenis'    => '421.3',
+            'nama_jenis'    => 'Permohonan Pemindahbukuan Payroll',
+            'kode_lembaga'  => 'SMP-MK',
+            'lokasi'        => 'TU',
+            'format_nomor'  => '{kode_jenis}/{nomor}-{kode_lembaga}/{lokasi}/{bulan}/{tahun}'
+        ];
+    }
+
     public function format_nomor_surat_kode($kode, $nomor_urut, $tahun, $tanggal = null)
     {
         $nomor = str_pad((int)$nomor_urut, 3, '0', STR_PAD_LEFT);
@@ -1852,9 +1894,125 @@ class Gaji_model extends CI_Model
         return true;
     }
 
+    public function generate_surat_permohonan_pemindahbukuan($id_periode, $tgl_bayar = null)
+    {
+        $id_periode = (int)$id_periode;
+        $periode = $this->get_periode_by_id($id_periode);
+        if (!$periode) return false;
+
+        $tanggal_surat = !empty($tgl_bayar) ? $tgl_bayar : (!empty($periode->tanggal_pembayaran) ? $periode->tanggal_pembayaran : date('Y-m-d'));
+        $tahun = (int)date('Y', strtotime($tanggal_surat));
+
+        $kode_surat = $this->get_kode_surat_payroll();
+        $id_kode_surat = (int)$kode_surat->id_kode_surat;
+
+        // Cari nomor urut berikutnya dari tabel surat_keluar
+        $this->db->select_max('nomor_urut', 'max_nomor');
+        $this->db->where('id_kode_surat', $id_kode_surat);
+        $this->db->where('YEAR(tanggal_surat) = ' . $tahun, null, false);
+        if (!empty($periode->id_surat_keluar)) {
+            $this->db->where('id_surat_keluar !=', (int)$periode->id_surat_keluar);
+        }
+        $row_max = $this->db->get('surat_keluar')->row();
+        $nomor_urut = ((int)($row_max ? $row_max->max_nomor : 0)) + 1;
+
+        $nomor_surat = $this->format_nomor_surat_kode($kode_surat, $nomor_urut, $tahun, $tanggal_surat);
+
+        // Pejabat penandatangan
+        $kepsek    = $this->db->query("SELECT * FROM ptk WHERE penugasan = 'Kepala Sekolah' OR id_ptk = 12 LIMIT 1")->row();
+        $bendahara = $this->db->query("SELECT * FROM ptk WHERE nama_ptk LIKE '%Baehaqi%' OR id_ptk = 7 LIMIT 1")->row();
+        $kepsek_nama = $kepsek ? trim(($kepsek->gelar_depan ? $kepsek->gelar_depan . ' ' : '') . $kepsek->nama_ptk . ($kepsek->gelar_belakang ? ', ' . $kepsek->gelar_belakang : '')) : 'Dr. SITI JULAEHA, M.Pd.';
+
+        $slips_transfer = $this->db->get_where('gaji_slip', ['id_periode' => $id_periode, 'metode_pembayaran' => 'Transfer'])->result();
+        $total_tf = 0;
+        foreach ($slips_transfer as $st) {
+            $total_tf += (float)$st->gaji_bersih;
+        }
+        $count_tf = count($slips_transfer);
+
+        $bulan_indo = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni',
+            7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
+        ];
+        $nama_bulan = $bulan_indo[(int)$periode->bulan] ?? date('F', mktime(0, 0, 0, $periode->bulan, 10));
+
+        $surat_payload = [
+            'id_lembaga'           => (int)$kode_surat->id_lembaga,
+            'id_kode_surat'        => $id_kode_surat,
+            'id_kop_surat'         => 1,
+            'metode_pembuatan'     => 'Otomatis',
+            'jenis_template'       => 'payroll_pemindahbukuan',
+            'tanggal_surat'        => $tanggal_surat,
+            'nomor_urut'           => $nomor_urut,
+            'nomor_surat'          => $nomor_surat,
+            'tujuan_surat'         => 'Pimpinan Bank BJB Cabang Ciamis',
+            'perihal'              => 'Permohonan Pemindahbukuan untuk Pembayaran Honor Pegawai Tetap Yayasan Bulan ' . $nama_bulan . ' ' . $periode->tahun,
+            'isi_surat'            => 'Permohonan pemindahbukuan rekening payroll gaji/honor guru dan pegawai periode ' . $periode->nama_periode . ' (' . $count_tf . ' orang transfer) dengan total nominal Rp ' . number_format($total_tf, 0, ',', '.'),
+            'keterangan'           => 'Diterbitkan otomatis dari Finalisasi Penggajian Periode ' . $periode->nama_periode . ' (Periode ID #' . $id_periode . ')',
+            'penandatangan_nama'   => $kepsek_nama,
+            'penandatangan_jabatan'=> 'Kepala SMP Miftahul Khoer',
+            'tipe_ttd'             => 'manual',
+            'status'               => 'Disetujui',
+            'token_validasi'       => bin2hex(random_bytes(16)),
+        ];
+
+        $id_surat_keluar = null;
+        if (!empty($periode->id_surat_keluar)) {
+            $check = $this->db->get_where('surat_keluar', ['id_surat_keluar' => (int)$periode->id_surat_keluar])->row();
+            if ($check) {
+                $this->db->where('id_surat_keluar', (int)$periode->id_surat_keluar)->update('surat_keluar', $surat_payload);
+                $id_surat_keluar = (int)$periode->id_surat_keluar;
+            }
+        }
+
+        if (!$id_surat_keluar) {
+            $surat_payload['created_at'] = date('Y-m-d H:i:s');
+            $this->db->insert('surat_keluar', $surat_payload);
+            $id_surat_keluar = $this->db->insert_id();
+        }
+
+        // Simpan data penandatangan di surat_keluar_penandatangan
+        $this->db->delete('surat_keluar_penandatangan', ['id_surat_keluar' => $id_surat_keluar]);
+        if ($kepsek) {
+            $this->db->insert('surat_keluar_penandatangan', [
+                'id_surat_keluar' => $id_surat_keluar,
+                'id_ptk'          => (int)$kepsek->id_ptk,
+                'jabatan'         => 'Kepala Sekolah'
+            ]);
+        }
+        if ($bendahara) {
+            $this->db->insert('surat_keluar_penandatangan', [
+                'id_surat_keluar' => $id_surat_keluar,
+                'id_ptk'          => (int)$bendahara->id_ptk,
+                'jabatan'         => 'Bendahara Pengeluaran'
+            ]);
+        }
+
+        // Update gaji_periode
+        $this->db->where('id_periode', $id_periode)->update('gaji_periode', [
+            'id_surat_keluar' => $id_surat_keluar,
+            'nomor_surat'    => $nomor_surat,
+            'updated_at'      => date('Y-m-d H:i:s')
+        ]);
+
+        return true;
+    }
+
     public function hapus_surat_keluar_periode($id_periode)
     {
         $id_periode = (int)$id_periode;
+        $periode = $this->get_periode_by_id($id_periode);
+
+        // Hapus surat permohonan pemindahbukuan jika ada
+        if ($periode && !empty($periode->id_surat_keluar)) {
+            $this->db->where('id_surat_keluar', (int)$periode->id_surat_keluar)->delete('surat_keluar');
+            $this->db->delete('surat_keluar_penandatangan', ['id_surat_keluar' => (int)$periode->id_surat_keluar]);
+            $this->db->where('id_periode', $id_periode)->update('gaji_periode', [
+                'id_surat_keluar' => null,
+                'nomor_surat'    => null
+            ]);
+        }
+
         $slips = $this->db->get_where('gaji_slip', ['id_periode' => $id_periode])->result();
         $surat_ids = [];
         foreach ($slips as $s) {
@@ -1868,7 +2026,6 @@ class Gaji_model extends CI_Model
         }
 
         $nomor_urut = 1;
-        $periode = $this->get_periode_by_id($id_periode);
         foreach ($slips as $s) {
             $draft_no = sprintf('DRAFT/%04d%02d/%03d', $periode->tahun, $periode->bulan, $nomor_urut++);
             $this->db->where('id_slip', $s->id_slip)->update('gaji_slip', [
@@ -1900,6 +2057,7 @@ class Gaji_model extends CI_Model
         // Generate nomor slip resmi dan registrasikan ke surat_keluar saat Final / Dibayarkan
         if ($status === 'Final' || $status === 'Dibayarkan') {
             $this->generate_nomor_slip_dan_surat_keluar($id_periode, $tgl_bayar);
+            $this->generate_surat_permohonan_pemindahbukuan($id_periode, $tgl_bayar);
         } elseif ($status === 'Draft') {
             $this->hapus_surat_keluar_periode($id_periode);
         }
@@ -2456,6 +2614,21 @@ class Gaji_model extends CI_Model
         }
 
         return trim($terbilang);
+    }
+
+    /**
+     * Ambil kop surat khusus SMP Miftahul Khoer yang telah disetting
+     */
+    public function get_kop_smp()
+    {
+        $kop = $this->db->query("SELECT * FROM surat_kop WHERE (nama_kop LIKE '%smp%' OR nama_lembaga LIKE '%smp%') AND status = 'Aktif' ORDER BY id_kop_surat ASC LIMIT 1")->row();
+        if (!$kop) {
+            $kop = $this->db->query("SELECT * FROM surat_kop WHERE (nama_kop LIKE '%smp%' OR nama_lembaga LIKE '%smp%') ORDER BY id_kop_surat ASC LIMIT 1")->row();
+        }
+        if (!$kop) {
+            $kop = $this->get_kop_yayasan();
+        }
+        return $kop;
     }
 
     /**

@@ -1,6 +1,9 @@
 <?php include viewPath('includes/header'); ?>
 
 <style>
+    .btn-direct-scan {
+        display: none !important;
+    }
     .draggable-row td {
         transition: background-color 0.4s ease-in-out;
     }
@@ -198,6 +201,22 @@
                                                     <?php echo $idx_row === count($agenda) - 1 ? 'disabled' : ''; ?> 
                                                     title="Geser Materi ke Pertemuan Berikutnya (Bawah)">
                                                 <iconify-icon icon="solar:alt-arrow-down-bold" class="text-xs d-block" style="pointer-events: none;"></iconify-icon>
+                                            </button>
+                                            <button type="button" 
+                                                    data-action-url="<?php echo url('agenda_pembelajaran/ripple_shift/' . $row->id_agenda); ?>"
+                                                    data-id-agenda="<?php echo $row->id_agenda; ?>"
+                                                    data-pertemuan="<?php echo $row->pertemuan_ke; ?>"
+                                                    class="btn btn-xs btn-outline-warning p-2 radius-4 btn-action-ripple-shift" 
+                                                    title="Geser Berantai ke Bawah (Jam Terpotong / Libur)">
+                                                <iconify-icon icon="solar:round-transfer-horizontal-bold" class="text-xs d-block" style="pointer-events: none;"></iconify-icon>
+                                            </button>
+                                            <button type="button" 
+                                                    data-action-url="<?php echo url('agenda_pembelajaran/drop_topic/' . $row->id_agenda); ?>"
+                                                    data-id-agenda="<?php echo $row->id_agenda; ?>"
+                                                    data-pertemuan="<?php echo $row->pertemuan_ke; ?>"
+                                                    class="btn btn-xs btn-outline-danger p-2 radius-4 btn-action-drop-topic" 
+                                                    title="Lewati / Hapus Materi ini & Majukan Materi Berikutnya">
+                                                <iconify-icon icon="solar:trash-bin-minimalistic-bold" class="text-xs d-block" style="pointer-events: none;"></iconify-icon>
                                             </button>
                                         </div>
                                     </td>
@@ -991,6 +1010,78 @@
                     }
                 });
             }
+        });
+
+        // Handler Geser Berantai (Jam Terpotong / Libur)
+        $(document).on('click', '.btn-action-ripple-shift', function(e) {
+            e.preventDefault();
+            var url = $(this).data('action-url');
+            var ptm = $(this).data('pertemuan');
+            Swal.fire({
+                title: 'Geser Berantai ke Pertemuan Selanjutnya?',
+                text: 'Materi pertemuan ke-' + ptm + ' dan seterusnya akan digeser ke bawah. Pertemuan ini akan ditandai Terpotong/Libur.',
+                input: 'text',
+                inputPlaceholder: 'Alasan / Kegiatan (misal: Libur Nasional / Classmeeting)',
+                showCancelButton: true,
+                confirmButtonColor: '#e0a800',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: 'Ya, Geser Materi!',
+                cancelButtonText: 'Batal'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    $.ajax({
+                        url: url,
+                        type: 'POST',
+                        data: { alasan: result.value || 'Jam Terpotong / Libur KBM' },
+                        dataType: 'json',
+                        success: function(res) {
+                            if (res.success) {
+                                Swal.fire('Berhasil!', res.message, 'success').then(() => location.reload());
+                            } else {
+                                Swal.fire('Gagal!', res.message, 'error');
+                            }
+                        },
+                        error: function() {
+                            location.reload();
+                        }
+                    });
+                }
+            });
+        });
+
+        // Handler Drop Topic & Majukan Materi Berikutnya
+        $(document).on('click', '.btn-action-drop-topic', function(e) {
+            e.preventDefault();
+            var url = $(this).data('action-url');
+            var ptm = $(this).data('pertemuan');
+            Swal.fire({
+                title: 'Lewati & Majukan Materi?',
+                text: 'Materi pertemuan ke-' + ptm + ' akan dilewati/dihapus, dan materi dari pertemuan berikutnya akan dimajukan ke pertemuan ini secara berurutan.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#dc3545',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: 'Ya, Majukan Materi!',
+                cancelButtonText: 'Batal'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    $.ajax({
+                        url: url,
+                        type: 'POST',
+                        dataType: 'json',
+                        success: function(res) {
+                            if (res.success) {
+                                Swal.fire('Berhasil!', res.message, 'success').then(() => location.reload());
+                            } else {
+                                Swal.fire('Gagal!', res.message, 'error');
+                            }
+                        },
+                        error: function() {
+                            location.reload();
+                        }
+                    });
+                }
+            });
         });
     });
 </script>

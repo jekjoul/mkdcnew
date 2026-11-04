@@ -225,4 +225,67 @@ class Tahun_pelajaran extends MY_Controller
         $exists = $this->db->get_where('pembelajaran_tahun_pelajaran', $arg)->num_rows();
         echo $exists > 0 ? 'false' : 'true';
     }
+
+    public function kalender($id)
+    {
+        ifPermissions('tahun_pelajaran_list');
+        $tahun = $this->tahun_pelajaran_model->getById($id);
+        if (!$tahun) show_404();
+
+        $this->page_data['page']->title = 'Pembelajaran';
+        $this->page_data['page']->titleUrl = 'tahun_pelajaran';
+        $this->page_data['page']->subtitle = 'Kalender Pendidikan';
+        $this->page_data['page']->subtitleUrl = 'tahun_pelajaran';
+        $this->page_data['page']->icon = 'solar:calendar-date-bold';
+        $this->page_data['tahun'] = $tahun;
+        $this->page_data['kalender'] = $this->tahun_pelajaran_model->getKalenderByTahun($id);
+
+        $this->load->view('tahun_pelajaran/kalender_pendidikan', $this->page_data);
+    }
+
+    public function tambah_kalender($id)
+    {
+        ifPermissions('tahun_pelajaran_edit');
+        postAllowed();
+        $tahun = $this->tahun_pelajaran_model->getById($id);
+        if (!$tahun) show_404();
+
+        $data = [
+            'id_tahun_pelajaran' => (int) $id,
+            'nama_kegiatan'      => post('nama_kegiatan'),
+            'tanggal_mulai'      => post('tanggal_mulai'),
+            'tanggal_selesai'    => post('tanggal_selesai') ?: post('tanggal_mulai'),
+            'jenis_hari'         => post('jenis_hari'),
+            'keterangan'         => post('keterangan')
+        ];
+
+        $this->tahun_pelajaran_model->tambahKalender($data);
+        $this->activity_model->add(logged('name') . ' Menambah Kalender Pendidikan: ' . $data['nama_kegiatan']);
+        $this->session->set_flashdata('alert-type', 'success');
+        $this->session->set_flashdata('alert', 'Kegiatan Kalender Pendidikan berhasil disimpan.');
+        redirect('tahun_pelajaran/kalender/' . $id);
+    }
+
+    public function hapus_kalender($id_kalender, $id_tahun)
+    {
+        ifPermissions('tahun_pelajaran_delete');
+        $this->tahun_pelajaran_model->hapusKalender($id_kalender);
+        $this->activity_model->add(logged('name') . ' Menghapus Kegiatan Kalender Pendidikan');
+        $this->session->set_flashdata('alert-type', 'success');
+        $this->session->set_flashdata('alert', 'Kegiatan Kalender Pendidikan berhasil dihapus.');
+        redirect('tahun_pelajaran/kalender/' . $id_tahun);
+    }
+
+    public function sync_kalender_ke_efektif($id)
+    {
+        ifPermissions('tahun_pelajaran_edit');
+        $tahun = $this->tahun_pelajaran_model->getById($id);
+        if (!$tahun) show_404();
+
+        $updated = $this->tahun_pelajaran_model->syncKalenderToHariEfektif($id);
+        $this->activity_model->add(logged('name') . ' Sinkronisasi Kalender Pendidikan ke Hari Efektif (' . $updated . ' hari diperbarui)');
+        $this->session->set_flashdata('alert-type', 'success');
+        $this->session->set_flashdata('alert', "Sinkronisasi selesai! $updated tanggal di daftar Hari Efektif telah diperbarui sesuai Kalender Pendidikan.");
+        redirect('tahun_pelajaran/kalender/' . $id);
+    }
 }

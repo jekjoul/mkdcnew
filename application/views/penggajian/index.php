@@ -174,20 +174,26 @@
                                             <a href="<?php echo url('penggajian/periode_detail/' . $p->id_periode); ?>" class="btn btn-sm btn-primary-600 radius-4 px-10 py-4 d-inline-flex align-items-center gap-1 text-xs" title="Buka Detail & Rekap Gaji">
                                                 <iconify-icon icon="solar:eye-bold"></iconify-icon> Kelola
                                             </a>
-                                            <button type="button" class="btn btn-sm btn-outline-secondary radius-4 px-10 py-4 d-inline-flex align-items-center gap-1 text-xs btn-open-modal-cetak" 
-                                                title="Cetak Dokumen Penggajian"
-                                                data-bs-toggle="modal" 
-                                                data-bs-target="#modalCetakPeriode"
-                                                data-id="<?php echo $p->id_periode; ?>"
-                                                data-nama="<?php echo html_escape($p->nama_periode); ?>"
-                                                data-penerima="<?php echo (int)($p->total_penerima ?? 0); ?>"
-                                                data-total="Rp <?php echo number_format((float)$p->total_pengeluaran, 0, ',', '.'); ?>"
-                                                data-url-payroll="<?php echo url('penggajian/cetak_payroll/' . $p->id_periode); ?>"
-                                                data-url-slip="<?php echo url('penggajian/slip_cetak_massal/' . $p->id_periode); ?>"
-                                                data-url-excel="<?php echo url('penggajian/export_excel/' . $p->id_periode); ?>"
-                                                data-url-bank="<?php echo url('penggajian/export_payroll_bank/' . $p->id_periode); ?>">
-                                                <iconify-icon icon="solar:printer-bold"></iconify-icon> Cetak
-                                            </button>
+                                            <?php if ($p->status !== 'Draft'): ?>
+                                                <button type="button" class="btn btn-sm btn-outline-secondary radius-4 px-10 py-4 d-inline-flex align-items-center gap-1 text-xs btn-open-modal-cetak" 
+                                                    title="Cetak Dokumen Penggajian"
+                                                    data-bs-toggle="modal" 
+                                                    data-bs-target="#modalCetakPeriode"
+                                                    data-id="<?php echo $p->id_periode; ?>"
+                                                    data-nama="<?php echo html_escape($p->nama_periode); ?>"
+                                                    data-penerima="<?php echo (int)($p->total_penerima ?? 0); ?>"
+                                                    data-total="Rp <?php echo number_format((float)$p->total_pengeluaran, 0, ',', '.'); ?>"
+                                                    data-url-payroll="<?php echo url('penggajian/cetak_payroll/' . $p->id_periode); ?>"
+                                                    data-url-slip="<?php echo url('penggajian/slip_cetak_massal/' . $p->id_periode); ?>"
+                                                    data-url-excel="<?php echo url('penggajian/export_excel/' . $p->id_periode); ?>"
+                                                    data-url-bank="<?php echo url('penggajian/export_payroll_bank/' . $p->id_periode); ?>">
+                                                    <iconify-icon icon="solar:printer-bold"></iconify-icon> Cetak
+                                                </button>
+                                            <?php else: ?>
+                                                <button type="button" class="btn btn-sm btn-outline-secondary radius-4 px-10 py-4 d-inline-flex align-items-center gap-1 text-xs opacity-60" disabled title="Periode masih berstatus Draft. Silakan finalisasi periode gaji terlebih dahulu untuk mencetak/mengunduh dokumen.">
+                                                    <iconify-icon icon="solar:lock-bold"></iconify-icon> Terkunci
+                                                </button>
+                                            <?php endif; ?>
                                         </div>
                                     </td>
                                 </tr>
@@ -269,19 +275,25 @@
                                         <a href="<?php echo url('penggajian/periode_detail/' . $p->id_periode); ?>" class="btn btn-sm btn-primary-600 w-50 radius-6 py-6 d-flex align-items-center justify-content-center gap-1 fw-medium text-xs">
                                             <iconify-icon icon="solar:eye-bold" class="text-sm"></iconify-icon> Kelola Gaji
                                         </a>
-                                        <button type="button" class="btn btn-sm btn-outline-secondary w-50 radius-6 py-6 d-flex align-items-center justify-content-center gap-1 fw-medium text-xs btn-open-modal-cetak"
-                                            data-bs-toggle="modal" 
-                                            data-bs-target="#modalCetakPeriode"
-                                            data-id="<?php echo $p->id_periode; ?>"
-                                            data-nama="<?php echo html_escape($p->nama_periode); ?>"
-                                            data-penerima="<?php echo (int)($p->total_penerima ?? 0); ?>"
-                                            data-total="Rp <?php echo number_format((float)$p->total_pengeluaran, 0, ',', '.'); ?>"
-                                            data-url-payroll="<?php echo url('penggajian/cetak_payroll/' . $p->id_periode); ?>"
-                                            data-url-slip="<?php echo url('penggajian/slip_cetak_massal/' . $p->id_periode); ?>"
-                                            data-url-excel="<?php echo url('penggajian/export_excel/' . $p->id_periode); ?>"
-                                            data-url-bank="<?php echo url('penggajian/export_payroll_bank/' . $p->id_periode); ?>">
-                                            <iconify-icon icon="solar:printer-bold" class="text-sm"></iconify-icon> Cetak / Unduh
-                                        </button>
+                                        <?php if ($p->status !== 'Draft'): ?>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary w-50 radius-6 py-6 d-flex align-items-center justify-content-center gap-1 fw-medium text-xs btn-open-modal-cetak"
+                                                data-bs-toggle="modal" 
+                                                data-bs-target="#modalCetakPeriode"
+                                                data-id="<?php echo $p->id_periode; ?>"
+                                                data-nama="<?php echo html_escape($p->nama_periode); ?>"
+                                                data-penerima="<?php echo (int)($p->total_penerima ?? 0); ?>"
+                                                data-total="Rp <?php echo number_format((float)$p->total_pengeluaran, 0, ',', '.'); ?>"
+                                                data-url-payroll="<?php echo url('penggajian/cetak_payroll/' . $p->id_periode); ?>"
+                                                data-url-slip="<?php echo url('penggajian/slip_cetak_massal/' . $p->id_periode); ?>"
+                                                data-url-excel="<?php echo url('penggajian/export_excel/' . $p->id_periode); ?>"
+                                                data-url-bank="<?php echo url('penggajian/export_payroll_bank/' . $p->id_periode); ?>">
+                                                <iconify-icon icon="solar:printer-bold" class="text-sm"></iconify-icon> Cetak / Unduh
+                                            </button>
+                                        <?php else: ?>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary w-50 radius-6 py-6 d-flex align-items-center justify-content-center gap-1 fw-medium text-xs opacity-60" disabled title="Periode masih berstatus Draft. Silakan finalisasi periode gaji terlebih dahulu.">
+                                                <iconify-icon icon="solar:lock-bold" class="text-sm"></iconify-icon> Terkunci
+                                            </button>
+                                        <?php endif; ?>
                                     </div>
                                 </div>
                             </div>
