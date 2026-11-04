@@ -186,6 +186,54 @@ SELECT 0, 'Ciamis', CURDATE(), 1, 1, NOW(), NOW()
 FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM `rapor_pts_setting` WHERE `id_pembelajaran` = 0);
 
+-- =========================================================================
+-- BAGIAN 12: PRESENSI PIKET, LITERASI DHUHA & LITERASI DZUHUR
+-- Menambahkan kolom status dan keterangan kegiatan pada tabel gaji_ceklis_harian_kehadiran
+-- Serta mendaftarkan permissions dan role_permissions untuk ketiga menu presensi kegiatan.
+-- =========================================================================
+
+ALTER TABLE `gaji_ceklis_harian_kehadiran`
+  ADD COLUMN IF NOT EXISTS `status_piket` VARCHAR(20) NULL DEFAULT NULL AFTER `hadir_piket`,
+  ADD COLUMN IF NOT EXISTS `keterangan_piket` VARCHAR(255) NULL DEFAULT NULL AFTER `status_piket`,
+  ADD COLUMN IF NOT EXISTS `status_literasi_pagi` VARCHAR(20) NULL DEFAULT NULL AFTER `hadir_literasi_pagi`,
+  ADD COLUMN IF NOT EXISTS `keterangan_literasi_pagi` VARCHAR(255) NULL DEFAULT NULL AFTER `status_literasi_pagi`,
+  ADD COLUMN IF NOT EXISTS `status_literasi_siang` VARCHAR(20) NULL DEFAULT NULL AFTER `hadir_literasi_siang`,
+  ADD COLUMN IF NOT EXISTS `keterangan_literasi_siang` VARCHAR(255) NULL DEFAULT NULL AFTER `status_literasi_siang`;
+
+INSERT INTO `permissions` (`parent_id`, `level`, `title`, `code`)
+SELECT 146, 2, 'Akses Presensi Piket', 'presensi_piket'
+FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM `permissions` WHERE `code` = 'presensi_piket');
+
+INSERT INTO `permissions` (`parent_id`, `level`, `title`, `code`)
+SELECT 146, 2, 'Akses Presensi Literasi Dhuha', 'presensi_literasi_dhuha'
+FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM `permissions` WHERE `code` = 'presensi_literasi_dhuha');
+
+INSERT INTO `permissions` (`parent_id`, `level`, `title`, `code`)
+SELECT 146, 2, 'Akses Presensi Literasi Dzuhur', 'presensi_literasi_dzuhur'
+FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM `permissions` WHERE `code` = 'presensi_literasi_dzuhur');
+
+INSERT INTO `role_permissions` (`role`, `permission`)
+SELECT r.id, 'presensi_piket'
+FROM `roles` r
+WHERE r.id IN (1, 2, 3, 5, 6, 7, 8, 9, 10)
+  AND NOT EXISTS (SELECT 1 FROM `role_permissions` WHERE `role` = r.id AND `permission` = 'presensi_piket');
+
+INSERT INTO `role_permissions` (`role`, `permission`)
+SELECT r.id, 'presensi_literasi_dhuha'
+FROM `roles` r
+WHERE r.id IN (1, 2, 3, 5, 6, 7, 8, 9, 10)
+  AND NOT EXISTS (SELECT 1 FROM `role_permissions` WHERE `role` = r.id AND `permission` = 'presensi_literasi_dhuha');
+
+INSERT INTO `role_permissions` (`role`, `permission`)
+SELECT r.id, 'presensi_literasi_dzuhur'
+FROM `roles` r
+WHERE r.id IN (1, 2, 3, 5, 6, 7, 8, 9, 10)
+  AND NOT EXISTS (SELECT 1 FROM `role_permissions` WHERE `role` = r.id AND `permission` = 'presensi_literasi_dzuhur');
+
+
 
 
 

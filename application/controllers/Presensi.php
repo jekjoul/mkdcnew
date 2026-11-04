@@ -753,6 +753,666 @@ class Presensi extends MY_Controller
     }
 
     // =========================================================================
+    // PRESENSI PIKET
+    // =========================================================================
+    public function piket()
+    {
+        $this->_kegiatan_handler('piket');
+    }
+
+    // =========================================================================
+    // PRESENSI LITERASI DHUHA (PAGI)
+    // =========================================================================
+    public function literasi_dhuha()
+    {
+        $this->_kegiatan_handler('literasi_dhuha');
+    }
+
+    // =========================================================================
+    // PRESENSI LITERASI DZUHUR (SIANG)
+    // =========================================================================
+    public function literasi_dzuhur()
+    {
+        $this->_kegiatan_handler('literasi_dzuhur');
+    }
+
+    // =========================================================================
+    // Handler Bersama untuk Presensi Kegiatan PTK (Piket, Literasi Dhuha, Dzuhur)
+    // =========================================================================
+    private function _kegiatan_handler($jenis)
+    {
+        $perm_code = 'presensi_' . $jenis;
+        if (!hasPermissions($perm_code) && !hasPermissions('menu_presensi')) {
+            redirect('dashboard');
+            return;
+        }
+
+        $meta = [
+            'piket' => [
+                'title'       => 'Presensi Piket',
+                'sub_title'   => 'Rekap Presensi Petugas Piket PTK',
+                'icon'        => 'solar:shield-user-bold',
+                'titleUrl'    => 'presensi/piket',
+                'print_title' => 'REKAPITULASI PRESENSI PETUGAS PIKET',
+                'field_hadir' => 'hadir_piket',
+                'field_status'=> 'status_piket',
+                'field_ket'   => 'keterangan_piket',
+            ],
+            'literasi_dhuha' => [
+                'title'       => 'Presensi Literasi Dhuha',
+                'sub_title'   => 'Rekap Presensi Literasi Dhuha (Pagi) PTK',
+                'icon'        => 'solar:book-bookmark-bold',
+                'titleUrl'    => 'presensi/literasi_dhuha',
+                'print_title' => 'REKAPITULASI PRESENSI LITERASI DHUHA',
+                'field_hadir' => 'hadir_literasi_pagi',
+                'field_status'=> 'status_literasi_pagi',
+                'field_ket'   => 'keterangan_literasi_pagi',
+            ],
+            'literasi_dzuhur' => [
+                'title'       => 'Presensi Literasi Dzuhur',
+                'sub_title'   => 'Rekap Presensi Literasi Dzuhur (Siang) PTK',
+                'icon'        => 'solar:book-2-bold',
+                'titleUrl'    => 'presensi/literasi_dzuhur',
+                'print_title' => 'REKAPITULASI PRESENSI LITERASI DZUHUR',
+                'field_hadir' => 'hadir_literasi_siang',
+                'field_status'=> 'status_literasi_siang',
+                'field_ket'   => 'keterangan_literasi_siang',
+            ],
+        ];
+
+        if (!isset($meta[$jenis])) {
+            show_404();
+            return;
+        }
+
+        $cfg = $meta[$jenis];
+        $this->page_data['page']->title       = $cfg['title'];
+        $this->page_data['page']->titleUrl    = $cfg['titleUrl'];
+        $this->page_data['page']->subtitle    = $cfg['sub_title'];
+        $this->page_data['page']->subtitleUrl = $cfg['titleUrl'];
+        $this->page_data['page']->icon        = $cfg['icon'];
+        $this->page_data['jenis_kegiatan']    = $jenis;
+        $this->page_data['cfg_kegiatan']      = $cfg;
+
+        // Ambil daftar bulan pada tahun pelajaran yang aktif
+        $ta_data = $this->_get_bulan_list_aktif();
+        $this->page_data['bulan_list'] = $ta_data['bulan_list'];
+        $this->page_data['ta_active']  = $ta_data['ta_active'];
+
+        // Ambil filter bulan_tahun dari GET
+        $selected_month = trim((string)$this->input->get('bulan_tahun'));
+
+        // Default: bulan berjalan jika ada di daftar, atau elemen pertama bulan_list
+        if (empty($selected_month)) {
+            $cur_ym = date('Y-m');
+            foreach ($ta_data['bulan_list'] as $bl) {
+                if ($bl->bulan_tahun === $cur_ym) {
+                    $selected_month = $cur_ym;
+                    break;
+                }
+            }
+            if (empty($selected_month) && !empty($ta_data['bulan_list'])) {
+                $selected_month = $ta_data['bulan_list'][0]->bulan_tahun;
+            }
+        }
+
+        $this->page_data['guru_list']       = [];
+        $this->page_data['tanggal_list']    = [];
+        $this->page_data['presensi_matrix'] = [];
+        $this->page_data['judul_bulan']     = '';
+        $this->page_data['selected_month']  = $selected_month;
+
+        if (!empty($selected_month) && preg_match('/^\d{4}-\d{2}$/', $selected_month)) {
+            $year  = substr($selected_month, 0, 4);
+            $month = substr($selected_month, 5, 2);
+
+            $b_names = [
+                '01' => 'Januari', '02' => 'Februari', '03' => 'Maret', '04' => 'April',
+                '05' => 'Mei',     '06' => 'Juni',     '07' => 'Juli',  '08' => 'Agustus',
+                '09' => 'September','10' => 'Oktober',  '11' => 'November','12' => 'Desember'
+            ];
+            $this->page_data['judul_bulan'] = 'Bulan ' . ($b_names[$month] ?? $month) . ' ' . $year;
+
+            // Ambil daftar tanggal & status hari efektif dari database
+            $tanggal_list = $this->_get_tanggal_list_bulan($year, $month);
+            $this->page_data['tanggal_list'] = $tanggal_list;
+
+            // Ambil semua PTK yang statusnya Aktif
+            $this->db->where('status_keaktifan', 'Aktif');
+            $this->db->order_by('nama_ptk', 'ASC');
+            $guru_list = $this->db->get('ptk')->result();
+            $this->page_data['guru_list'] = $guru_list;
+
+            // Agregasi presensi kegiatan dari gaji_ceklis_harian_kehadiran
+            $f_hadir  = $cfg['field_hadir'];
+            $f_status = $cfg['field_status'];
+            $f_ket    = $cfg['field_ket'];
+
+            $this->db->select("id, id_ptk, tanggal, {$f_hadir} AS is_hadir, {$f_status} AS status_keg, {$f_ket} AS ket_keg, catatan");
+            $this->db->where('YEAR(tanggal)', $year);
+            $this->db->where('MONTH(tanggal)', $month);
+            $recs = $this->db->get('gaji_ceklis_harian_kehadiran')->result();
+
+            $matrix = [];
+            foreach ($recs as $r) {
+                $pid = (int)$r->id_ptk;
+                $tgl = $r->tanggal;
+                $is_h = (int)($r->is_hadir ?? 0);
+                $st   = $r->status_keg;
+                $kt   = $r->ket_keg ?: $r->catatan;
+
+                // Bila status kosong tapi hadir == 1, anggap 'Hadir'
+                if (empty($st) && $is_h === 1) {
+                    $st = 'Hadir';
+                }
+
+                if (!empty($st) || $is_h === 1) {
+                    $matrix[$pid][$tgl] = (object)[
+                        'status'     => $st ?: 'Hadir',
+                        'keterangan' => $kt,
+                        'is_hadir'   => $is_h,
+                    ];
+                }
+            }
+            $this->page_data['presensi_matrix'] = $matrix;
+        }
+
+        $this->load->view('presensi/v_kegiatan', $this->page_data);
+    }
+
+    // =========================================================================
+    // Simpan Presensi Kegiatan Manual (Piket, Literasi Dhuha, Literasi Dzuhur)
+    // =========================================================================
+    public function simpan_kegiatan_manual()
+    {
+        $is_ajax = $this->input->is_ajax_request() || $this->input->post('is_ajax') == '1';
+
+        if ($is_ajax) {
+            header('Content-Type: application/json; charset=utf-8');
+            if (!hasPermissions('menu_presensi') && !hasPermissions('presensi_piket') && !hasPermissions('presensi_literasi_dhuha') && !hasPermissions('presensi_literasi_dzuhur')) {
+                echo json_encode([
+                    'status'  => false,
+                    'message' => 'Anda tidak memiliki hak akses untuk mengubah data presensi kegiatan.'
+                ]);
+                return;
+            }
+        } else {
+            ifPermissions('menu_presensi');
+        }
+
+        $jenis      = trim((string)$this->input->post('jenis'));
+        $id_ptk     = intval($this->input->post('id_ptk'));
+        $tanggal    = trim((string)$this->input->post('tanggal'));
+        $status     = trim((string)$this->input->post('status'));
+        $keterangan = trim((string)$this->input->post('keterangan'));
+
+        $allowed_jenis  = ['piket', 'literasi_dhuha', 'literasi_dzuhur'];
+        $allowed_status = ['Hadir', 'Sakit', 'Izin', 'Alfa'];
+
+        if (!in_array($jenis, $allowed_jenis, true) || $id_ptk <= 0 || empty($tanggal) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $tanggal) || !in_array($status, $allowed_status, true)) {
+            $err_msg = 'Parameter tidak lengkap atau format data tidak valid.';
+            if ($is_ajax) {
+                echo json_encode(['status' => false, 'message' => $err_msg]);
+                return;
+            }
+            $this->session->set_flashdata('alert-type', 'danger');
+            $this->session->set_flashdata('alert', $err_msg);
+            redirect($_SERVER['HTTP_REFERER'] ?? 'presensi/' . $jenis);
+            return;
+        }
+
+        $ptk = $this->db->get_where('ptk', ['id_ptk' => $id_ptk])->row();
+        if (!$ptk) {
+            echo json_encode(['status' => false, 'message' => 'Data PTK tidak ditemukan.']);
+            return;
+        }
+
+        $existing = $this->db->get_where('gaji_ceklis_harian_kehadiran', [
+            'id_ptk'  => $id_ptk,
+            'tanggal' => $tanggal,
+        ])->row();
+
+        $is_hadir = ($status === 'Hadir') ? 1 : 0;
+        $now = date('Y-m-d H:i:s');
+
+        if ($existing) {
+            $update_data = [
+                'updated_at' => $now,
+            ];
+            if ($jenis === 'piket') {
+                $update_data['hadir_piket']      = $is_hadir;
+                $update_data['status_piket']     = $status;
+                $update_data['keterangan_piket'] = $keterangan ?: null;
+            } elseif ($jenis === 'literasi_dhuha') {
+                $update_data['hadir_literasi_pagi']      = $is_hadir;
+                $update_data['status_literasi_pagi']     = $status;
+                $update_data['keterangan_literasi_pagi'] = $keterangan ?: null;
+                $update_data['hadir_literasi']           = ($is_hadir == 1 || !empty($existing->hadir_literasi_siang)) ? 1 : 0;
+            } elseif ($jenis === 'literasi_dzuhur') {
+                $update_data['hadir_literasi_siang']      = $is_hadir;
+                $update_data['status_literasi_siang']     = $status;
+                $update_data['keterangan_literasi_siang'] = $keterangan ?: null;
+                $update_data['hadir_literasi']            = ($is_hadir == 1 || !empty($existing->hadir_literasi_pagi)) ? 1 : 0;
+            }
+
+            $this->db->where('id', $existing->id);
+            $this->db->update('gaji_ceklis_harian_kehadiran', $update_data);
+        } else {
+            $insert_data = [
+                'id_ptk'                   => $id_ptk,
+                'tanggal'                  => $tanggal,
+                'hadir_transport'          => 0,
+                'hadir_literasi'           => 0,
+                'hadir_piket'              => 0,
+                'status_piket'             => null,
+                'keterangan_piket'         => null,
+                'hadir_literasi_pagi'      => 0,
+                'status_literasi_pagi'     => null,
+                'keterangan_literasi_pagi' => null,
+                'hadir_literasi_siang'     => 0,
+                'status_literasi_siang'    => null,
+                'keterangan_literasi_siang'=> null,
+                'updated_at'               => $now,
+            ];
+            if ($jenis === 'piket') {
+                $insert_data['hadir_piket']      = $is_hadir;
+                $insert_data['status_piket']     = $status;
+                $insert_data['keterangan_piket'] = $keterangan ?: null;
+            } elseif ($jenis === 'literasi_dhuha') {
+                $insert_data['hadir_literasi_pagi']      = $is_hadir;
+                $insert_data['status_literasi_pagi']     = $status;
+                $insert_data['keterangan_literasi_pagi'] = $keterangan ?: null;
+                $insert_data['hadir_literasi']           = $is_hadir;
+            } elseif ($jenis === 'literasi_dzuhur') {
+                $insert_data['hadir_literasi_siang']      = $is_hadir;
+                $insert_data['status_literasi_siang']     = $status;
+                $insert_data['keterangan_literasi_siang'] = $keterangan ?: null;
+                $insert_data['hadir_literasi']            = $is_hadir;
+            }
+
+            $this->db->insert('gaji_ceklis_harian_kehadiran', $insert_data);
+        }
+
+        $jenis_label = [
+            'piket'           => 'Piket',
+            'literasi_dhuha'  => 'Literasi Dhuha',
+            'literasi_dzuhur' => 'Literasi Dzuhur',
+        ][$jenis] ?? 'Kegiatan';
+
+        $msg = "Presensi {$jenis_label} untuk {$ptk->nama_ptk} tanggal " . date('d-m-Y', strtotime($tanggal)) . " berhasil disimpan ({$status}).";
+
+        if ($is_ajax) {
+            echo json_encode([
+                'status'  => true,
+                'message' => $msg,
+                'data'    => [
+                    'id_ptk'     => $id_ptk,
+                    'tanggal'    => $tanggal,
+                    'status'     => $status,
+                    'keterangan' => $keterangan,
+                ]
+            ]);
+            return;
+        }
+
+        $this->session->set_flashdata('alert-type', 'success');
+        $this->session->set_flashdata('alert', $msg);
+        redirect($_SERVER['HTTP_REFERER'] ?? 'presensi/' . $jenis);
+    }
+
+    // =========================================================================
+    // Hapus Presensi Kegiatan Manual (Piket, Literasi Dhuha, Literasi Dzuhur)
+    // =========================================================================
+    public function hapus_kegiatan_manual()
+    {
+        $is_ajax = $this->input->is_ajax_request() || $this->input->post('is_ajax') == '1';
+
+        if ($is_ajax) {
+            header('Content-Type: application/json; charset=utf-8');
+            if (!hasPermissions('menu_presensi') && !hasPermissions('presensi_piket') && !hasPermissions('presensi_literasi_dhuha') && !hasPermissions('presensi_literasi_dzuhur')) {
+                echo json_encode([
+                    'status'  => false,
+                    'message' => 'Anda tidak memiliki hak akses untuk menghapus data presensi kegiatan.'
+                ]);
+                return;
+            }
+        } else {
+            ifPermissions('menu_presensi');
+        }
+
+        $jenis   = trim((string)$this->input->post('jenis'));
+        $id_ptk  = intval($this->input->post('id_ptk'));
+        $tanggal = trim((string)$this->input->post('tanggal'));
+
+        $allowed_jenis = ['piket', 'literasi_dhuha', 'literasi_dzuhur'];
+
+        if (!in_array($jenis, $allowed_jenis, true) || $id_ptk <= 0 || empty($tanggal) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $tanggal)) {
+            $err_msg = 'Tanggal, jenis kegiatan, atau ID PTK presensi tidak valid.';
+            if ($is_ajax) {
+                echo json_encode(['status' => false, 'message' => $err_msg]);
+                return;
+            }
+            $this->session->set_flashdata('alert-type', 'danger');
+            $this->session->set_flashdata('alert', $err_msg);
+            redirect($_SERVER['HTTP_REFERER'] ?? 'presensi/' . $jenis);
+            return;
+        }
+
+        $ptk = $this->db->get_where('ptk', ['id_ptk' => $id_ptk])->row();
+        $nama_ptk = $ptk ? $ptk->nama_ptk : 'PTK';
+
+        $existing = $this->db->get_where('gaji_ceklis_harian_kehadiran', [
+            'id_ptk'  => $id_ptk,
+            'tanggal' => $tanggal,
+        ])->row();
+
+        if ($existing) {
+            $now = date('Y-m-d H:i:s');
+            $update_data = [
+                'updated_at' => $now,
+            ];
+            if ($jenis === 'piket') {
+                $update_data['hadir_piket']      = 0;
+                $update_data['status_piket']     = null;
+                $update_data['keterangan_piket'] = null;
+            } elseif ($jenis === 'literasi_dhuha') {
+                $update_data['hadir_literasi_pagi']      = 0;
+                $update_data['status_literasi_pagi']     = null;
+                $update_data['keterangan_literasi_pagi'] = null;
+                $update_data['hadir_literasi']           = (!empty($existing->hadir_literasi_siang) ? 1 : 0);
+            } elseif ($jenis === 'literasi_dzuhur') {
+                $update_data['hadir_literasi_siang']      = 0;
+                $update_data['status_literasi_siang']     = null;
+                $update_data['keterangan_literasi_siang'] = null;
+                $update_data['hadir_literasi']            = (!empty($existing->hadir_literasi_pagi) ? 1 : 0);
+            }
+
+            $this->db->where('id', $existing->id);
+            $this->db->update('gaji_ceklis_harian_kehadiran', $update_data);
+        }
+
+        $jenis_label = [
+            'piket'           => 'Piket',
+            'literasi_dhuha'  => 'Literasi Dhuha',
+            'literasi_dzuhur' => 'Literasi Dzuhur',
+        ][$jenis] ?? 'Kegiatan';
+
+        $msg = "Presensi {$jenis_label} untuk {$nama_ptk} tanggal " . date('d-m-Y', strtotime($tanggal)) . " berhasil dihapus.";
+
+        if ($is_ajax) {
+            echo json_encode([
+                'status'  => true,
+                'message' => $msg
+            ]);
+            return;
+        }
+
+        $this->session->set_flashdata('alert-type', 'success');
+        $this->session->set_flashdata('alert', $msg);
+        redirect($_SERVER['HTTP_REFERER'] ?? 'presensi/' . $jenis);
+    }
+
+    // =========================================================================
+    // Export Excel Kegiatan (Piket, Literasi Dhuha, Literasi Dzuhur)
+    // =========================================================================
+    public function export_excel_piket()
+    {
+        $this->export_excel_kegiatan('piket');
+    }
+
+    public function export_excel_literasi_dhuha()
+    {
+        $this->export_excel_kegiatan('literasi_dhuha');
+    }
+
+    public function export_excel_literasi_dzuhur()
+    {
+        $this->export_excel_kegiatan('literasi_dzuhur');
+    }
+
+    public function export_excel_kegiatan($jenis = 'piket')
+    {
+        $meta = [
+            'piket' => [
+                'title'       => 'Presensi Piket',
+                'judul'       => 'DETAIL PRESENSI PETUGAS PIKET PTK',
+                'field_hadir' => 'hadir_piket',
+                'field_status'=> 'status_piket',
+                'field_ket'   => 'keterangan_piket',
+                'filename'    => 'Presensi_Piket_PTK',
+            ],
+            'literasi_dhuha' => [
+                'title'       => 'Presensi Literasi Dhuha',
+                'judul'       => 'DETAIL PRESENSI LITERASI DHUHA PTK',
+                'field_hadir' => 'hadir_literasi_pagi',
+                'field_status'=> 'status_literasi_pagi',
+                'field_ket'   => 'keterangan_literasi_pagi',
+                'filename'    => 'Presensi_Literasi_Dhuha_PTK',
+            ],
+            'literasi_dzuhur' => [
+                'title'       => 'Presensi Literasi Dzuhur',
+                'judul'       => 'DETAIL PRESENSI LITERASI DZUHUR PTK',
+                'field_hadir' => 'hadir_literasi_siang',
+                'field_status'=> 'status_literasi_siang',
+                'field_ket'   => 'keterangan_literasi_siang',
+                'filename'    => 'Presensi_Literasi_Dzuhur_PTK',
+            ],
+        ];
+
+        if (!isset($meta[$jenis])) {
+            show_404();
+            return;
+        }
+
+        $cfg = $meta[$jenis];
+
+        if (!hasPermissions('presensi_' . $jenis) && !hasPermissions('menu_presensi')) {
+            redirect('dashboard');
+            return;
+        }
+
+        $selected_month = trim((string)$this->input->get('bulan_tahun'));
+        if (empty($selected_month) || !preg_match('/^\d{4}-\d{2}$/', $selected_month)) {
+            $this->session->set_flashdata('alert-type', 'danger');
+            $this->session->set_flashdata('alert', 'Pilih Bulan terlebih dahulu sebelum mengekspor Excel.');
+            redirect('presensi/' . $jenis);
+            return;
+        }
+
+        require_once APPPATH . 'libraries/SimpleXLSXGen.php';
+
+        $year  = substr($selected_month, 0, 4);
+        $month = substr($selected_month, 5, 2);
+
+        $b_names = [
+            '01' => 'Januari', '02' => 'Februari', '03' => 'Maret',
+            '04' => 'April',   '05' => 'Mei',      '06' => 'Juni',
+            '07' => 'Juli',    '08' => 'Agustus',  '09' => 'September',
+            '10' => 'Oktober', '11' => 'November', '12' => 'Desember'
+        ];
+        $nama_bulan_str = ($b_names[$month] ?? $month) . ' ' . $year;
+        $judul_bulan = 'BULAN ' . strtoupper($nama_bulan_str);
+
+        $tanggal_list = $this->_get_tanggal_list_bulan($year, $month);
+
+        $this->db->where('status_keaktifan', 'Aktif');
+        $this->db->order_by('nama_ptk', 'ASC');
+        $guru_list = $this->db->get('ptk')->result();
+
+        $f_hadir  = $cfg['field_hadir'];
+        $f_status = $cfg['field_status'];
+        $f_ket    = $cfg['field_ket'];
+
+        $this->db->select("id, id_ptk, tanggal, {$f_hadir} AS is_hadir, {$f_status} AS status_keg, {$f_ket} AS ket_keg, catatan");
+        $this->db->where('YEAR(tanggal)', $year);
+        $this->db->where('MONTH(tanggal)', $month);
+        $recs = $this->db->get('gaji_ceklis_harian_kehadiran')->result();
+
+        $matrix = [];
+        foreach ($recs as $r) {
+            $pid = (int)$r->id_ptk;
+            $tgl = $r->tanggal;
+            $is_h = (int)($r->is_hadir ?? 0);
+            $st   = $r->status_keg;
+            $kt   = $r->ket_keg ?: $r->catatan;
+
+            if (empty($st) && $is_h === 1) {
+                $st = 'Hadir';
+            }
+
+            if (!empty($st) || $is_h === 1) {
+                $matrix[$pid][$tgl] = (object)[
+                    'status'     => $st ?: 'Hadir',
+                    'keterangan' => $kt,
+                    'is_hadir'   => $is_h,
+                ];
+            }
+        }
+
+        $th_style  = '<style bgcolor="#1E293B" color="#FFFFFF" border="thin #94A3B8" height="22"><b><center>';
+        $th_end    = '</center></b></style>';
+        $td_c      = '<style border="thin #CBD5E1"><center>';
+        $td_l      = '<style border="thin #CBD5E1"><left>';
+        $td_end    = '</style>';
+
+        // Sheet 1: Detail Presensi Harian
+        $detail_rows = [];
+        $detail_rows[] = ['<style font-size="13"><b><left>' . $cfg['judul'] . '</left></b></style>'];
+        $detail_rows[] = ['<style font-size="11"><b><left>' . $judul_bulan . '</left></b></style>'];
+        $detail_rows[] = [];
+
+        $header_detail = [
+            $th_style . 'No' . $th_end,
+            $th_style . 'Nama PTK (Guru & Staf)' . $th_end,
+            $th_style . 'NIY' . $th_end,
+        ];
+        foreach ($tanggal_list as $t) {
+            $ts_hdr = strtotime($t->tanggal_absensi);
+            $d_str  = date('d', $ts_hdr);
+            $dow    = (int)date('w', $ts_hdr);
+            $is_lib = (isset($t->status) && $t->status === 'Libur');
+            if ($dow === 0) {
+                $header_detail[] = '<style bgcolor="#B91C1C" color="#FFFFFF" border="thin #94A3B8" height="22"><b><center>' . $d_str . '</center></b></style>';
+            } elseif ($dow === 6) {
+                $header_detail[] = '<style bgcolor="#1E3A8A" color="#FFFFFF" border="thin #94A3B8" height="22"><b><center>' . $d_str . '</center></b></style>';
+            } elseif ($is_lib) {
+                $header_detail[] = '<style bgcolor="#64748B" color="#FFFFFF" border="thin #94A3B8" height="22"><b><center>' . $d_str . '</center></b></style>';
+            } else {
+                $header_detail[] = $th_style . $d_str . $th_end;
+            }
+        }
+        $header_detail[] = '<style bgcolor="#15803D" color="#FFFFFF" border="thin #94A3B8" height="22"><b><center>HADIR</center></b></style>';
+        $header_detail[] = '<style bgcolor="#D97706" color="#FFFFFF" border="thin #94A3B8" height="22"><b><center>S</center></b></style>';
+        $header_detail[] = '<style bgcolor="#2563EB" color="#FFFFFF" border="thin #94A3B8" height="22"><b><center>I</center></b></style>';
+        $header_detail[] = '<style bgcolor="#DC2626" color="#FFFFFF" border="thin #94A3B8" height="22"><b><center>A</center></b></style>';
+        $detail_rows[] = $header_detail;
+
+        $no_d = 1;
+        $rekap_data = [];
+        foreach ($guru_list as $g) {
+            $pid = (int)$g->id_ptk;
+            $h_c = 0; $s_c = 0; $i_c = 0; $a_c = 0;
+            $row_d = [
+                $td_c . $no_d++ . $td_end,
+                $td_l . html_escape($g->nama_ptk) . $td_end,
+                $td_c . (!empty($g->niy) ? $g->niy : '-') . $td_end,
+            ];
+
+            foreach ($tanggal_list as $t) {
+                $tgl = $t->tanggal_absensi;
+                $po  = $matrix[$pid][$tgl] ?? null;
+                $is_lib = (isset($t->status) && $t->status === 'Libur');
+
+                if ($po) {
+                    $st = $po->status;
+                    if ($st === 'Hadir') {
+                        $row_d[] = '<style bgcolor="#DCFCE7" color="#166534" border="thin #CBD5E1"><b><center>H</center></b></style>';
+                        $h_c++;
+                    } elseif ($st === 'Sakit') {
+                        $row_d[] = '<style bgcolor="#FEF9C3" color="#854D0E" border="thin #CBD5E1"><b><center>S</center></b></style>';
+                        $s_c++;
+                    } elseif ($st === 'Izin') {
+                        $row_d[] = '<style bgcolor="#DBEAFE" color="#1E40AF" border="thin #CBD5E1"><b><center>I</center></b></style>';
+                        $i_c++;
+                    } elseif ($st === 'Alfa') {
+                        $row_d[] = '<style bgcolor="#FEE2E2" color="#991B1B" border="thin #CBD5E1"><b><center>A</center></b></style>';
+                        $a_c++;
+                    } else {
+                        $row_d[] = $td_c . '-' . $td_end;
+                    }
+                } elseif ($is_lib) {
+                    $row_d[] = '<style bgcolor="#F1F5F9" color="#94A3B8" border="thin #CBD5E1"><center>L</center></style>';
+                } else {
+                    $row_d[] = $td_c . '-' . $td_end;
+                }
+            }
+
+            $row_d[] = '<style bgcolor="#F0FDF4" color="#166534" border="thin #CBD5E1"><b><center>' . $h_c . '</center></b></style>';
+            $row_d[] = '<style bgcolor="#FEFCE8" color="#854D0E" border="thin #CBD5E1"><b><center>' . $s_c . '</center></b></style>';
+            $row_d[] = '<style bgcolor="#EFF6FF" color="#1E40AF" border="thin #CBD5E1"><b><center>' . $i_c . '</center></b></style>';
+            $row_d[] = '<style bgcolor="#FEF2F2" color="#991B1B" border="thin #CBD5E1"><b><center>' . $a_c . '</center></b></style>';
+
+            $detail_rows[] = $row_d;
+            $rekap_data[] = [
+                'nama' => $g->nama_ptk,
+                'niy'  => !empty($g->niy) ? $g->niy : '-',
+                'h'    => $h_c,
+                's'    => $s_c,
+                'i'    => $i_c,
+                'a'    => $a_c,
+            ];
+        }
+
+        // Sheet 2: Rekapitulasi
+        $rekap_rows = [];
+        $rekap_rows[] = ['<style font-size="13"><b><left>REKAPITULASI ' . $cfg['judul'] . '</left></b></style>'];
+        $rekap_rows[] = ['<style font-size="11"><b><left>' . $judul_bulan . '</left></b></style>'];
+        $rekap_rows[] = [];
+        $rekap_rows[] = [
+            $th_style . 'No' . $th_end,
+            $th_style . 'Nama PTK (Guru & Staf)' . $th_end,
+            $th_style . 'NIY' . $th_end,
+            '<style bgcolor="#15803D" color="#FFFFFF" border="thin #94A3B8" height="22"><b><center>TOTAL HADIR</center></b></style>',
+            '<style bgcolor="#D97706" color="#FFFFFF" border="thin #94A3B8" height="22"><b><center>SAKIT (S)</center></b></style>',
+            '<style bgcolor="#2563EB" color="#FFFFFF" border="thin #94A3B8" height="22"><b><center>IZIN (I)</center></b></style>',
+            '<style bgcolor="#DC2626" color="#FFFFFF" border="thin #94A3B8" height="22"><b><center>ALFA (A)</center></b></style>',
+        ];
+
+        $no_r = 1;
+        $tot_h = 0; $tot_s = 0; $tot_i = 0; $tot_a = 0;
+        foreach ($rekap_data as $rd) {
+            $tot_h += $rd['h'];
+            $tot_s += $rd['s'];
+            $tot_i += $rd['i'];
+            $tot_a += $rd['a'];
+            $rekap_rows[] = [
+                $td_c . $no_r++ . $td_end,
+                $td_l . html_escape($rd['nama']) . $td_end,
+                $td_c . $rd['niy'] . $td_end,
+                '<style bgcolor="#F0FDF4" color="#166534" border="thin #CBD5E1"><b><center>' . $rd['h'] . '</center></b></style>',
+                '<style bgcolor="#FEFCE8" color="#854D0E" border="thin #CBD5E1"><b><center>' . $rd['s'] . '</center></b></style>',
+                '<style bgcolor="#EFF6FF" color="#1E40AF" border="thin #CBD5E1"><b><center>' . $rd['i'] . '</center></b></style>',
+                '<style bgcolor="#FEF2F2" color="#991B1B" border="thin #CBD5E1"><b><center>' . $rd['a'] . '</center></b></style>',
+            ];
+        }
+
+        $rekap_rows[] = [
+            '<style bgcolor="#E2E8F0" border="thin #94A3B8"><b><center></center></b></style>',
+            '<style bgcolor="#E2E8F0" border="thin #94A3B8"><b><center>TOTAL KESELURUHAN</center></b></style>',
+            '<style bgcolor="#E2E8F0" border="thin #94A3B8"><b><center></center></b></style>',
+            '<style bgcolor="#DCFCE7" color="#166534" border="thin #94A3B8" height="22"><b><center>' . $tot_h . '</center></b></style>',
+            '<style bgcolor="#FEF9C3" color="#854D0E" border="thin #94A3B8" height="22"><b><center>' . $tot_s . '</center></b></style>',
+            '<style bgcolor="#DBEAFE" color="#1E40AF" border="thin #94A3B8" height="22"><b><center>' . $tot_i . '</center></b></style>',
+            '<style bgcolor="#FEE2E2" color="#991B1B" border="thin #94A3B8" height="22"><b><center>' . $tot_a . '</center></b></style>',
+        ];
+
+        $xlsx = \Shuchkin\SimpleXLSXGen::fromArray($detail_rows, 'Detail ' . $cfg['title']);
+        $xlsx->addSheet($rekap_rows, 'Rekapitulasi');
+        $filename = $cfg['filename'] . '_' . $selected_month . '.xlsx';
+        $xlsx->downloadAs($filename);
+    }
+
+    // =========================================================================
     // Simpan / Sunting Presensi Manual (Override oleh admin)
     // Menyimpan sesi 'manual' dengan status Hadir / Sakit / Izin / Alfa
     // Mendukung request AJAX (tanpa refresh halaman) maupun form submit biasa

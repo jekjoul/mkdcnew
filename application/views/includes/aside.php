@@ -771,6 +771,24 @@
                                 </a>
                             </li>
                             <li>
+                                <a href="<?php echo url('presensi/piket') ?>">
+                                    <i class="ri-circle-fill circle-icon"></i>
+                                    Presensi Piket
+                                </a>
+                            </li>
+                            <li>
+                                <a href="<?php echo url('presensi/literasi_dhuha') ?>">
+                                    <i class="ri-circle-fill circle-icon"></i>
+                                    Presensi Literasi Dhuha
+                                </a>
+                            </li>
+                            <li>
+                                <a href="<?php echo url('presensi/literasi_dzuhur') ?>">
+                                    <i class="ri-circle-fill circle-icon"></i>
+                                    Presensi Literasi Dzuhur
+                                </a>
+                            </li>
+                            <li>
                                 <a href="<?php echo url('presensi/siswa') ?>">
                                     <i class="ri-circle-fill circle-icon"></i>
                                     Presensi Siswa

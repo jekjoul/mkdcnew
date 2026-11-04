@@ -1,3 +1,4 @@
 application/config/database.php
 uploads/
 updates_sql/
+application/cache/sessions
