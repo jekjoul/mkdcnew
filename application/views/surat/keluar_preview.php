@@ -109,26 +109,85 @@
             width: 78px;
             height: 78px;
         }
+        .paper-landscape {
+            width: 297mm;
+            min-height: 210mm;
+            margin: 18px auto;
+            background: #fff;
+            padding: 15mm 18mm 20mm 18mm;
+            box-sizing: border-box;
+            position: relative;
+            font-family: 'Times New Roman', Times, serif;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+        }
+        .no-print-orient {
+            max-width: 297mm;
+            margin: 18px auto -10px auto;
+            text-align: center;
+            font-family: Arial, Helvetica, sans-serif;
+        }
+        .no-print-orient span {
+            display: inline-block;
+            padding: 5px 14px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: bold;
+            letter-spacing: 0.4px;
+            color: #fff;
+        }
         @media print {
             body { 
                 background: #fff; 
                 margin: 0;
                 padding: 0;
             }
-            .toolbar { 
-                display: none; 
+            .toolbar,
+            .no-print-orient { 
+                display: none !important; 
             }
             .paper {
+                page: page-portrait;
                 margin: 0 !important;
                 width: 100% !important;
                 min-height: 255mm !important;
                 padding: 0 !important;
                 position: relative !important;
                 box-sizing: border-box !important;
+                box-shadow: none !important;
+            }
+            .paper-landscape {
+                page: page-landscape;
+                page-break-before: always;
+                break-before: page;
+                margin: 0 !important;
+                width: 100% !important;
+                min-height: auto !important;
+                padding: 0 !important;
+                position: relative !important;
+                box-sizing: border-box !important;
+                box-shadow: none !important;
+            }
+            body.print-only-portrait .paper-landscape {
+                display: none !important;
+            }
+            body.print-only-landscape main.paper {
+                display: none !important;
+            }
+            body.print-only-landscape .paper-landscape:first-of-type {
+                page-break-before: auto !important;
+                break-before: auto !important;
             }
             @page {
-                size: A4;
+                size: A4 portrait;
                 margin: 12mm 22mm 15mm 22mm;
+            }
+            @page page-portrait {
+                size: A4 portrait;
+                margin: 12mm 22mm 15mm 22mm;
+            }
+            @page page-landscape {
+                size: A4 landscape;
+                margin: 12mm 15mm 12mm 15mm;
             }
             .qr-footer-fixed {
                 position: fixed !important;
@@ -140,11 +199,12 @@
             }
         }
     </style>
+    <style id="dynamicPrintStyle"></style>
 </head>
 <body>
     <div class="toolbar">
         <strong><?php echo $surat->nomor_surat ?></strong>
-        <div>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
             <a href="<?php echo url('surat/keluar') ?>">Kembali</a>
             <?php 
                 $edit_url = ($surat->metode_pembuatan === 'Otomatis') 
@@ -152,10 +212,21 @@
                     : url('surat/keluar_edit_manual/' . $surat->id_surat_keluar);
             ?>
             <a href="<?php echo $edit_url ?>">Edit</a>
-            <button type="button" onclick="window.print()">Cetak / Simpan PDF</button>
+            <?php if ($surat->jenis_template === 'sk_beban_kerja'): ?>
+                <button type="button" onclick="printSkMode('all')" style="background: #2563eb; border-color: #3b82f6; font-weight: bold;">Cetak Semua (SK Portrait + Lampiran Landscape)</button>
+                <button type="button" onclick="printSkMode('portrait')" title="Cetak Halaman SK Utama saja dalam format Portrait A4">Cetak SK (Portrait)</button>
+                <button type="button" onclick="printSkMode('landscape')" title="Cetak Lampiran 1, 2, 3 saja dalam format Landscape A4">Cetak Lampiran (Landscape)</button>
+            <?php else: ?>
+                <button type="button" onclick="window.print()">Cetak / Simpan PDF</button>
+            <?php endif; ?>
             <button type="button" onclick="showDeleteModal()" style="background: #dc2626; border-color: #dc2626; color: #fff; cursor: pointer;">Hapus Surat</button>
         </div>
     </div>
+    <?php if ($surat->jenis_template === 'sk_beban_kerja'): ?>
+        <div class="no-print-orient">
+            <span style="background: #1d4ed8;">📄 HALAMAN SK UTAMA — FORMAT PORTRAIT (A4: 210mm × 297mm)</span>
+        </div>
+    <?php endif; ?>
     <main class="paper">
         <?php if ($surat->metode_pembuatan === 'Manual'): ?>
             <!-- TAMPILAN PRATINJAU SURAT MANUAL -->
@@ -510,6 +581,212 @@
                     <div>Nomor: <?php echo html_escape($surat->nomor_surat) ?></div>
                 </div>
             </div>
+
+        <?php elseif ($surat->jenis_template === 'sk_beban_kerja'): ?>
+            <!-- TAMPILAN CETAK SURAT KEPUTUSAN (SK) BEBAN KERJA GURU, TAS & TUGAS TAMBAHAN PTK (SMP / SMA) -->
+            <?php
+            $payload = json_decode($surat->isi_surat, true) ?: [];
+            $jabatan_header_1     = !empty($payload['jabatan_header_1']) ? $payload['jabatan_header_1'] : 'KEPALA SEKOLAH MENENGAH PERTAMA (SMP)';
+            $jabatan_header_2     = !empty($payload['jabatan_header_2']) ? $payload['jabatan_header_2'] : 'MIFTAHUL KHOER BOARDING SCHOOL';
+            $tentang              = !empty($payload['tentang']) ? $payload['tentang'] : 'BEBAN KERJA GURU, TENAGA ADMINISTRASI DAN TUGAS TAMBAHAN PTK';
+            $semester_text        = !empty($payload['semester_text']) ? $payload['semester_text'] : 'SEMESTER 1 & 2';
+            $tahun_pelajaran_text = !empty($payload['tahun_pelajaran_text']) ? $payload['tahun_pelajaran_text'] : (date('Y') . '/' . (date('Y') + 1));
+            $menimbang_list       = !empty($payload['menimbang']) && is_array($payload['menimbang']) ? $payload['menimbang'] : [];
+            $mengingat_list       = !empty($payload['mengingat']) && is_array($payload['mengingat']) ? $payload['mengingat'] : [];
+            $memperhatikan_list   = !empty($payload['memperhatikan']) && is_array($payload['memperhatikan']) ? $payload['memperhatikan'] : [];
+            $poin_pertama         = !empty($payload['poin_pertama']) ? $payload['poin_pertama'] : '';
+            $poin_kedua           = !empty($payload['poin_kedua']) ? $payload['poin_kedua'] : '';
+            $poin_ketiga          = !empty($payload['poin_ketiga']) ? $payload['poin_ketiga'] : '';
+            $ditetapkan_di        = !empty($payload['ditetapkan_di']) ? $payload['ditetapkan_di'] : 'Panjalu';
+            $tembusan_list        = !empty($payload['tembusan']) && is_array($payload['tembusan']) ? $payload['tembusan'] : [];
+            $nama_ttd_sk          = !empty($payload['nama_penandatangan']) ? $payload['nama_penandatangan'] : ($surat->penandatangan_nama ?: 'Dr. SITI JULAEHA, M.Pd., Gr.');
+            $niy_ttd_sk           = !empty($payload['niy_penandatangan']) ? $payload['niy_penandatangan'] : '201507 1500 2 002';
+            $jabatan_ttd_sk       = !empty($payload['jabatan_penandatangan']) ? $payload['jabatan_penandatangan'] : ($surat->penandatangan_jabatan ?: 'Kepala Sekolah');
+
+            $bulan_indo_sk = [
+                1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni',
+                7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
+            ];
+            $ts_sk = strtotime($surat->tanggal_surat ?: date('Y-m-d'));
+            $tgl_sk_indo = date('d', $ts_sk) . ' ' . ($bulan_indo_sk[(int)date('n', $ts_sk)] ?? date('F', $ts_sk)) . ' ' . date('Y', $ts_sk);
+            ?>
+
+            <!-- KOP SURAT LEMBAGA (SMP / SMA) -->
+            <header class="kop" style="border-bottom: 3px double #111827; padding-bottom: 10px; margin-bottom: 16px;">
+                <?php if (!empty($surat->nama_kop)): ?>
+                    <?php
+                    $logo_kop = !empty($surat->kop_logo) ? url('uploads/kop_logo/' . $surat->kop_logo) : url('assets/images/logodc_round.png');
+                    $logo_kop_kanan = !empty($surat->logo_kanan) ? url('uploads/kop_logo/' . $surat->logo_kanan) : '';
+                    $sz_naungan = $surat->font_size_naungan ?: 14;
+                    $sz_naungan_2 = $surat->font_size_naungan_2 ?: 14;
+                    $sz_lembaga = $surat->font_size_lembaga ?: 18;
+                    $sz_sub = $surat->font_size_sub ?: 12;
+                    $sz_alamat = $surat->font_size_alamat ?: 9;
+                    $transform_text = ($surat->case_style === 'custom') ? 'none' : 'uppercase';
+                    ?>
+                    <table style="width: 100%; border-collapse: collapse; border: 0;">
+                        <tr>
+                            <td style="width: 75px; vertical-align: middle; text-align: left; padding-right: 10px; border: 0;">
+                                <img src="<?php echo $logo_kop ?>" alt="Logo Kiri" style="max-width: 80px; max-height: 80px;">
+                            </td>
+                            <td style="vertical-align: middle; text-align: center; border: 0;">
+                                <?php if (!empty($surat->naungan)): ?>
+                                    <div style="font-size: <?php echo $sz_naungan ?>px; font-weight: bold; text-transform: <?php echo $transform_text ?>;"><?php echo html_escape($surat->naungan) ?></div>
+                                <?php endif; ?>
+                                <?php if (!empty($surat->naungan_2)): ?>
+                                    <div style="font-size: <?php echo $sz_naungan_2 ?>px; font-weight: bold; text-transform: <?php echo $transform_text ?>;"><?php echo html_escape($surat->naungan_2) ?></div>
+                                <?php endif; ?>
+                                <div style="font-size: <?php echo $sz_lembaga ?>px; font-weight: bold; text-transform: <?php echo $transform_text ?>;"><?php echo html_escape($surat->kop_nama_lembaga ?: $surat->nama_lembaga) ?></div>
+                                <?php if (!empty($surat->sub_nama)): ?>
+                                    <div style="font-size: <?php echo $sz_sub ?>px; font-weight: bold; text-transform: <?php echo $transform_text ?>;"><?php echo html_escape($surat->sub_nama) ?></div>
+                                <?php endif; ?>
+                                <?php if (!empty($surat->alamat_kop)): ?>
+                                    <div style="font-size: <?php echo $sz_alamat ?>px; color: #111827; margin-top: 2px;"><?php echo html_escape($surat->alamat_kop) ?></div>
+                                <?php endif; ?>
+                                <?php if (!empty($surat->kontak)): ?>
+                                    <div style="font-size: <?php echo $sz_alamat ?>px; color: #111827;"><?php echo html_escape($surat->kontak) ?></div>
+                                <?php endif; ?>
+                            </td>
+                            <td style="width: 75px; vertical-align: middle; text-align: right; padding-left: 10px; border: 0;">
+                                <?php if (!empty($logo_kop_kanan)): ?>
+                                    <img src="<?php echo $logo_kop_kanan ?>" alt="Logo Kanan" style="max-width: 80px; max-height: 80px;">
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                    </table>
+                <?php else: ?>
+                    <div style="text-align: center;">
+                        <h4 style="margin:0; text-transform:uppercase; font-size:16px;"><?php echo html_escape($surat->nama_lembaga) ?></h4>
+                    </div>
+                <?php endif; ?>
+            </header>
+
+            <!-- JUDUL SK -->
+            <div style="text-align: center; margin-bottom: 14px; line-height: 1.35;">
+                <div style="font-size: 12pt; font-weight: bold; text-transform: uppercase;">SURAT KEPUTUSAN</div>
+                <div style="font-size: 11.5pt; font-weight: bold; text-transform: uppercase;"><?php echo html_escape($jabatan_header_1) ?></div>
+                <div style="font-size: 11.5pt; font-weight: bold; text-transform: uppercase;"><?php echo html_escape($jabatan_header_2) ?></div>
+                <div style="font-size: 11pt; margin-top: 2px;">Nomor : <?php echo html_escape($surat->nomor_surat) ?></div>
+                <div style="font-size: 11.5pt; font-weight: bold; margin-top: 6px; text-transform: uppercase;">TENTANG</div>
+                <div style="font-size: 11.5pt; font-weight: bold; text-transform: uppercase;"><?php echo html_escape($tentang) ?></div>
+                <div style="font-size: 11.5pt; font-weight: bold; text-transform: uppercase;"><?php echo html_escape($semester_text . ' TAHUN PELAJARAN ' . $tahun_pelajaran_text) ?></div>
+            </div>
+
+            <!-- KONSIDERAN (MENIMBANG, MENGINGAT, MEMPERHATIKAN) -->
+            <table style="width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 11pt; line-height: 1.35;">
+                <tr>
+                    <td style="width: 115px; vertical-align: top;">Menimbang</td>
+                    <td style="width: 15px; vertical-align: top;">:</td>
+                    <td style="vertical-align: top;">
+                        <table style="width: 100%; border-collapse: collapse; margin: 0;">
+                            <?php foreach ($menimbang_list as $idx => $m_item): ?>
+                                <tr>
+                                    <td style="width: 24px; vertical-align: top; padding-bottom: 3px;"><?php echo ($idx + 1) ?>.</td>
+                                    <td style="vertical-align: top; text-align: justify; padding-bottom: 3px;"><?php echo html_escape($m_item) ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </table>
+                    </td>
+                </tr>
+                <tr>
+                    <td style="vertical-align: top; padding-top: 6px;">Mengingat</td>
+                    <td style="vertical-align: top; padding-top: 6px;">:</td>
+                    <td style="vertical-align: top; padding-top: 6px;">
+                        <table style="width: 100%; border-collapse: collapse; margin: 0;">
+                            <?php foreach ($mengingat_list as $idx => $mg_item): ?>
+                                <tr>
+                                    <td style="width: 24px; vertical-align: top; padding-bottom: 3px;"><?php echo ($idx + 1) ?>.</td>
+                                    <td style="vertical-align: top; text-align: justify; padding-bottom: 3px;"><?php echo html_escape($mg_item) ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </table>
+                    </td>
+                </tr>
+                <tr>
+                    <td style="vertical-align: top; padding-top: 6px;">Memperhatikan</td>
+                    <td style="vertical-align: top; padding-top: 6px;">:</td>
+                    <td style="vertical-align: top; padding-top: 6px;">
+                        <table style="width: 100%; border-collapse: collapse; margin: 0;">
+                            <?php foreach ($memperhatikan_list as $idx => $mp_item):
+                                $mp_rendered = str_replace('{tanggal_sk}', $tgl_sk_indo, $mp_item);
+                            ?>
+                                <tr>
+                                    <td style="width: 24px; vertical-align: top; padding-bottom: 3px;"><?php echo ($idx + 1) ?>.</td>
+                                    <td style="vertical-align: top; text-align: justify; padding-bottom: 3px;"><?php echo html_escape($mp_rendered) ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </table>
+                    </td>
+                </tr>
+            </table>
+
+            <!-- MEMUTUSKAN -->
+            <div style="text-align: center; font-weight: bold; font-size: 11.5pt; margin: 10px 0 6px 0;">MEMUTUSKAN</div>
+            <table style="width: 100%; border-collapse: collapse; margin-bottom: 16px; font-size: 11pt; line-height: 1.35;">
+                <tr>
+                    <td style="width: 115px; vertical-align: top;">Menetapkan</td>
+                    <td style="width: 15px; vertical-align: top;">:</td>
+                    <td></td>
+                </tr>
+                <tr>
+                    <td style="vertical-align: top; font-weight: bold; padding-top: 4px;">Pertama</td>
+                    <td style="vertical-align: top; padding-top: 4px;">:</td>
+                    <td style="vertical-align: top; text-align: justify; padding-top: 4px;"><?php echo html_escape(str_replace('{tahun_pelajaran}', $tahun_pelajaran_text, $poin_pertama)) ?></td>
+                </tr>
+                <tr>
+                    <td style="vertical-align: top; font-weight: bold; padding-top: 4px;">Kedua</td>
+                    <td style="vertical-align: top; padding-top: 4px;">:</td>
+                    <td style="vertical-align: top; text-align: justify; padding-top: 4px;"><?php echo html_escape(str_replace('{tahun_pelajaran}', $tahun_pelajaran_text, $poin_kedua)) ?></td>
+                </tr>
+                <tr>
+                    <td style="vertical-align: top; font-weight: bold; padding-top: 4px;">Ketiga</td>
+                    <td style="vertical-align: top; padding-top: 4px;">:</td>
+                    <td style="vertical-align: top; text-align: justify; padding-top: 4px;"><?php echo html_escape(str_replace('{tahun_pelajaran}', $tahun_pelajaran_text, $poin_ketiga)) ?></td>
+                </tr>
+            </table>
+
+            <!-- BLOK TANDA TANGAN KEPALA SEKOLAH -->
+            <div style="display: flex; justify-content: flex-end; margin-top: 16px;">
+                <div style="width: 260px; text-align: left; font-size: 11pt; line-height: 1.35;">
+                    <table style="width: 100%; border-collapse: collapse;">
+                        <tr>
+                            <td style="width: 90px; padding: 1px 0;">Ditetapkan di</td>
+                            <td style="width: 10px; padding: 1px 0;">:</td>
+                            <td style="padding: 1px 0;"><?php echo html_escape($ditetapkan_di) ?></td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 1px 0;">Tanggal</td>
+                            <td style="padding: 1px 0;">:</td>
+                            <td style="padding: 1px 0;"><?php echo html_escape($tgl_sk_indo) ?></td>
+                        </tr>
+                    </table>
+                    <div style="margin-top: 4px;"><?php echo html_escape($jabatan_ttd_sk) ?></div>
+                    <div style="height: 62px; display: flex; align-items: center;">
+                        <?php if ($surat->tipe_ttd === 'digital'): ?>
+                            <div style="font-size: 9pt; color: #059669; font-style: italic; border: 1px dashed #059669; padding: 3px 8px; border-radius: 4px;">
+                                [ TTD Digital & Stempel Sah ]
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                    <div style="font-weight: bold; text-decoration: underline;"><?php echo html_escape($nama_ttd_sk) ?></div>
+                    <div>NIY. <?php echo html_escape($niy_ttd_sk) ?></div>
+                </div>
+            </div>
+
+            <!-- TEMBUSAN -->
+            <?php if (!empty($tembusan_list)): ?>
+                <div style="margin-top: 18px; font-size: 11pt; line-height: 1.35;">
+                    <div>Tembusan:</div>
+                    <table style="border-collapse: collapse; margin-top: 2px;">
+                        <?php foreach ($tembusan_list as $idx => $tb): ?>
+                            <tr>
+                                <td style="width: 20px; vertical-align: top;"><?php echo ($idx + 1) ?>.</td>
+                                <td style="vertical-align: top;"><?php echo html_escape($tb) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </table>
+                </div>
+            <?php endif; ?>
 
         <?php elseif ($surat->jenis_template === 'keterangan_siswa_aktif'): ?>
             <!-- TAMPILAN PRATINJAU SURAT KETERANGAN SISWA AKTIF SMP -->
@@ -1305,6 +1582,270 @@
         <?php endif; ?>
     </main>
 
+    <?php if ($surat->jenis_template === 'sk_beban_kerja'): ?>
+        <?php
+        $payload = json_decode($surat->isi_surat, true) ?: [];
+        $tentang              = !empty($payload['tentang']) ? $payload['tentang'] : 'BEBAN KERJA GURU, TENAGA ADMINISTRASI DAN TUGAS TAMBAHAN PTK';
+        $semester_text        = !empty($payload['semester_text']) ? $payload['semester_text'] : 'SEMESTER 1 & 2';
+        $tahun_pelajaran_text = !empty($payload['tahun_pelajaran_text']) ? $payload['tahun_pelajaran_text'] : (date('Y') . '/' . (date('Y') + 1));
+        $ditetapkan_di        = !empty($payload['ditetapkan_di']) ? $payload['ditetapkan_di'] : 'Panjalu';
+        $nama_ttd_sk          = !empty($payload['nama_penandatangan']) ? $payload['nama_penandatangan'] : ($surat->penandatangan_nama ?: 'Dr. SITI JULAEHA, M.Pd., Gr.');
+        $niy_ttd_sk           = !empty($payload['niy_penandatangan']) ? $payload['niy_penandatangan'] : '201507 1500 2 002';
+        $jabatan_ttd_sk       = !empty($payload['jabatan_penandatangan']) ? $payload['jabatan_penandatangan'] : ($surat->penandatangan_jabatan ?: 'Kepala Sekolah');
+        $rombels_sk           = !empty($payload['rombels']) && is_array($payload['rombels']) ? $payload['rombels'] : [];
+        $lampiran1_sk         = !empty($payload['lampiran1']) && is_array($payload['lampiran1']) ? $payload['lampiran1'] : [];
+        $lampiran2_sk         = !empty($payload['lampiran2']) && is_array($payload['lampiran2']) ? $payload['lampiran2'] : [];
+        $lampiran3_sk         = !empty($payload['lampiran3']) && is_array($payload['lampiran3']) ? $payload['lampiran3'] : [];
+
+        $bulan_indo_sk = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni',
+            7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
+        ];
+        $ts_sk = strtotime($surat->tanggal_surat ?: date('Y-m-d'));
+        $tgl_sk_indo = date('d', $ts_sk) . ' ' . ($bulan_indo_sk[(int)date('n', $ts_sk)] ?? date('F', $ts_sk)) . ' ' . date('Y', $ts_sk);
+        $tentang_lampiran_full = $tentang . ' ' . $semester_text . ' TAHUN PELAJARAN ' . $tahun_pelajaran_text;
+
+        // Group rombels by tingkat_angka
+        $tingkat_groups = [];
+        foreach ($rombels_sk as $rb) {
+            $ta = (string)($rb['tingkat_angka'] ?? '');
+            if (!isset($tingkat_groups[$ta])) {
+                $tingkat_groups[$ta] = [];
+            }
+            $tingkat_groups[$ta][] = $rb;
+        }
+        $total_rombel_cols = max(1, count($rombels_sk));
+        ?>
+
+        <!-- =================================================================== -->
+        <!-- HALAMAN 3 (LANDSCAPE): LAMPIRAN 1 - PEMBAGIAN BEBAN KERJA GURU      -->
+        <!-- =================================================================== -->
+        <div class="no-print-orient">
+            <span style="background: #059669;">📐 LAMPIRAN 1 (PEMBAGIAN BEBAN KERJA GURU) — FORMAT LANDSCAPE (A4: 297mm × 210mm)</span>
+        </div>
+        <section class="paper-landscape">
+            <div style="font-size: 10.5pt; line-height: 1.3; margin-bottom: 12px;">
+                <div style="font-weight: bold;">LAMPIRAN 1 SURAT KEPUTUSAN KEPALA SEKOLAH</div>
+                <table style="border-collapse: collapse; font-size: 10.5pt;">
+                    <tr>
+                        <td style="width: 85px; vertical-align: top;">NOMOR</td>
+                        <td style="width: 12px; vertical-align: top;">:</td>
+                        <td style="vertical-align: top;"><?php echo html_escape($surat->nomor_surat) ?></td>
+                    </tr>
+                    <tr>
+                        <td style="vertical-align: top;">TENTANG</td>
+                        <td style="vertical-align: top;">:</td>
+                        <td style="vertical-align: top; text-transform: uppercase;"><?php echo html_escape($tentang_lampiran_full) ?></td>
+                    </tr>
+                </table>
+            </div>
+
+            <div style="text-align: center; font-weight: bold; font-size: 11.5pt; line-height: 1.3; margin-bottom: 10px;">
+                <div>PEMBAGIAN BEBAN KERJA GURU</div>
+                <div>TAHUN PELAJARAN <?php echo html_escape($tahun_pelajaran_text) ?></div>
+            </div>
+
+            <table style="width: 100%; border-collapse: collapse; border: 1px solid #000; font-size: 10pt; line-height: 1.25;">
+                <thead>
+                    <tr>
+                        <th rowspan="3" style="border: 1px solid #000; padding: 4px 6px; text-align: center; width: 35px;">NO</th>
+                        <th rowspan="3" style="border: 1px solid #000; padding: 4px 8px; text-align: center;">NAMA GURU</th>
+                        <th rowspan="3" style="border: 1px solid #000; padding: 4px 8px; text-align: center;">MATA PELAJARAN</th>
+                        <th colspan="<?php echo $total_rombel_cols ?>" style="border: 1px solid #000; padding: 4px 6px; text-align: center;">KELAS</th>
+                        <th rowspan="3" style="border: 1px solid #000; padding: 4px 8px; text-align: center; width: 65px;">TOTAL</th>
+                    </tr>
+                    <tr>
+                        <?php if (!empty($tingkat_groups)): ?>
+                            <?php foreach ($tingkat_groups as $ta_label => $rb_items): ?>
+                                <th colspan="<?php echo count($rb_items) ?>" style="border: 1px solid #000; padding: 3px 4px; text-align: center;"><?php echo html_escape($ta_label) ?></th>
+                            <?php endforeach; ?>
+                        <?php else: ?>
+                            <th style="border: 1px solid #000; padding: 3px 4px; text-align: center;">-</th>
+                        <?php endif; ?>
+                    </tr>
+                    <tr>
+                        <?php if (!empty($rombels_sk)): ?>
+                            <?php foreach ($rombels_sk as $rb): ?>
+                                <th style="border: 1px solid #000; padding: 3px 4px; text-align: center; min-width: 32px;">
+                                    <?php echo html_escape(!empty($rb['label']) ? $rb['label'] : ($rb['kode_huruf'] ?? $rb['nama_rombel'])) ?>
+                                </th>
+                            <?php endforeach; ?>
+                        <?php else: ?>
+                            <th style="border: 1px solid #000; padding: 3px 4px; text-align: center;">-</th>
+                        <?php endif; ?>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php
+                    $t_no = 0;
+                    $prev_teacher = '';
+                    foreach ($lampiran1_sk as $row):
+                        $curr_teacher = trim((string)($row['nama_guru'] ?? ''));
+                        $is_same_teacher = ($curr_teacher !== '' && mb_strtolower($curr_teacher, 'UTF-8') === mb_strtolower($prev_teacher, 'UTF-8'));
+                        if (!$is_same_teacher) {
+                            $t_no++;
+                            $prev_teacher = $curr_teacher;
+                        }
+                        $sum_jam = 0;
+                        foreach ($rombels_sk as $rb) {
+                            $rk = $rb['key'] ?? '';
+                            $jv = isset($row['jam'][$rk]) ? (int)$row['jam'][$rk] : 0;
+                            if ($jv > 0) $sum_jam += $jv;
+                        }
+                        $tot_disp = ($sum_jam > 0) ? $sum_jam : ($row['total_manual'] ?? '');
+                    ?>
+                        <tr>
+                            <td style="border: 1px solid #000; padding: 3px 6px; text-align: center;"><?php echo $is_same_teacher ? '' : $t_no ?></td>
+                            <td style="border: 1px solid #000; padding: 3px 8px;"><?php echo $is_same_teacher ? '' : html_escape($curr_teacher) ?></td>
+                            <td style="border: 1px solid #000; padding: 3px 8px;"><?php echo html_escape($row['mapel'] ?? '') ?></td>
+                            <?php if (!empty($rombels_sk)): ?>
+                                <?php foreach ($rombels_sk as $rb):
+                                    $rk = $rb['key'] ?? '';
+                                    $jv = (isset($row['jam'][$rk]) && $row['jam'][$rk] !== '' && (int)$row['jam'][$rk] > 0) ? (int)$row['jam'][$rk] : '';
+                                ?>
+                                    <td style="border: 1px solid #000; padding: 3px 4px; text-align: center;"><?php echo html_escape($jv) ?></td>
+                                <?php endforeach; ?>
+                            <?php else: ?>
+                                <td style="border: 1px solid #000; padding: 3px 4px; text-align: center;"></td>
+                            <?php endif; ?>
+                            <td style="border: 1px solid #000; padding: 3px 6px; text-align: center;"><?php echo html_escape($tot_disp) ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+
+            <div style="display: flex; justify-content: flex-end; margin-top: 18px; page-break-inside: avoid;">
+                <div style="width: 260px; font-size: 10.5pt; line-height: 1.35;">
+                    <div><?php echo html_escape($ditetapkan_di) ?>, <?php echo html_escape($tgl_sk_indo) ?></div>
+                    <div><?php echo html_escape(rtrim($jabatan_ttd_sk, ',')) ?>,</div>
+                    <div style="height: 55px;"></div>
+                    <div style="font-weight: bold; text-decoration: underline;"><?php echo html_escape($nama_ttd_sk) ?></div>
+                    <div>NIY. <?php echo html_escape($niy_ttd_sk) ?></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =================================================================== -->
+        <!-- HALAMAN 4 (LANDSCAPE): LAMPIRAN 2 - TUGAS TENAGA ADMINISTRASI (TAS) -->
+        <!-- =================================================================== -->
+        <div class="no-print-orient">
+            <span style="background: #059669;">📐 LAMPIRAN 2 (TENAGA ADMINISTRASI SEKOLAH / TAS) — FORMAT LANDSCAPE (A4: 297mm × 210mm)</span>
+        </div>
+        <section class="paper-landscape">
+            <div style="font-size: 10.5pt; line-height: 1.3; margin-bottom: 14px;">
+                <div style="font-weight: bold;">LAMPIRAN 2 SURAT KEPUTUSAN KEPALA SEKOLAH</div>
+                <table style="border-collapse: collapse; font-size: 10.5pt;">
+                    <tr>
+                        <td style="width: 85px; vertical-align: top;">NOMOR</td>
+                        <td style="width: 12px; vertical-align: top;">:</td>
+                        <td style="vertical-align: top;"><?php echo html_escape($surat->nomor_surat) ?></td>
+                    </tr>
+                    <tr>
+                        <td style="vertical-align: top;">TENTANG</td>
+                        <td style="vertical-align: top;">:</td>
+                        <td style="vertical-align: top; text-transform: uppercase;"><?php echo html_escape($tentang_lampiran_full) ?></td>
+                    </tr>
+                </table>
+            </div>
+
+            <div style="text-align: center; font-weight: bold; font-size: 11.5pt; line-height: 1.3; margin-bottom: 12px;">
+                <div>PEMBAGIAN TUGAS TENAGA ADMINISTRASI SEKOLAH</div>
+                <div>TAHUN PELAJARAN <?php echo html_escape($tahun_pelajaran_text) ?></div>
+            </div>
+
+            <table style="width: 100%; border-collapse: collapse; border: 1px solid #000; font-size: 10.5pt; line-height: 1.35;">
+                <thead>
+                    <tr>
+                        <th style="border: 1px solid #000; padding: 5px 8px; text-align: center; width: 42px;">NO</th>
+                        <th style="border: 1px solid #000; padding: 5px 10px; text-align: center;">NAMA GURU</th>
+                        <th style="border: 1px solid #000; padding: 5px 10px; text-align: center;">JABATAN</th>
+                        <th style="border: 1px solid #000; padding: 5px 10px; text-align: center;">KETERANGAN</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($lampiran2_sk as $idx => $row): ?>
+                        <tr>
+                            <td style="border: 1px solid #000; padding: 4px 8px; text-align: center;"><?php echo ($idx + 1) ?></td>
+                            <td style="border: 1px solid #000; padding: 4px 10px;"><?php echo html_escape($row['nama_guru'] ?? '') ?></td>
+                            <td style="border: 1px solid #000; padding: 4px 10px;"><?php echo html_escape($row['jabatan'] ?? '') ?></td>
+                            <td style="border: 1px solid #000; padding: 4px 10px;"><?php echo html_escape($row['keterangan'] ?? '') ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+
+            <div style="display: flex; justify-content: flex-end; margin-top: 24px; page-break-inside: avoid;">
+                <div style="width: 260px; font-size: 10.5pt; line-height: 1.35;">
+                    <div><?php echo html_escape($ditetapkan_di) ?>, <?php echo html_escape($tgl_sk_indo) ?></div>
+                    <div><?php echo html_escape(rtrim($jabatan_ttd_sk, ',')) ?>,</div>
+                    <div style="height: 55px;"></div>
+                    <div style="font-weight: bold; text-decoration: underline;"><?php echo html_escape($nama_ttd_sk) ?></div>
+                    <div>NIY. <?php echo html_escape($niy_ttd_sk) ?></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =================================================================== -->
+        <!-- HALAMAN 5 (LANDSCAPE): LAMPIRAN 3 - TUGAS TAMBAHAN PTK              -->
+        <!-- =================================================================== -->
+        <div class="no-print-orient">
+            <span style="background: #059669;">📐 LAMPIRAN 3 (TUGAS TAMBAHAN PTK) — FORMAT LANDSCAPE (A4: 297mm × 210mm)</span>
+        </div>
+        <section class="paper-landscape">
+            <div style="font-size: 10.5pt; line-height: 1.3; margin-bottom: 14px;">
+                <div style="font-weight: bold;">LAMPIRAN 3 SURAT KEPUTUSAN KEPALA SEKOLAH</div>
+                <table style="border-collapse: collapse; font-size: 10.5pt;">
+                    <tr>
+                        <td style="width: 85px; vertical-align: top;">NOMOR</td>
+                        <td style="width: 12px; vertical-align: top;">:</td>
+                        <td style="vertical-align: top;"><?php echo html_escape($surat->nomor_surat) ?></td>
+                    </tr>
+                    <tr>
+                        <td style="vertical-align: top;">TENTANG</td>
+                        <td style="vertical-align: top;">:</td>
+                        <td style="vertical-align: top; text-transform: uppercase;"><?php echo html_escape($tentang_lampiran_full) ?></td>
+                    </tr>
+                </table>
+            </div>
+
+            <div style="text-align: center; font-weight: bold; font-size: 11.5pt; line-height: 1.3; margin-bottom: 12px;">
+                <div>PEMBAGIAN TUGAS TAMBAHAN PTK</div>
+                <div>TAHUN PELAJARAN <?php echo html_escape($tahun_pelajaran_text) ?></div>
+            </div>
+
+            <table style="width: 100%; border-collapse: collapse; border: 1px solid #000; font-size: 10.5pt; line-height: 1.35;">
+                <thead>
+                    <tr>
+                        <th style="border: 1px solid #000; padding: 5px 8px; text-align: center; width: 42px;">NO</th>
+                        <th style="border: 1px solid #000; padding: 5px 10px; text-align: center;">NAMA GURU</th>
+                        <th style="border: 1px solid #000; padding: 5px 10px; text-align: center;">JABATAN</th>
+                        <th style="border: 1px solid #000; padding: 5px 10px; text-align: center;">KETERANGAN</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($lampiran3_sk as $idx => $row): ?>
+                        <tr>
+                            <td style="border: 1px solid #000; padding: 4px 8px; text-align: center;"><?php echo ($idx + 1) ?></td>
+                            <td style="border: 1px solid #000; padding: 4px 10px;"><?php echo html_escape($row['nama_guru'] ?? '') ?></td>
+                            <td style="border: 1px solid #000; padding: 4px 10px;"><?php echo html_escape($row['jabatan'] ?? '') ?></td>
+                            <td style="border: 1px solid #000; padding: 4px 10px;"><?php echo html_escape($row['keterangan'] ?? '') ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+
+            <div style="display: flex; justify-content: flex-end; margin-top: 24px; page-break-inside: avoid;">
+                <div style="width: 260px; font-size: 10.5pt; line-height: 1.35;">
+                    <div><?php echo html_escape($ditetapkan_di) ?>, <?php echo html_escape($tgl_sk_indo) ?></div>
+                    <div><?php echo html_escape(rtrim($jabatan_ttd_sk, ',')) ?>,</div>
+                    <div style="height: 55px;"></div>
+                    <div style="font-weight: bold; text-decoration: underline;"><?php echo html_escape($nama_ttd_sk) ?></div>
+                    <div>NIY. <?php echo html_escape($niy_ttd_sk) ?></div>
+                </div>
+            </div>
+        </section>
+    <?php endif; ?>
+
     <!-- Modal Konfirmasi Hapus Surat -->
     <div id="previewDeleteModal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.55); z-index: 9999; align-items: center; justify-content: center; font-family: Arial, sans-serif;">
         <div style="background: #fff; border-radius: 16px; max-width: 420px; width: 90%; padding: 24px; text-align: center; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04);">
@@ -1328,6 +1869,32 @@
         }
         function hideDeleteModal() {
             document.getElementById('previewDeleteModal').style.display = 'none';
+        }
+        function printSkMode(mode) {
+            var styleEl = document.getElementById('dynamicPrintStyle');
+            document.body.classList.remove('print-only-portrait', 'print-only-landscape');
+            if (mode === 'portrait') {
+                document.body.classList.add('print-only-portrait');
+                if (styleEl) {
+                    styleEl.innerHTML = '@media print { @page { size: A4 portrait !important; margin: 12mm 22mm 15mm 22mm !important; } }';
+                }
+            } else if (mode === 'landscape') {
+                document.body.classList.add('print-only-landscape');
+                if (styleEl) {
+                    styleEl.innerHTML = '@media print { @page { size: A4 landscape !important; margin: 12mm 15mm 12mm 15mm !important; } .paper-landscape { page: auto !important; } }';
+                }
+            } else {
+                if (styleEl) {
+                    styleEl.innerHTML = '';
+                }
+            }
+            window.print();
+            setTimeout(function() {
+                document.body.classList.remove('print-only-portrait', 'print-only-landscape');
+                if (styleEl) {
+                    styleEl.innerHTML = '';
+                }
+            }, 600);
         }
     </script>
 </body>

@@ -611,7 +611,7 @@ class Surat extends MY_Controller
 
         $data = [
             'nama_preset'           => $nama_preset,
-            'jenis_sk'              => 'sk_pengangkatan',
+            'jenis_sk'              => post('jenis_sk') ?: 'sk_pengangkatan',
             'tentang'               => post('tentang'),
             'menimbang'             => post('menimbang'),
             'mengingat_json'        => post('mengingat_json'),
@@ -847,6 +847,767 @@ class Surat extends MY_Controller
         redirect('surat/keluar_preview/' . $id_surat_keluar);
     }
 
+    // =========================================================================
+    // SK BEBAN KERJA GURU, TENAGA ADMINISTRASI, DAN TUGAS TAMBAHAN PTK (SMP/SMA)
+    // =========================================================================
+    public function sk_beban_kerja($id = null)
+    {
+        $this->init_db();
+
+        $surat_edit = null;
+        $payload_edit = [];
+        if ($id) {
+            $surat_edit = $this->db->get_where('surat_keluar', ['id_surat_keluar' => (int)$id])->row();
+            if ($surat_edit) {
+                $payload_edit = json_decode($surat_edit->isi_surat, true) ?: [];
+            }
+        }
+
+        // Tentukan Lembaga (SMP atau SMA)
+        $id_lembaga_req = (int)$this->input->get('id_lembaga');
+        if ($surat_edit && !empty($surat_edit->id_lembaga)) {
+            $id_lembaga = (int)$surat_edit->id_lembaga;
+        } elseif (!empty($payload_edit['id_lembaga'])) {
+            $id_lembaga = (int)$payload_edit['id_lembaga'];
+        } elseif ($id_lembaga_req > 0) {
+            $id_lembaga = $id_lembaga_req;
+        } else {
+            $id_lembaga = 1; // Default SMP
+        }
+
+        // Ambil daftar lembaga khusus SMP & SMA
+        $this->db->where_in('nama_lembaga_singkat', ['SMPMK', 'SMAMK']);
+        $this->db->or_where_in('bentuk_pendidikan', ['SMP', 'SMA']);
+        $this->db->order_by('id_lembaga', 'ASC');
+        $lembaga_sekolah_list = $this->db->get('lembaga')->result();
+        if (empty($lembaga_sekolah_list)) {
+            $lembaga_sekolah_list = $this->db->order_by('id_lembaga', 'ASC')->get('lembaga')->result();
+        }
+
+        // Validasi id_lembaga agar pasti merupakan SMP atau SMA
+        $valid_ids = array_map(function($l) { return (int)$l->id_lembaga; }, $lembaga_sekolah_list);
+        if (!in_array($id_lembaga, $valid_ids, true) && !empty($valid_ids)) {
+            $id_lembaga = $valid_ids[0];
+        }
+
+        // Tahun Pelajaran List & Aktif
+        $this->db->order_by('id_tahun_pelajaran', 'DESC');
+        $tp_list = $this->db->get('pembelajaran_tahun_pelajaran')->result();
+        $tp_aktif = $this->db->get_where('pembelajaran_tahun_pelajaran', ['status' => 'Aktif'])->row();
+        if (!$tp_aktif && !empty($tp_list)) {
+            $tp_aktif = $tp_list[0];
+        }
+
+        $id_tahun_pelajaran = !empty($payload_edit['id_tahun_pelajaran'])
+            ? (int)$payload_edit['id_tahun_pelajaran']
+            : ($tp_aktif ? (int)$tp_aktif->id_tahun_pelajaran : 0);
+
+        $page_title = $surat_edit
+            ? 'Edit SK Beban Kerja Guru, TAS & Tugas Tambahan PTK'
+            : 'Buat SK Beban Kerja Guru, TAS & Tugas Tambahan PTK';
+        $this->setPage($page_title, 'surat/sk_beban_kerja', 'solar:clipboard-list-bold-duotone');
+
+        // Kop Surat List
+        $this->db->where('status', 'Aktif');
+        $this->db->order_by('id_kop_surat', 'ASC');
+        $kop_list = $this->db->get('surat_kop')->result();
+
+        // Kode Surat List
+        $this->db->select('sk.*, l.nama_lembaga');
+        $this->db->from('surat_kode sk');
+        $this->db->join('lembaga l', 'l.id_lembaga = sk.id_lembaga', 'left');
+        $this->db->where('sk.status', 'Aktif');
+        $this->db->order_by('sk.id_lembaga', 'ASC');
+        $this->db->order_by('sk.kode_jenis', 'ASC');
+        $kode_list = $this->db->get()->result();
+
+        // Build auto-loaded data dari settingan pembelajaran untuk lembaga terpilih
+        $auto_data = $this->buildBebanKerjaData($id_lembaga, $id_tahun_pelajaran, $surat_edit ? (int)$surat_edit->id_surat_keluar : 0);
+
+        // Selected Kop
+        $selected_kop = null;
+        $target_kop_id = ($surat_edit && !empty($surat_edit->id_kop_surat))
+            ? (int)$surat_edit->id_kop_surat
+            : (int)$auto_data['lembaga_info']['id_kop_surat'];
+        foreach ($kop_list as $kp) {
+            if ((int)$kp->id_kop_surat === $target_kop_id) {
+                $selected_kop = $kp;
+                break;
+            }
+        }
+        if (!$selected_kop && !empty($kop_list)) {
+            $selected_kop = $kop_list[0];
+        }
+
+        // Selected Kode
+        $selected_kode = null;
+        $target_kode_id = ($surat_edit && !empty($surat_edit->id_kode_surat))
+            ? (int)$surat_edit->id_kode_surat
+            : (int)$auto_data['lembaga_info']['id_kode_surat'];
+        foreach ($kode_list as $kd) {
+            if ((int)$kd->id_kode_surat === $target_kode_id) {
+                $selected_kode = $kd;
+                break;
+            }
+        }
+        if (!$selected_kode && !empty($kode_list)) {
+            $selected_kode = $kode_list[0];
+        }
+
+        $nomor_urut = ($surat_edit && !empty($surat_edit->nomor_urut))
+            ? (int)$surat_edit->nomor_urut
+            : (int)$auto_data['lembaga_info']['nomor_urut'];
+
+        // Data Master PTK Aktif
+        $this->db->where('status_keaktifan', 'Aktif');
+        $this->db->order_by('nama_ptk', 'ASC');
+        $ptk_list = $this->db->get('ptk')->result();
+        foreach ($ptk_list as $p) {
+            $p->nama_lengkap = $this->formatNamaPtkLengkap($p->nama_ptk, $p->gelar_depan ?? '', $p->gelar_belakang ?? '', false);
+            $p->nama_lengkap_upper = $this->formatNamaPtkLengkap($p->nama_ptk, $p->gelar_depan ?? '', $p->gelar_belakang ?? '', true);
+            $p->niy_formatted = $this->formatNiyDisplay($p->niy ?? '');
+        }
+
+        // Data Master Mapel Aktif
+        $this->db->where('status', 'Aktif');
+        $this->db->order_by('urutan', 'ASC');
+        $this->db->order_by('id_mapel', 'ASC');
+        $mapel_list = $this->db->get('mapel')->result();
+
+        // Data Master Dasar Hukum SK
+        $this->db->order_by('urutan', 'ASC');
+        $this->db->order_by('id_dasar_hukum', 'ASC');
+        $dasar_hukum_list = $this->db->get('surat_dasar_hukum')->result();
+
+        // Data Preset SK Beban Kerja
+        $this->db->where('jenis_sk', 'sk_beban_kerja');
+        $this->db->order_by('id_preset', 'DESC');
+        $preset_list = $this->db->get('surat_preset_sk')->result();
+
+        // Default 15 Dasar Hukum sesuai berkas SK Beban Kerja Resmi
+        $default_mengingat_sk_beban = [
+            'Undang-Undang Nomor 20 Tahun 2003 tentang Sistem Pendidikan Nasional',
+            'Undang-Undang Nomor 14 Tahun 2005 tentang Guru dan Dosen',
+            'Peraturan Pemerintah RI Nomor 19 Tahun 2017 tentang Perubahan Atas Peraturan Pemerintah Nomor 74 Tahun 2008 tentang Guru',
+            'Peraturan Pemerintah RI Nomor 13 Th 2015 tentang Perubahan Kedua Atas Peraturan Pemerintah Nomor 19 Tahun 2005 tentang Standar Nasional Pendidikan',
+            'Permendiknas Nomor 16 Tahun 2007 tentang Standar Kualifikasi Akademik dan Kompetensi Guru',
+            'Permendiknas Nomor 18 Tahun 2007 tentang Sertifikasi Bagi Guru Dalam Jabatan',
+            'Permenpan dan RB Nomor 16 Tahun 2009 tentang Jabatan Fungsional Guru dan Angka Kreditnya',
+            'Permendiknas Nomor 39 Tahun 2009 tentang Pemenuhan Beban Kerja Guru dan Pengawas Satuan Pendidikan',
+            'Permendiknas Nomor 27 Tahun 2010 tentang Program Induksi Bagi Guru Pemula',
+            'Permendiknas Nomor 28 Tahun 2010 tentang Penugasan Guru Sebagai Kepala Sekolah/Madrasah',
+            'Permendiknas Nomor 35 Tahun 2010 tentang Petunjuk Teknis Pelaksanaan Jabatan Fungsional Guru dan Angka Kreditnya',
+            'Permendikbud Nomor 160 Th 2014 tentang Pemberlakuan Kurikulum Tahun 2006 dan Kurikulum 2013',
+            'Permendikbud Nomor 22 Tahun 2016 tentang Standar Proses Pendidikan Dasar dan Menengah',
+            'Permendikbud Nomor 6 Tahun 2018 tentang Penugasan Guru Sebagai Kepala Sekolah',
+            'Peraturan Gubernur Jawa Barat Nomor 69 Tahun 2013 tentang Pembelajaran Muatan Lokal Bahasa dan Sastra Daerah pada Jenjang Pendidikan Dasar dan Menengah'
+        ];
+
+        $this->page_data['surat_edit']                 = $surat_edit;
+        $this->page_data['payload_edit']               = $payload_edit;
+        $this->page_data['id_lembaga']                 = $id_lembaga;
+        $this->page_data['id_tahun_pelajaran']         = $id_tahun_pelajaran;
+        $this->page_data['lembaga_sekolah_list']       = $lembaga_sekolah_list;
+        $this->page_data['tp_list']                    = $tp_list;
+        $this->page_data['kop_list']                   = $kop_list;
+        $this->page_data['selected_kop']               = $selected_kop;
+        $this->page_data['kode_list']                  = $kode_list;
+        $this->page_data['selected_kode']              = $selected_kode;
+        $this->page_data['nomor_urut']                 = $nomor_urut;
+        $this->page_data['ptk_list']                   = $ptk_list;
+        $this->page_data['mapel_list']                 = $mapel_list;
+        $this->page_data['dasar_hukum_list']           = $dasar_hukum_list;
+        $this->page_data['preset_list']                = $preset_list;
+        $this->page_data['auto_data']                  = $auto_data;
+        $this->page_data['default_mengingat_sk_beban'] = $default_mengingat_sk_beban;
+
+        $this->load->view('surat/form_sk_beban_kerja', $this->page_data);
+    }
+
+    public function get_beban_kerja_data_ajax()
+    {
+        $this->init_db();
+        $id_lembaga = (int)$this->input->get('id_lembaga') ?: 1;
+        $id_tahun_pelajaran = (int)$this->input->get('id_tahun_pelajaran');
+        $exclude_id = (int)$this->input->get('exclude_id');
+
+        $data = $this->buildBebanKerjaData($id_lembaga, $id_tahun_pelajaran, $exclude_id);
+        $this->output->set_content_type('application/json')->set_output(json_encode([
+            'status' => 'success',
+            'data'   => $data
+        ]));
+    }
+
+    private function buildBebanKerjaData($id_lembaga, $id_tahun_pelajaran = 0, $exclude_surat_id = 0)
+    {
+        $lembaga = $this->db->get_where('lembaga', ['id_lembaga' => (int)$id_lembaga])->row();
+        if (!$lembaga) {
+            $lembaga = $this->db->order_by('id_lembaga', 'ASC')->get('lembaga')->row();
+            $id_lembaga = $lembaga ? (int)$lembaga->id_lembaga : 1;
+        }
+
+        $is_sma = ($lembaga && (strtoupper(trim($lembaga->bentuk_pendidikan ?? '')) === 'SMA' || stripos($lembaga->nama_lembaga ?? '', 'SMA') !== false || strtoupper(trim($lembaga->nama_lembaga_singkat ?? '')) === 'SMAMK'));
+        $jenjang = $is_sma ? 'SMA' : 'SMP';
+
+        // Tahun Pelajaran
+        if ($id_tahun_pelajaran <= 0) {
+            $tp_row = $this->db->get_where('pembelajaran_tahun_pelajaran', ['status' => 'Aktif'])->row();
+            if (!$tp_row) {
+                $tp_row = $this->db->order_by('id_tahun_pelajaran', 'DESC')->get('pembelajaran_tahun_pelajaran')->row();
+            }
+            $id_tahun_pelajaran = $tp_row ? (int)$tp_row->id_tahun_pelajaran : 0;
+        } else {
+            $tp_row = $this->db->get_where('pembelajaran_tahun_pelajaran', ['id_tahun_pelajaran' => (int)$id_tahun_pelajaran])->row();
+        }
+        $tahun_pelajaran_label = $tp_row ? $tp_row->tahun_pelajaran : (date('Y') . '/' . (date('Y') + 1));
+
+        // Pilih Kop Surat sesuai jenjang (SMP / SMA)
+        $kop_list = $this->db->where('status', 'Aktif')->order_by('id_kop_surat', 'ASC')->get('surat_kop')->result();
+        $id_kop_surat = 0;
+        foreach ($kop_list as $kp) {
+            if (stripos($kp->nama_kop, $jenjang) !== false || stripos($kp->nama_lembaga, $jenjang) !== false) {
+                $id_kop_surat = (int)$kp->id_kop_surat;
+                break;
+            }
+        }
+        if (!$id_kop_surat && !empty($kop_list)) {
+            $id_kop_surat = (int)$kop_list[0]->id_kop_surat;
+        }
+
+        // Pilih Kode Surat SK Kepala Sekolah sesuai lembaga (SMPMK / SMAMK)
+        $kode_list = $this->db->where('id_lembaga', (int)$id_lembaga)->where('status', 'Aktif')->order_by('id_kode_surat', 'ASC')->get('surat_kode')->result();
+        $selected_kode = null;
+        foreach ($kode_list as $kd) {
+            if (stripos($kd->nama_jenis, 'Keputusan') !== false || $kd->kode_jenis === '01') {
+                $selected_kode = $kd;
+                break;
+            }
+        }
+        if (!$selected_kode && !empty($kode_list)) {
+            $selected_kode = $kode_list[0];
+        }
+
+        $nomor_urut = 1;
+        $nomor_surat = '01.001/' . ($is_sma ? 'SMAMK' : 'SMPMK') . '/VII/' . date('Y');
+        if ($selected_kode) {
+            $nomor_urut = $this->nextNomorUrut($selected_kode->id_kode_surat, date('Y'), $exclude_surat_id);
+            $nomor_surat = $this->formatNomorSurat($selected_kode, $nomor_urut, date('Y'), date('Y-m-d'));
+        }
+
+        // Kepala Sekolah
+        $id_kepsek = ($lembaga && !empty($lembaga->id_ptk_kepsek)) ? (int)$lembaga->id_ptk_kepsek : 0;
+        $kepsek = null;
+        if ($id_kepsek > 0) {
+            $kepsek = $this->db->get_where('ptk', ['id_ptk' => $id_kepsek])->row();
+        }
+        if (!$kepsek) {
+            $kepsek = $this->db->get_where('ptk', ['penugasan' => 'Kepala Sekolah', 'status_keaktifan' => 'Aktif'])->row();
+        }
+        $nama_kepsek_normal = $kepsek ? $this->formatNamaPtkLengkap($kepsek->nama_ptk, $kepsek->gelar_depan ?? '', $kepsek->gelar_belakang ?? '', false) : 'Dr. Siti Julaeha, M.Pd., Gr.';
+        $nama_kepsek_upper  = $kepsek ? $this->formatNamaPtkLengkap($kepsek->nama_ptk, $kepsek->gelar_depan ?? '', $kepsek->gelar_belakang ?? '', true) : 'Dr. SITI JULAEHA, M.Pd., Gr.';
+        $niy_kepsek         = $kepsek ? $this->formatNiyDisplay($kepsek->niy ?? '') : '201507 1500 2 002';
+
+        // Lokasi Ditetapkan (Kecamatan lembaga, e.g. Panjalu)
+        $raw_kec = ($lembaga && !empty($lembaga->kecamatan)) ? trim($lembaga->kecamatan) : 'Panjalu';
+        if (is_numeric($raw_kec) && $this->db->table_exists('reg_kecamatan')) {
+            $reg_kec = $this->db->get_where('reg_kecamatan', ['id_kec' => $raw_kec])->row();
+            if ($reg_kec && !empty($reg_kec->nama)) {
+                $raw_kec = $reg_kec->nama;
+            }
+        }
+        $clean_kec = preg_replace('/^(KEC\.?|KECAMATAN)\s+/i', '', $raw_kec);
+        $ditetapkan_di = ucwords(strtolower($clean_kec ?: 'Panjalu'));
+
+        $jabatan_header_1 = $is_sma
+            ? 'KEPALA SEKOLAH MENENGAH ATAS (SMA)'
+            : 'KEPALA SEKOLAH MENENGAH PERTAMA (SMP)';
+        $jabatan_header_2 = strtoupper(trim(preg_replace('/^(SMP|SMA)\s+/i', '', $lembaga ? $lembaga->nama_lembaga : 'MIFTAHUL KHOER BOARDING SCHOOL')));
+
+        $tembusan_default = $is_sma
+            ? [
+                'Kepala Cabang Dinas Pendidikan Wilayah XIII',
+                'Ketua Yayasan Miftahul Khoer El-Istohary',
+                'Yang bersangkutan'
+            ]
+            : [
+                'Kepala Dinas Pendidikan Kabupaten Ciamis',
+                'Ketua Yayasan Miftahul Khoer El-Istohary',
+                'Yang bersangkutan'
+            ];
+
+        // =====================================================================
+        // 1. AMBIL DAFTAR ROMBEL (PEMBELAJARAN) KHUSUS LEMBAGA INI (SMP ATAU SMA)
+        // =====================================================================
+        $this->db->select('p.id_pembelajaran, p.id_tingkat_sekolah, t.nama_tingkat, t.tingkat_angka, p.id_rombel, r.nama_rombel, p.id_ptk_wali, w.nama_ptk as wali_nama, w.gelar_depan as wali_gd, w.gelar_belakang as wali_gb');
+        $this->db->from('pembelajaran p');
+        $this->db->join('master_tingkat_sekolah t', 't.id_tingkat_sekolah = p.id_tingkat_sekolah');
+        $this->db->join('rombel r', 'r.id_rombel = p.id_rombel');
+        $this->db->join('ptk w', 'w.id_ptk = p.id_ptk_wali', 'left');
+        $this->db->where('p.id_lembaga', (int)$id_lembaga);
+        $this->db->where('p.id_tahun_pelajaran', (int)$id_tahun_pelajaran);
+        $this->db->where('p.status', 'Aktif');
+        $this->db->order_by('CAST(t.tingkat_angka AS UNSIGNED)', 'ASC');
+        $this->db->order_by('r.nama_rombel', 'ASC');
+        $pembelajaran_rows = $this->db->get()->result();
+
+        // Fallback jika di tahun pelajaran terpilih belum ada yang berstatus Aktif, ambil semua status di tahun itu
+        if (empty($pembelajaran_rows)) {
+            $this->db->select('p.id_pembelajaran, p.id_tingkat_sekolah, t.nama_tingkat, t.tingkat_angka, p.id_rombel, r.nama_rombel, p.id_ptk_wali, w.nama_ptk as wali_nama, w.gelar_depan as wali_gd, w.gelar_belakang as wali_gb');
+            $this->db->from('pembelajaran p');
+            $this->db->join('master_tingkat_sekolah t', 't.id_tingkat_sekolah = p.id_tingkat_sekolah');
+            $this->db->join('rombel r', 'r.id_rombel = p.id_rombel');
+            $this->db->join('ptk w', 'w.id_ptk = p.id_ptk_wali', 'left');
+            $this->db->where('p.id_lembaga', (int)$id_lembaga);
+            $this->db->where('p.id_tahun_pelajaran', (int)$id_tahun_pelajaran);
+            $this->db->order_by('CAST(t.tingkat_angka AS UNSIGNED)', 'ASC');
+            $this->db->order_by('r.nama_rombel', 'ASC');
+            $pembelajaran_rows = $this->db->get()->result();
+        }
+
+        $rombels = [];
+        $tingkat_counter = [];
+        $pembelajaran_ids = [];
+        foreach ($pembelajaran_rows as $pr) {
+            $ta = (string)$pr->tingkat_angka;
+            $tingkat_counter[$ta] = ($tingkat_counter[$ta] ?? 0) + 1;
+            $huruf = chr(64 + $tingkat_counter[$ta]); // A, B, C...
+            $col_key = 'rombel_' . $pr->id_pembelajaran;
+            $pembelajaran_ids[] = (int)$pr->id_pembelajaran;
+            $rombels[] = [
+                'key'             => $col_key,
+                'id_pembelajaran' => (int)$pr->id_pembelajaran,
+                'tingkat_angka'   => $ta,
+                'nama_tingkat'    => $pr->nama_tingkat,
+                'nama_rombel'     => $pr->nama_rombel,
+                'kode_huruf'      => $huruf,
+                'label'           => $huruf // Default tampilkan A, B seperti di PDF, bisa diganti ke nama_rombel di form
+            ];
+        }
+
+        // =====================================================================
+        // 2. LAMPIRAN 1: PEMBAGIAN BEBAN KERJA GURU (DARI PEMBELAJARAN_MAPEL)
+        // =====================================================================
+        $lampiran1 = [];
+
+        // Baris 1: Kepala Sekolah (Ekuivalensi 24 JP sesuai SK PBM)
+        $empty_jam = [];
+        foreach ($rombels as $rb) {
+            $empty_jam[$rb['key']] = '';
+        }
+        $lampiran1[] = [
+            'id_ptk'       => $kepsek ? (int)$kepsek->id_ptk : 0,
+            'nama_guru'    => $nama_kepsek_normal,
+            'mapel'        => 'Kepala Sekolah',
+            'jam'          => $empty_jam,
+            'total_manual' => 24
+        ];
+
+        $ptk_ids_in_lembaga = [];
+        if ($kepsek) {
+            $ptk_ids_in_lembaga[(int)$kepsek->id_ptk] = true;
+        }
+
+        if (!empty($pembelajaran_ids)) {
+            $this->db->select('pm.id_pembelajaran, pm.id_mapel, pm.jumlah_jam, pm.id_ptk, m.nama_mapel, m.mapel_singkat, m.urutan as urutan_mapel, ptk.nama_ptk, ptk.gelar_depan, ptk.gelar_belakang, ptk.niy');
+            $this->db->from('pembelajaran_mapel pm');
+            $this->db->join('mapel m', 'm.id_mapel = pm.id_mapel');
+            $this->db->join('ptk', 'ptk.id_ptk = pm.id_ptk', 'left');
+            $this->db->where_in('pm.id_pembelajaran', $pembelajaran_ids);
+            $this->db->where('pm.jumlah_jam >', 0);
+            $this->db->where('pm.id_ptk IS NOT NULL', null, false);
+            $this->db->where('pm.id_ptk >', 0);
+            $this->db->order_by('ptk.niy', 'ASC');
+            $this->db->order_by('ptk.nama_ptk', 'ASC');
+            $this->db->order_by('m.urutan', 'ASC');
+            $this->db->order_by('m.id_mapel', 'ASC');
+            $pm_rows = $this->db->get()->result();
+
+            // Kelompokkan berdasarkan (id_ptk, id_mapel)
+            $grouped_pm = [];
+            foreach ($pm_rows as $pm) {
+                $pid = (int)$pm->id_ptk;
+                $mid = (int)$pm->id_mapel;
+                $ptk_ids_in_lembaga[$pid] = true;
+                $gkey = $pid . '_' . $mid;
+                if (!isset($grouped_pm[$gkey])) {
+                    $grouped_pm[$gkey] = [
+                        'id_ptk'       => $pid,
+                        'nama_guru'    => $this->formatNamaPtkLengkap($pm->nama_ptk, $pm->gelar_depan ?? '', $pm->gelar_belakang ?? '', false),
+                        'mapel'        => $pm->nama_mapel,
+                        'jam'          => $empty_jam,
+                        'total_manual' => ''
+                    ];
+                }
+                $col_key = 'rombel_' . (int)$pm->id_pembelajaran;
+                if (array_key_exists($col_key, $grouped_pm[$gkey]['jam'])) {
+                    $grouped_pm[$gkey]['jam'][$col_key] = (int)$pm->jumlah_jam;
+                }
+            }
+
+            // Urutkan agar jika Kepala Sekolah juga mengajar mapel di lembaga ini, baris mapelnya berada tepat di bawah baris Kepala Sekolah
+            $kepsek_id = $kepsek ? (int)$kepsek->id_ptk : 0;
+            foreach ($grouped_pm as $item) {
+                if ($kepsek_id > 0 && $item['id_ptk'] === $kepsek_id) {
+                    $lampiran1[] = $item;
+                }
+            }
+            foreach ($grouped_pm as $item) {
+                if ($kepsek_id <= 0 || $item['id_ptk'] !== $kepsek_id) {
+                    $lampiran1[] = $item;
+                }
+            }
+        }
+
+        // =====================================================================
+        // 3. LAMPIRAN 2: PEMBAGIAN TUGAS TENAGA ADMINISTRASI SEKOLAH (TAS)
+        // =====================================================================
+        $lampiran2 = [];
+        $added_tas = [];
+
+        // Cek dari gaji_ptk_tunjangan_rutin & ptk dengan penugasan TAS / Guru & TAS
+        $tunjangan_map = [];
+        if ($this->db->table_exists('gaji_ptk_tunjangan_rutin')) {
+            $t_rows = $this->db->get('gaji_ptk_tunjangan_rutin')->result();
+            foreach ($t_rows as $tr) {
+                $tunjangan_map[(int)$tr->id_ptk][] = trim($tr->nama_tunjangan);
+            }
+        }
+
+        // Ambil PTK aktif yang bertugas sebagai TAS / memiliki jabatan TU / Operator
+        $all_ptk = $this->db->where('status_keaktifan', 'Aktif')->order_by('niy', 'ASC')->order_by('nama_ptk', 'ASC')->get('ptk')->result();
+        $tas_candidates = [];
+        foreach ($all_ptk as $p) {
+            $pid = (int)$p->id_ptk;
+            $penugasan = trim($p->penugasan ?? '');
+            $t_list = $tunjangan_map[$pid] ?? [];
+            $jabatan_tas = '';
+            $priority = 99;
+
+            foreach ($t_list as $tn) {
+                if (stripos($tn, 'Kepala TU') !== false || stripos($tn, 'Kepala TAS') !== false) {
+                    $jabatan_tas = 'Kepala Tenaga Administrasi Sekolah';
+                    $priority = 1;
+                    break;
+                } elseif (stripos($tn, 'Operator') !== false || stripos($tn, 'Dapodik') !== false) {
+                    $jabatan_tas = 'Operator Sekolah';
+                    $priority = 2;
+                    break;
+                } elseif (stripos($tn, 'Rekap Data') !== false || stripos($tn, 'Data Kelas') !== false) {
+                    $jabatan_tas = 'Pengelola Data Kelas';
+                    $priority = 4;
+                    break;
+                } elseif (stripos($tn, 'TU') !== false || stripos($tn, 'Tendik') !== false || stripos($tn, 'Administrasi') !== false) {
+                    $jabatan_tas = 'Tenaga Administrasi Umum';
+                    $priority = 3;
+                    break;
+                }
+            }
+
+            if ($jabatan_tas === '' && in_array($penugasan, ['TAS', 'Guru & TAS'], true)) {
+                $jabatan_tas = 'Tenaga Administrasi Umum';
+                $priority = 5;
+            }
+
+            if ($jabatan_tas !== '') {
+                $tas_candidates[] = [
+                    'priority'   => $priority,
+                    'id_ptk'     => $pid,
+                    'nama_guru'  => $this->formatNamaPtkLengkap($p->nama_ptk, $p->gelar_depan ?? '', $p->gelar_belakang ?? '', false),
+                    'jabatan'    => $jabatan_tas,
+                    'keterangan' => ''
+                ];
+            }
+        }
+
+        usort($tas_candidates, function($a, $b) {
+            if ($a['priority'] !== $b['priority']) {
+                return $a['priority'] - $b['priority'];
+            }
+            return strcmp($a['nama_guru'], $b['nama_guru']);
+        });
+
+        foreach ($tas_candidates as $tc) {
+            unset($tc['priority']);
+            $lampiran2[] = $tc;
+        }
+
+        // =====================================================================
+        // 4. LAMPIRAN 3: PEMBAGIAN TUGAS TAMBAHAN PTK (SPESIFIK LEMBAGA SMP/SMA)
+        // =====================================================================
+        $lampiran3 = [];
+
+        // A. Tugas Tambahan dari tabel tugas_tambahan_ptk (jika ada)
+        if ($this->db->table_exists('tugas_tambahan_ptk') && $this->db->table_exists('master_tugas_tambahan')) {
+            $this->db->select('t.*, p.nama_ptk, p.gelar_depan, p.gelar_belakang, m.nama as nama_tugas, m.jenis');
+            $this->db->from('tugas_tambahan_ptk t');
+            $this->db->join('ptk p', 'p.id_ptk = t.id_ptk');
+            $this->db->join('master_tugas_tambahan m', 'm.id = t.id_tugas_tambahan');
+            $this->db->where('p.status_keaktifan', 'Aktif');
+            $tutam_rows = $this->db->get()->result();
+            foreach ($tutam_rows as $tr) {
+                $pid = (int)$tr->id_ptk;
+                // Hanya masukkan jika PTK mengajar di lembaga ini atau tugas tambahan umum sekolah
+                if (isset($ptk_ids_in_lembaga[$pid]) || empty($ptk_ids_in_lembaga)) {
+                    $lampiran3[] = [
+                        'id_ptk'     => $pid,
+                        'nama_guru'  => $this->formatNamaPtkLengkap($tr->nama_ptk, $tr->gelar_depan ?? '', $tr->gelar_belakang ?? '', false),
+                        'jabatan'    => $tr->nama_tugas,
+                        'keterangan' => ''
+                    ];
+                }
+            }
+        }
+
+        // B. Wakasek / Tugas Tambahan dari gaji_ptk_tunjangan_rutin (non-TU/non-Operator) untuk guru di lembaga ini
+        foreach ($all_ptk as $p) {
+            $pid = (int)$p->id_ptk;
+            $t_list = $tunjangan_map[$pid] ?? [];
+            foreach ($t_list as $tn) {
+                if (stripos($tn, 'TU') !== false || stripos($tn, 'Operator') !== false || stripos($tn, 'Tendik') !== false || stripos($tn, 'Administrasi') !== false) {
+                    continue;
+                }
+                // Filter hanya jika relevan dengan lembaga ini atau guru mengajar di lembaga ini
+                if (!empty($ptk_ids_in_lembaga) && !isset($ptk_ids_in_lembaga[$pid])) {
+                    continue;
+                }
+                $jab_clean = $tn;
+                if (stripos($tn, 'Wakasek Kurikulum') !== false) {
+                    $jab_clean = 'Waka Kurikulum';
+                } elseif (stripos($tn, 'Wakasek Kesiswaan') !== false) {
+                    $jab_clean = 'Waka Kesiswaan';
+                } elseif (stripos($tn, 'Waka Kep') !== false) {
+                    $jab_clean = 'Waka Kepesantrenan';
+                }
+                $lampiran3[] = [
+                    'id_ptk'     => $pid,
+                    'nama_guru'  => $this->formatNamaPtkLengkap($p->nama_ptk, $p->gelar_depan ?? '', $p->gelar_belakang ?? '', false),
+                    'jabatan'    => $jab_clean,
+                    'keterangan' => ''
+                ];
+            }
+        }
+
+        // C. Wali Kelas dari tabel pembelajaran (100% terpisah per lembaga SMP / SMA!)
+        foreach ($pembelajaran_rows as $pr) {
+            if (!empty($pr->id_ptk_wali) && !empty($pr->wali_nama)) {
+                $ptk_ids_in_lembaga[(int)$pr->id_ptk_wali] = true;
+                $lampiran3[] = [
+                    'id_ptk'     => (int)$pr->id_ptk_wali,
+                    'nama_guru'  => $this->formatNamaPtkLengkap($pr->wali_nama, $pr->wali_gd ?? '', $pr->wali_gb ?? '', false),
+                    'jabatan'    => 'Wali Kelas ' . $pr->nama_tingkat . ' - ' . $pr->nama_rombel,
+                    'keterangan' => ''
+                ];
+            }
+        }
+
+        return [
+            'lembaga_info' => [
+                'id_lembaga'             => (int)$id_lembaga,
+                'jenjang'                => $jenjang,
+                'nama_lembaga'           => $lembaga ? $lembaga->nama_lembaga : ($is_sma ? 'SMA Miftahul Khoer Boarding School' : 'SMP Miftahul Khoer Boarding School'),
+                'nama_lembaga_singkat'   => $lembaga ? $lembaga->nama_lembaga_singkat : ($is_sma ? 'SMAMK' : 'SMPMK'),
+                'jabatan_header_1'       => $jabatan_header_1,
+                'jabatan_header_2'       => $jabatan_header_2,
+                'id_tahun_pelajaran'     => (int)$id_tahun_pelajaran,
+                'tahun_pelajaran'        => $tahun_pelajaran_label,
+                'id_kop_surat'           => $id_kop_surat,
+                'id_kode_surat'          => $selected_kode ? (int)$selected_kode->id_kode_surat : 0,
+                'nomor_urut'             => $nomor_urut,
+                'nomor_surat'            => $nomor_surat,
+                'id_ptk_kepsek'          => $kepsek ? (int)$kepsek->id_ptk : 0,
+                'nama_kepsek_normal'     => $nama_kepsek_normal,
+                'nama_kepsek_upper'      => $nama_kepsek_upper,
+                'niy_kepsek'             => $niy_kepsek,
+                'ditetapkan_di'          => $ditetapkan_di,
+                'tembusan_default'       => $tembusan_default
+            ],
+            'rombels'   => $rombels,
+            'lampiran1' => $lampiran1,
+            'lampiran2' => $lampiran2,
+            'lampiran3' => $lampiran3
+        ];
+    }
+
+    public function sk_beban_kerja_simpan()
+    {
+        postAllowed();
+        $this->init_db();
+
+        $id_surat_keluar_edit  = (int) post('id_surat_keluar');
+        $id_lembaga            = (int) post('id_lembaga') ?: 1;
+        $id_tahun_pelajaran    = (int) post('id_tahun_pelajaran');
+        $tahun_pelajaran_text  = trim(post('tahun_pelajaran_text')) ?: (date('Y') . '/' . (date('Y') + 1));
+        $semester_text         = trim(post('semester_text')) ?: 'SEMESTER 1 & 2';
+        $id_kop_surat          = (int) post('id_kop_surat');
+        $id_kode_surat         = (int) post('id_kode_surat');
+        $nomor_urut            = (int) post('nomor_urut') ?: 1;
+        $nomor_surat           = trim(post('nomor_surat'));
+        $tanggal_surat         = post('tanggal_surat') ?: date('Y-m-d');
+        $ditetapkan_di         = trim(post('ditetapkan_di')) ?: 'Panjalu';
+        $jabatan_header_1      = trim(post('jabatan_header_1'));
+        $jabatan_header_2      = trim(post('jabatan_header_2'));
+        $tentang               = trim(post('tentang')) ?: 'BEBAN KERJA GURU, TENAGA ADMINISTRASI DAN TUGAS TAMBAHAN PTK';
+
+        $menimbang_raw         = post('menimbang');
+        $menimbang             = is_array($menimbang_raw) ? array_values(array_filter(array_map('trim', $menimbang_raw))) : [trim((string)$menimbang_raw)];
+
+        $mengingat_raw         = post('mengingat');
+        $mengingat             = is_array($mengingat_raw) ? array_values(array_filter(array_map('trim', $mengingat_raw))) : [];
+
+        $memperhatikan_raw     = post('memperhatikan');
+        $memperhatikan         = is_array($memperhatikan_raw) ? array_values(array_filter(array_map('trim', $memperhatikan_raw))) : [trim((string)$memperhatikan_raw)];
+
+        $poin_pertama          = trim(post('poin_pertama'));
+        $poin_kedua            = trim(post('poin_kedua'));
+        $poin_ketiga           = trim(post('poin_ketiga'));
+
+        $tembusan_raw          = post('tembusan');
+        $tembusan              = is_array($tembusan_raw) ? array_values(array_filter(array_map('trim', $tembusan_raw))) : [];
+
+        $id_ptk_penandatangan  = (int) post('id_ptk_penandatangan');
+        $jabatan_penandatangan = trim(post('jabatan_penandatangan')) ?: 'Kepala Sekolah';
+        $tipe_ttd              = post('tipe_ttd') ?: 'basah';
+        $id_preset_loaded      = (int) post('id_preset_loaded');
+
+        // Parse JSON data untuk Rombels, Lampiran 1, Lampiran 2, dan Lampiran 3
+        $rombels_json   = post('rombels_json');
+        $lampiran1_json = post('lampiran1_json');
+        $lampiran2_json = post('lampiran2_json');
+        $lampiran3_json = post('lampiran3_json');
+
+        $rombels   = json_decode($rombels_json, true) ?: [];
+        $lampiran1 = json_decode($lampiran1_json, true) ?: [];
+        $lampiran2 = json_decode($lampiran2_json, true) ?: [];
+        $lampiran3 = json_decode($lampiran3_json, true) ?: [];
+
+        $ptk_ttd = $this->db->get_where('ptk', ['id_ptk' => $id_ptk_penandatangan])->row();
+        $nama_ttd_upper = $ptk_ttd
+            ? $this->formatNamaPtkLengkap($ptk_ttd->nama_ptk, $ptk_ttd->gelar_depan ?? '', $ptk_ttd->gelar_belakang ?? '', true)
+            : 'Dr. SITI JULAEHA, M.Pd., Gr.';
+        $niy_ttd = $ptk_ttd ? $this->formatNiyDisplay($ptk_ttd->niy ?? '') : '201507 1500 2 002';
+
+        $sk_payload = [
+            'jenis_dokumen'         => 'sk_beban_kerja',
+            'id_preset'             => $id_preset_loaded,
+            'id_lembaga'            => $id_lembaga,
+            'id_tahun_pelajaran'    => $id_tahun_pelajaran,
+            'tahun_pelajaran_text'  => $tahun_pelajaran_text,
+            'semester_text'         => $semester_text,
+            'jabatan_header_1'      => $jabatan_header_1,
+            'jabatan_header_2'      => $jabatan_header_2,
+            'tentang'               => $tentang,
+            'menimbang'             => $menimbang,
+            'mengingat'             => $mengingat,
+            'memperhatikan'         => $memperhatikan,
+            'poin_pertama'          => $poin_pertama,
+            'poin_kedua'            => $poin_kedua,
+            'poin_ketiga'           => $poin_ketiga,
+            'ditetapkan_di'         => $ditetapkan_di,
+            'tembusan'              => $tembusan,
+            'id_ptk_penandatangan'  => $id_ptk_penandatangan,
+            'jabatan_penandatangan' => $jabatan_penandatangan,
+            'nama_penandatangan'    => $nama_ttd_upper,
+            'niy_penandatangan'     => $niy_ttd,
+            'rombels'               => $rombels,
+            'lampiran1'             => $lampiran1,
+            'lampiran2'             => $lampiran2,
+            'lampiran3'             => $lampiran3
+        ];
+
+        $lembaga_row = $this->db->get_where('lembaga', ['id_lembaga' => $id_lembaga])->row();
+        $tujuan_label = 'Guru dan TAS ' . ($lembaga_row ? $lembaga_row->nama_lembaga_singkat : '');
+
+        $data_surat = [
+            'id_lembaga'            => $id_lembaga,
+            'id_kode_surat'         => $id_kode_surat,
+            'id_template_surat'     => null,
+            'metode_pembuatan'      => 'Otomatis',
+            'jenis_template'        => 'sk_beban_kerja',
+            'id_kop_surat'          => $id_kop_surat,
+            'id_siswa'              => null,
+            'tanggal_surat'         => $tanggal_surat,
+            'nomor_urut'            => $nomor_urut,
+            'nomor_surat'           => $nomor_surat,
+            'tujuan_surat'          => trim($tujuan_label),
+            'perihal'               => 'SK ' . $tentang . ' ' . $tahun_pelajaran_text,
+            'isi_surat'             => json_encode($sk_payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE),
+            'penandatangan_nama'    => $nama_ttd_upper,
+            'penandatangan_jabatan' => $jabatan_penandatangan,
+            'tipe_ttd'              => $tipe_ttd,
+            'status'                => 'Selesai',
+            'token_validasi'        => md5($nomor_surat . time())
+        ];
+
+        if ($id_surat_keluar_edit > 0) {
+            unset($data_surat['token_validasi']);
+            $this->db->where('id_surat_keluar', $id_surat_keluar_edit)->update('surat_keluar', $data_surat);
+
+            $this->db->where('id_surat_keluar', $id_surat_keluar_edit)->delete('surat_keluar_penandatangan');
+            if ($id_ptk_penandatangan > 0) {
+                $this->db->insert('surat_keluar_penandatangan', [
+                    'id_surat_keluar' => $id_surat_keluar_edit,
+                    'id_ptk'          => $id_ptk_penandatangan,
+                    'jabatan'         => $jabatan_penandatangan
+                ]);
+            }
+
+            $this->activity_model->add(logged('name') . ' memperbarui SK Beban Kerja Guru & TAS: ' . $nomor_surat, logged('id'));
+            $this->flashSuccess('SK Beban Kerja Guru, TAS & Tugas Tambahan PTK berhasil diperbarui.');
+            redirect('surat/keluar_preview/' . $id_surat_keluar_edit);
+            return;
+        } else {
+            $this->db->insert('surat_keluar', $data_surat);
+            $id_surat_keluar = $this->db->insert_id();
+
+            if ($id_ptk_penandatangan > 0) {
+                $this->db->insert('surat_keluar_penandatangan', [
+                    'id_surat_keluar' => $id_surat_keluar,
+                    'id_ptk'          => $id_ptk_penandatangan,
+                    'jabatan'         => $jabatan_penandatangan
+                ]);
+            }
+
+            $this->activity_model->add(logged('name') . ' membuat SK Beban Kerja Guru & TAS: ' . $nomor_surat, logged('id'));
+            $this->flashSuccess('SK Beban Kerja Guru, TAS & Tugas Tambahan PTK berhasil diterbitkan.');
+            redirect('surat/keluar_preview/' . $id_surat_keluar);
+            return;
+        }
+    }
+
+    private function formatNamaPtkLengkap($nama, $gelar_depan = '', $gelar_belakang = '', $uppercase_nama = false)
+    {
+        $nama = trim((string)$nama);
+        if ($uppercase_nama) {
+            $nama = mb_strtoupper($nama, 'UTF-8');
+        }
+        $gd = trim((string)$gelar_depan);
+        $gb = trim((string)$gelar_belakang);
+        if ($gd === '0' || $gd === '-') $gd = '';
+        if ($gb === '0' || $gb === '-') $gb = '';
+
+        $res = $nama;
+        if ($gd !== '') {
+            $res = $gd . ' ' . $res;
+        }
+        if ($gb !== '') {
+            $res = $res . ', ' . $gb;
+        }
+        return $res;
+    }
+
+    private function formatNiyDisplay($niy)
+    {
+        $niy = trim((string)$niy);
+        if ($niy === '' || $niy === '0' || $niy === '-') {
+            return '-';
+        }
+        $digits = preg_replace('/\D+/', '', $niy);
+        if (strlen($digits) === 14) {
+            return substr($digits, 0, 6) . ' ' . substr($digits, 6, 4) . ' ' . substr($digits, 10, 1) . ' ' . substr($digits, 11, 3);
+        }
+        return $niy;
+    }
+
     public function keluar()
     {
         $this->setPage('Surat Keluar', 'surat/keluar', 'solar:inbox-out-linear');
@@ -1038,6 +1799,12 @@ class Surat extends MY_Controller
         // Jika surat dibuat dari template SK Pengangkatan Yayasan
         if ($row->jenis_template === 'sk_pengangkatan') {
             redirect('surat/sk_pengangkatan/' . $id);
+            return;
+        }
+
+        // Jika surat dibuat dari template SK Beban Kerja Guru, TAS & Tugas Tambahan PTK
+        if ($row->jenis_template === 'sk_beban_kerja') {
+            redirect('surat/sk_beban_kerja/' . $id);
             return;
         }
 
@@ -2027,8 +2794,17 @@ class Surat extends MY_Controller
 
         // Pastikan Template Surat Keterangan Pindah / Mutasi Keluar Siswa terdaftar
         $chk_mutasi = $this->db->get_where('surat_template', ['target_url' => 'surat/mutasi_keluar_siswa'])->row();
+        if ($chk_mutasi && (int)$chk_mutasi->id_template_surat === 0) {
+            $max_t = $this->db->select_max('id_template_surat', 'max_id')->get('surat_template')->row();
+            $fixed_id = ((int)($max_t ? $max_t->max_id : 16)) + 1;
+            $this->db->where('target_url', 'surat/mutasi_keluar_siswa')->where('id_template_surat', 0)->update('surat_template', ['id_template_surat' => $fixed_id]);
+            $chk_mutasi = $this->db->get_where('surat_template', ['target_url' => 'surat/mutasi_keluar_siswa'])->row();
+        }
         if (!$chk_mutasi) {
+            $max_t = $this->db->select_max('id_template_surat', 'max_id')->get('surat_template')->row();
+            $next_tid = ((int)($max_t ? $max_t->max_id : 16)) + 1;
             $this->db->insert('surat_template', [
+                'id_template_surat' => $next_tid,
                 'id_lembaga' => null,
                 'nama_template' => 'Surat Keterangan Pindah / Mutasi Keluar Siswa',
                 'kategori' => 'Kesiswaan',
@@ -2039,21 +2815,110 @@ class Surat extends MY_Controller
                 'status' => 'Aktif',
                 'created_at' => date('Y-m-d H:i:s')
             ]);
-            $new_tmpl_id = $this->db->insert_id();
+            $new_tmpl_id = $this->db->insert_id() ?: $next_tid;
 
             // Kaitkan ke SMPMK (1), SMAMK (2), dan PPMK (3) jika ada
             if ($new_tmpl_id && $this->db->table_exists('surat_template_lembaga')) {
                 $lembagas = $this->db->where_in('nama_lembaga_singkat', ['SMPMK', 'SMAMK', 'PPMK'])->get('lembaga')->result();
-                $pivot_inserts = [];
+                $max_stl = $this->db->select_max('id', 'max_id')->get('surat_template_lembaga')->row();
+                $next_stl_id = ((int)($max_stl ? $max_stl->max_id : 10)) + 1;
                 foreach ($lembagas as $l) {
-                    $pivot_inserts[] = [
-                        'id_template_surat' => $new_tmpl_id,
-                        'id_lembaga' => $l->id_lembaga
-                    ];
+                    $exists_piv = $this->db->get_where('surat_template_lembaga', ['id_template_surat' => $new_tmpl_id, 'id_lembaga' => $l->id_lembaga])->row();
+                    if (!$exists_piv) {
+                        $this->db->insert('surat_template_lembaga', [
+                            'id' => $next_stl_id++,
+                            'id_template_surat' => $new_tmpl_id,
+                            'id_lembaga' => $l->id_lembaga
+                        ]);
+                    }
                 }
-                if (!empty($pivot_inserts)) {
-                    $this->db->insert_batch('surat_template_lembaga', $pivot_inserts);
+            }
+        } else {
+            // Pastikan pivot mutasi_keluar_siswa terhubung ke SMPMK, SMAMK, PPMK
+            $mut_id = (int)$chk_mutasi->id_template_surat;
+            if ($mut_id > 0 && $this->db->table_exists('surat_template_lembaga')) {
+                $lembagas = $this->db->where_in('nama_lembaga_singkat', ['SMPMK', 'SMAMK', 'PPMK'])->get('lembaga')->result();
+                $max_stl = $this->db->select_max('id', 'max_id')->get('surat_template_lembaga')->row();
+                $next_stl_id = ((int)($max_stl ? $max_stl->max_id : 10)) + 1;
+                foreach ($lembagas as $l) {
+                    $exists_piv = $this->db->get_where('surat_template_lembaga', ['id_template_surat' => $mut_id, 'id_lembaga' => $l->id_lembaga])->row();
+                    if (!$exists_piv) {
+                        $this->db->insert('surat_template_lembaga', [
+                            'id' => $next_stl_id++,
+                            'id_template_surat' => $mut_id,
+                            'id_lembaga' => $l->id_lembaga
+                        ]);
+                    }
                 }
+            }
+        }
+
+        // Pastikan Template SK Beban Kerja Guru, TAS & Tugas Tambahan PTK terdaftar di SMP & SMA
+        $chk_sk_beban = $this->db->get_where('surat_template', ['target_url' => 'surat/sk_beban_kerja'])->row();
+        if (!$chk_sk_beban) {
+            $max_t = $this->db->select_max('id_template_surat', 'max_id')->get('surat_template')->row();
+            $next_tid = ((int)($max_t ? $max_t->max_id : 20)) + 1;
+            $this->db->insert('surat_template', [
+                'id_template_surat' => $next_tid,
+                'id_lembaga'        => null,
+                'nama_template'     => 'SK Beban Kerja Guru, TAS & Tugas Tambahan PTK',
+                'kategori'          => 'Kepegawaian & Penugasan',
+                'deskripsi'         => 'Surat Keputusan Kepala Sekolah tentang Beban Kerja Guru, Tenaga Administrasi Sekolah (TAS), dan Tugas Tambahan PTK beserta 3 Lampiran otomatis dari settingan Pembelajaran (SMP / SMA).',
+                'icon'              => 'solar:clipboard-list-bold-duotone',
+                'target_url'        => 'surat/sk_beban_kerja',
+                'perihal_default'   => 'SK Beban Kerja Guru, Tenaga Administrasi dan Tugas Tambahan PTK',
+                'status'            => 'Aktif',
+                'created_at'        => date('Y-m-d H:i:s')
+            ]);
+            $sk_beban_tmpl_id = $this->db->insert_id() ?: $next_tid;
+        } else {
+            $sk_beban_tmpl_id = (int)$chk_sk_beban->id_template_surat;
+        }
+
+        if ($sk_beban_tmpl_id > 0 && $this->db->table_exists('surat_template_lembaga')) {
+            $lembagas_smp_sma = $this->db->where_in('nama_lembaga_singkat', ['SMPMK', 'SMAMK'])
+                                         ->or_where_in('bentuk_pendidikan', ['SMP', 'SMA'])
+                                         ->get('lembaga')->result();
+            $max_stl = $this->db->select_max('id', 'max_id')->get('surat_template_lembaga')->row();
+            $next_stl_id = ((int)($max_stl ? $max_stl->max_id : 20)) + 1;
+            foreach ($lembagas_smp_sma as $l) {
+                $exists_piv = $this->db->get_where('surat_template_lembaga', [
+                    'id_template_surat' => $sk_beban_tmpl_id,
+                    'id_lembaga'        => $l->id_lembaga
+                ])->row();
+                if (!$exists_piv) {
+                    $this->db->insert('surat_template_lembaga', [
+                        'id'                => $next_stl_id++,
+                        'id_template_surat' => $sk_beban_tmpl_id,
+                        'id_lembaga'        => $l->id_lembaga
+                    ]);
+                }
+            }
+        }
+
+        // Pastikan Kode Surat SK Kepala Sekolah untuk SMP (SMPMK) dan SMA (SMAMK) tersedia
+        $lembagas_formal = $this->db->where_in('nama_lembaga_singkat', ['SMPMK', 'SMAMK'])
+                                    ->or_where_in('bentuk_pendidikan', ['SMP', 'SMA'])
+                                    ->get('lembaga')->result();
+        foreach ($lembagas_formal as $lf) {
+            $singkat = !empty($lf->nama_lembaga_singkat) ? strtoupper(trim($lf->nama_lembaga_singkat)) : (stripos($lf->nama_lembaga, 'SMA') !== false ? 'SMAMK' : 'SMPMK');
+            $chk_kd = $this->db->where('id_lembaga', $lf->id_lembaga)
+                               ->like('nama_jenis', 'Surat Keputusan', 'both')
+                               ->get('surat_kode')->row();
+            if (!$chk_kd) {
+                $max_kd = $this->db->select_max('id_kode_surat', 'max_id')->get('surat_kode')->row();
+                $next_kdid = ((int)($max_kd ? $max_kd->max_id : 10)) + 1;
+                $this->db->insert('surat_kode', [
+                    'id_kode_surat' => $next_kdid,
+                    'id_lembaga'    => $lf->id_lembaga,
+                    'kode_jenis'    => '01',
+                    'nama_jenis'    => 'Surat Keputusan Kepala Sekolah',
+                    'kode_lembaga'  => $singkat,
+                    'lokasi'        => 'PANJALU',
+                    'format_nomor'  => '{kode_jenis}.{nomor}/{kode_lembaga}/{bulan_romawi}/{tahun}',
+                    'status'        => 'Aktif',
+                    'created_at'    => date('Y-m-d H:i:s')
+                ]);
             }
         }
 
@@ -2150,10 +3015,23 @@ class Surat extends MY_Controller
                 'id' => ['type' => 'INT', 'constraint' => 11, 'auto_increment' => true],
                 'id_surat_keluar' => ['type' => 'INT', 'constraint' => 11],
                 'id_ptk' => ['type' => 'INT', 'constraint' => 11],
+                'jabatan' => ['type' => 'VARCHAR', 'constraint' => 150, 'null' => true],
+                'urutan' => ['type' => 'INT', 'constraint' => 11, 'default' => 1],
                 'created_at' => ['type' => 'TIMESTAMP', 'default' => 'CURRENT_TIMESTAMP']
             ]);
             $this->dbforge->add_key('id', true);
             $this->dbforge->create_table('surat_keluar_penandatangan', true);
+        } else {
+            if (!$this->db->field_exists('jabatan', 'surat_keluar_penandatangan')) {
+                $this->dbforge->add_column('surat_keluar_penandatangan', [
+                    'jabatan' => ['type' => 'VARCHAR', 'constraint' => 150, 'null' => true, 'after' => 'id_ptk']
+                ]);
+            }
+            if (!$this->db->field_exists('urutan', 'surat_keluar_penandatangan')) {
+                $this->dbforge->add_column('surat_keluar_penandatangan', [
+                    'urutan' => ['type' => 'INT', 'constraint' => 11, 'default' => 1, 'after' => 'jabatan']
+                ]);
+            }
         }
 
         if (!$this->db->table_exists('surat_kop')) {
