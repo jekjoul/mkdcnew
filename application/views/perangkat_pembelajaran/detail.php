@@ -1,8 +1,8 @@
 <?php
 $this->load->helper('text');
 defined('BASEPATH') or exit('No direct script access allowed'); 
-$has_cp = ($perangkat && !empty($perangkat->file_cp));
-$has_atp = ($perangkat && !empty($perangkat->file_atp));
+$has_cp = ($perangkat && (!empty($perangkat->file_cp) || !empty($perangkat->file_cp_atp)));
+$has_atp = ($perangkat && (!empty($perangkat->file_atp) || !empty($perangkat->file_cp_atp)));
 $has_kktp = ($perangkat && !empty($perangkat->file_kktp));
 $can_generate_rangkuman = ($has_cp && $has_atp && $has_kktp);
 $has_rangkuman = ($perangkat && !empty($perangkat->rangkuman_ai));
@@ -274,15 +274,18 @@ $drive_disabled_msg = $is_central
                                         <?php
                                         $key_drive = $cfg['key'] . '_drive_file_id';
                                         $drive_file_id = $perangkat ? $perangkat->$key_drive : null;
-                                        if ($drive_file_id):
+                                        $file_url = base_url('uploads/perangkat_pembelajaran/' . $uploaded_file);
                                         ?>
-                                            <button type="button"
-                                                class="btn btn-sm btn-info-100 text-info-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1 btn-preview-doc"
-                                                data-drive-id="<?php echo html_escape($drive_file_id) ?>"
-                                                data-title="<?php echo html_escape($cfg['label']) ?>">
-                                                <iconify-icon icon="lucide:eye"></iconify-icon> Lihat (Preview)
-                                            </button>
-                                        <?php endif; ?>
+                                        <button type="button"
+                                            class="btn btn-sm btn-info-100 text-info-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1 btn-preview-doc"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#modalPreviewDoc"
+                                            data-drive-id="<?php echo html_escape($drive_file_id ?? '') ?>"
+                                            data-file-url="<?php echo html_escape($file_url) ?>"
+                                            data-file-name="<?php echo html_escape($uploaded_file) ?>"
+                                            data-title="<?php echo html_escape($cfg['label']) ?>">
+                                            <iconify-icon icon="lucide:eye"></iconify-icon> Lihat (Preview)
+                                        </button>
 
                                         <a href="<?php echo $unduh_berkas_url . '/' . $cfg['key'] ?>"
                                             class="btn btn-sm btn-secondary-100 text-secondary-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1">
@@ -341,6 +344,7 @@ $drive_disabled_msg = $is_central
                                                     data-label="<?php echo html_escape($cfg['label']) ?>"
                                                     data-bs-toggle="modal"
                                                     data-bs-target="#modalAiGenerateConfig"
+                                                    onclick="window.openAiGenerateModal && window.openAiGenerateModal(this)"
                                                     class="btn btn-sm btn-success-100 text-success-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1 btn-trigger-ai-modal">
                                                     <iconify-icon icon="logos:google-gemini" class="align-middle"></iconify-icon>
                                                     Generate via AI
@@ -431,15 +435,18 @@ $drive_disabled_msg = $is_central
                                     <?php
                                     $key_drive = $cfg['key'] . '_drive_file_id';
                                     $drive_file_id = $perangkat ? $perangkat->$key_drive : null;
-                                    if ($drive_file_id):
+                                    $file_url = base_url('uploads/perangkat_pembelajaran/' . $uploaded_file);
                                     ?>
-                                        <button type="button"
-                                            class="btn btn-sm btn-info-100 text-info-600 radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 btn-preview-doc w-100"
-                                            data-drive-id="<?php echo html_escape($drive_file_id) ?>"
-                                            data-title="<?php echo html_escape($cfg['label']) ?>">
-                                            <iconify-icon icon="lucide:eye"></iconify-icon> Lihat (Preview)
-                                        </button>
-                                    <?php endif; ?>
+                                    <button type="button"
+                                        class="btn btn-sm btn-info-100 text-info-600 radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 btn-preview-doc w-100"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#modalPreviewDoc"
+                                        data-drive-id="<?php echo html_escape($drive_file_id ?? '') ?>"
+                                        data-file-url="<?php echo html_escape($file_url) ?>"
+                                        data-file-name="<?php echo html_escape($uploaded_file) ?>"
+                                        data-title="<?php echo html_escape($cfg['label']) ?>">
+                                        <iconify-icon icon="lucide:eye"></iconify-icon> Lihat (Preview)
+                                    </button>
 
                                     <a href="<?php echo $unduh_berkas_url . '/' . $cfg['key'] ?>"
                                         class="btn btn-sm btn-secondary-100 text-secondary-600 radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 w-100">
@@ -498,6 +505,7 @@ $drive_disabled_msg = $is_central
                                                 data-label="<?php echo html_escape($cfg['label']) ?>"
                                                 data-bs-toggle="modal"
                                                 data-bs-target="#modalAiGenerateConfig"
+                                                onclick="window.openAiGenerateModal && window.openAiGenerateModal(this)"
                                                 class="btn btn-sm btn-success-100 text-success-600 radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 w-100 btn-trigger-ai-modal">
                                                 <iconify-icon icon="logos:google-gemini" class="align-middle"></iconify-icon>
                                                 Generate via AI
@@ -607,8 +615,8 @@ $drive_disabled_msg = $is_central
     <!-- ============================================================ -->
     <div class="tab-pane fade" id="tab-modul" role="tabpanel">
         <?php 
-        $has_cp = isset($perangkat) && !empty($perangkat->file_cp);
-        $has_atp = isset($perangkat) && !empty($perangkat->file_atp);
+        $has_cp = isset($perangkat) && (!empty($perangkat->file_cp) || !empty($perangkat->file_cp_atp));
+        $has_atp = isset($perangkat) && (!empty($perangkat->file_atp) || !empty($perangkat->file_cp_atp));
         ?>
         
         <?php if (!$has_cp): ?>
@@ -704,6 +712,8 @@ $drive_disabled_msg = $is_central
                                                                 <button type="button"
                                                                     class="btn btn-xs btn-info-100 text-info-600 radius-8 p-8 d-inline-flex align-items-center btn-preview-doc"
                                                                     title="Lihat (Preview)"
+                                                                    data-bs-toggle="modal"
+                                                                    data-bs-target="#modalPreviewDoc"
                                                                     data-drive-id="<?php echo html_escape($modul->drive_file_id) ?>"
                                                                     data-title="<?php echo html_escape($modul->label) ?>">
                                                                     <iconify-icon icon="lucide:eye"></iconify-icon>
@@ -785,6 +795,8 @@ $drive_disabled_msg = $is_central
                                                             <button type="button"
                                                                 class="btn btn-sm btn-info-100 text-info-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1 btn-preview-doc flex-grow-1 justify-content-center"
                                                                 title="Lihat (Preview)"
+                                                                data-bs-toggle="modal"
+                                                                data-bs-target="#modalPreviewDoc"
                                                                 data-drive-id="<?php echo html_escape($modul->drive_file_id) ?>"
                                                                 data-title="<?php echo html_escape($modul->label) ?>">
                                                                 <iconify-icon icon="lucide:eye"></iconify-icon> Lihat
@@ -1322,19 +1334,30 @@ $drive_disabled_msg = $is_central
     </div>
 <?php endif; ?>
 
-<!-- Modal Preview Document Google Drive -->
+<!-- Modal Preview Document Google Drive & Lokal -->
 <div class="modal fade" id="modalPreviewDoc" tabindex="-1" aria-labelledby="previewDocTitle" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content radius-16 border-0 shadow-lg">
-            <div class="modal-header border-bottom bg-light px-24 py-16">
-                <h6 class="modal-title fw-semibold text-primary-light" id="previewDocTitle">Pratinjau Dokumen</h6>
+            <div class="modal-header border-bottom bg-light px-24 py-16 d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2">
+                    <iconify-icon icon="solar:document-text-bold" class="text-primary-600 text-2xl"></iconify-icon>
+                    <h6 class="modal-title fw-semibold text-primary-light mb-0" id="previewDocTitle">Pratinjau Dokumen</h6>
+                </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <div class="modal-body p-24" id="preview-doc-body">
+            <div class="modal-body p-16" id="preview-doc-body" style="background-color: #f8fafc; min-height: 520px;">
                 <!-- Ajax content loads here -->
             </div>
-            <div class="modal-footer border-top bg-light px-24 py-16">
-                <button type="button" class="btn btn-secondary radius-8 px-20 py-10" data-bs-dismiss="modal">Tutup</button>
+            <div class="modal-footer border-top bg-light px-24 py-16 d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2">
+                    <a id="btnOpenDriveDirect" href="#" target="_blank" class="btn btn-sm btn-primary radius-8 px-16 py-8 d-inline-flex align-items-center gap-1">
+                        <iconify-icon icon="lucide:external-link"></iconify-icon> Buka Dokumen
+                    </a>
+                    <a id="btnDownloadPreviewDoc" href="#" class="btn btn-sm btn-outline-primary radius-8 px-16 py-8 d-inline-flex align-items-center gap-1 d-none">
+                        <iconify-icon icon="lucide:download"></iconify-icon> Unduh Berkas
+                    </a>
+                </div>
+                <button type="button" class="btn btn-sm btn-secondary radius-8 px-20 py-8" data-bs-dismiss="modal">Tutup</button>
             </div>
         </div>
     </div>
@@ -1364,8 +1387,8 @@ $drive_disabled_msg = $is_central
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <?php echo form_open($generate_berkas_ai_url, ['id' => 'formAiGenerate']); ?>
-            <input type="hidden" name="field" id="ai-field-input" value="">
-            <span id="aiConfigDocLabel" class="d-none"></span>
+            <input type="hidden" name="field" id="ai-field-input" value="file_prota">
+            <span id="aiConfigDocLabel" class="d-none">1. Program Tahunan (Prota)</span>
 
             <div class="modal-body p-24">
                 
@@ -1433,7 +1456,7 @@ $drive_disabled_msg = $is_central
                         </label>
                         <span class="badge bg-success-50 text-success-700 border border-success-200 text-xs radius-4 px-6 py-2">Personalisasi</span>
                     </div>
-                    <textarea name="custom_prompt" id="ai-custom-prompt" class="form-control radius-8 text-xs" rows="3" placeholder="Contoh: Fokuskan materi pada logika pemrograman dasar dan pemecahan masalah. Berikan contoh kasus nyata etika bermedia sosial di lingkungan madrasah/sekolah..."></textarea>
+                    <textarea name="custom_prompt" id="ai-doc-custom-prompt" class="form-control radius-8 text-xs" rows="3" placeholder="Contoh: Fokuskan materi pada logika pemrograman dasar dan pemecahan masalah. Berikan contoh kasus nyata etika bermedia sosial di lingkungan madrasah/sekolah..."></textarea>
                     <span class="text-xs text-muted mt-4 d-block">
                         Tambahkan instruksi spesifik di atas jika ingin menyempurnakan atau menyesuaikan dokumen agar lebih personal sesuai karakteristik kelas Anda.
                     </span>
@@ -1455,7 +1478,7 @@ $drive_disabled_msg = $is_central
 <?php include viewPath('includes/footer'); ?>
 
 <!-- TinyMCE CDN -->
-<script src="https://cdn.jsdelivr.net/npm/tinymce@6/tinymce.min.js" referrerpolicy="origin"></script>
+<script src="https://cdn.jsdelivr.net/npm/tinymce@6/tinymce.min.js" referrerpolicy="origin" defer></script>
 
 <script>
     $(document).ready(function() {
@@ -1570,37 +1593,49 @@ $drive_disabled_msg = $is_central
 
         // Initialize DataTable for agenda
         if ($('#agendaTable').length > 0) {
-            $('#agendaTable').DataTable({
-                pageLength: 25,
-                order: [
-                    [0, 'asc']
-                ]
-            });
+            try {
+                $('#agendaTable').DataTable({
+                    pageLength: 25,
+                    order: [
+                        [0, 'asc']
+                    ]
+                });
+            } catch (err) {
+                console.warn('DataTable agendaTable skip:', err);
+            }
         }
 
         // Initialize DataTable for modul ajar list
         if ($('#modulAjarTable').length > 0) {
-            $('#modulAjarTable').DataTable({
-                pageLength: 10,
-                order: [
-                    [0, 'asc']
-                ]
-            });
+            try {
+                $('#modulAjarTable').DataTable({
+                    pageLength: 10,
+                    order: [
+                        [0, 'asc']
+                    ]
+                });
+            } catch (err) {
+                console.warn('DataTable modulAjarTable skip:', err);
+            }
         }
 
         // Initialize TinyMCE Rich Text Editor ala Google Docs inside modal
-        if (typeof tinymce !== 'undefined') {
-            tinymce.init({
-                selector: 'textarea.tinymce-editor',
-                height: 380,
-                menubar: 'file edit view insert format tools table',
-                branding: false,
-                statusbar: true,
-                plugins: 'advlist autolink lists link image charmap preview anchor searchreplace visualblocks code fullscreen insertdatetime media table code help wordcount fontfamily fontsize blocks align forecolor backcolor',
-                toolbar: 'undo redo | blocks fontfamily fontsize | bold italic underline strikethrough | forecolor backcolor | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | table link image media | removeformat code fullscreen preview',
-                content_style: 'body { font-family:Inter,sans-serif; font-size:14px; line-height:1.6; }'
-            });
+        function initTinyMceEditors() {
+            if (typeof tinymce !== 'undefined') {
+                tinymce.init({
+                    selector: 'textarea.tinymce-editor',
+                    height: 380,
+                    menubar: 'file edit view insert format tools table',
+                    branding: false,
+                    statusbar: true,
+                    plugins: 'advlist autolink lists link image charmap preview anchor searchreplace visualblocks code fullscreen insertdatetime media table code help wordcount fontfamily fontsize blocks align forecolor backcolor',
+                    toolbar: 'undo redo | blocks fontfamily fontsize | bold italic underline strikethrough | forecolor backcolor | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | table link image media | removeformat code fullscreen preview',
+                    content_style: 'body { font-family:Inter,sans-serif; font-size:14px; line-height:1.6; }'
+                });
+            }
         }
+        initTinyMceEditors();
+        window.addEventListener('load', initTinyMceEditors);
 
         // Handle "Edit Agenda" button click
         $(document).on('click', '.edit-agenda-btn', function() {
@@ -1694,7 +1729,7 @@ $drive_disabled_msg = $is_central
                                     var driveEditUrl = 'https://docs.google.com/document/d/' + d.slide_drive_id + '/edit';
                                     $('#ai-media-alert').removeClass('d-none alert-danger').addClass('alert alert-success py-8 px-12 text-xs')
                                         .html('<i class="ri-checkbox-circle-fill me-1"></i> Slide Presentasi berhasil dibuat & disimpan ke Google Drive Anda!<br>'
-                                            + '<div class="mt-4 gap-2 d-flex"><button type="button" class="btn btn-xs btn-info-100 text-info-600 radius-6 px-8 py-4 btn-preview-doc" data-drive-id="' + d.slide_drive_id + '" data-title="' + d.title + '"><i class="ri-eye-line me-1"></i> Lihat Preview</button> '
+                                            + '<div class="mt-4 gap-2 d-flex"><button type="button" class="btn btn-xs btn-info-100 text-info-600 radius-6 px-8 py-4 btn-preview-doc" data-bs-toggle="modal" data-bs-target="#modalPreviewDoc" data-drive-id="' + d.slide_drive_id + '" data-title="' + (d.title || 'Slide Presentasi') + '"><i class="ri-eye-line me-1"></i> Lihat Preview</button> '
                                             + '<a href="' + driveEditUrl + '" target="_blank" class="btn btn-xs btn-success-100 text-success-600 radius-6 px-8 py-4"><i class="ri-google-fill me-1"></i> Edit Online di Google Drive</a></div>');
                                 } else {
                                     $('#ai-media-alert').removeClass('d-none alert-danger').addClass('alert alert-success py-6 px-12 text-xs')
@@ -1746,26 +1781,86 @@ $drive_disabled_msg = $is_central
             $(this).closest('.salin-option').removeClass('border-secondary').addClass('border-primary');
         });
 
-        // Preview Google Drive Document Ajax Modal Trigger
-        $(document).on('click', '.btn-preview-doc', function() {
-            var driveId = $(this).data('drive-id');
-            var title = $(this).data('title');
+        // Function helper untuk me-load konten preview dokumen
+        function loadPreviewDoc(btn) {
+            var $btn = $(btn);
+            var driveId = $btn.data('drive-id') || $btn.attr('data-drive-id');
+            var title = $btn.data('title') || $btn.attr('data-title') || 'Pratinjau Dokumen';
+            var fileUrl = $btn.data('file-url') || $btn.attr('data-file-url');
+            var fileName = $btn.data('file-name') || $btn.attr('data-file-name');
 
             $('#previewDocTitle').text(title);
 
             // Show loading spinner
-            $('#preview-doc-body').html('<div class="text-center py-40"><iconify-icon icon="line-md:loading-twotone-loop" class="text-primary-600" style="font-size: 48px;"></iconify-icon><p class="text-secondary-light text-sm mt-8">Memuat pratinjau dokumen dari Google Drive...</p></div>');
+            $('#preview-doc-body').html('<div class="text-center py-40"><iconify-icon icon="line-md:loading-twotone-loop" class="text-primary-600" style="font-size: 48px;"></iconify-icon><p class="text-secondary-light text-sm mt-8">Memuat pratinjau dokumen...</p></div>');
 
-            var bsModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalPreviewDoc'));
-            bsModal.show();
+            var modalEl = document.getElementById('modalPreviewDoc');
+            if (modalEl) {
+                if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+                    var bsModal = bootstrap.Modal.getOrCreateInstance(modalEl);
+                    bsModal.show();
+                } else if (typeof $ !== 'undefined' && typeof $(modalEl).modal === 'function') {
+                    $(modalEl).modal('show');
+                }
+            }
 
-            // Build preview URL: Google Drive Preview URL
-            var previewUrl = 'https://docs.google.com/file/d/' + driveId + '/preview';
+            var directBtn = $('#btnOpenDriveDirect');
+            var downloadBtn = $('#btnDownloadPreviewDoc');
 
-            setTimeout(function() {
-                var iframeHtml = '<iframe src="' + previewUrl + '" width="100%" height="600" style="border: none; border-radius: 8px;"></iframe>';
-                $('#preview-doc-body').html(iframeHtml);
-            }, 300);
+            if (driveId) {
+                // Canonical Google Drive preview URL (bebas SAMEORIGIN X-Frame-Options)
+                var previewUrl = 'https://drive.google.com/file/d/' + driveId + '/preview';
+                var viewUrl = 'https://drive.google.com/file/d/' + driveId + '/view?usp=sharing';
+
+                directBtn.attr('href', viewUrl).removeClass('d-none').html('<iconify-icon icon="logos:google-drive" class="me-1"></iconify-icon> Buka di Google Drive');
+                downloadBtn.addClass('d-none');
+
+                setTimeout(function() {
+                    var iframeHtml = '<div style="position: relative; width: 100%; height: 75vh; min-height: 520px;">' +
+                        '<iframe src="' + previewUrl + '" width="100%" height="100%" style="border: none; border-radius: 8px; background: #fff;" allow="autoplay"></iframe>' +
+                        '</div>';
+                    $('#preview-doc-body').html(iframeHtml);
+                }, 200);
+            } else if (fileUrl) {
+                var ext = fileName ? fileName.split('.').pop().toLowerCase() : '';
+                directBtn.attr('href', fileUrl).removeClass('d-none').html('<iconify-icon icon="lucide:external-link" class="me-1"></iconify-icon> Buka di Tab Baru');
+                downloadBtn.attr('href', fileUrl).attr('download', fileName || '').removeClass('d-none');
+
+                setTimeout(function() {
+                    if (ext === 'pdf') {
+                        var iframeHtml = '<div style="position: relative; width: 100%; height: 75vh; min-height: 520px;">' +
+                            '<iframe src="' + fileUrl + '" width="100%" height="100%" style="border: none; border-radius: 8px; background: #fff;"></iframe>' +
+                            '</div>';
+                        $('#preview-doc-body').html(iframeHtml);
+                    } else {
+                        var docViewerUrl = 'https://docs.google.com/viewer?url=' + encodeURIComponent(fileUrl) + '&embedded=true';
+                        var iframeHtml = '<div style="position: relative; width: 100%; height: 70vh; min-height: 480px;">' +
+                            '<iframe src="' + docViewerUrl + '" width="100%" height="100%" style="border: none; border-radius: 8px; background: #fff;"></iframe>' +
+                            '</div>' +
+                            '<div class="alert alert-info py-8 px-12 mt-12 text-xs d-flex align-items-center justify-content-between">' +
+                            '<span><iconify-icon icon="lucide:info" class="me-1"></iconify-icon> Dokumen format .' + ext.toUpperCase() + '. Jika pratinjau daring terkendala di server lokal, silakan buka langsung berkas atau unduh.</span>' +
+                            '<a href="' + fileUrl + '" download class="btn btn-xs btn-primary ms-2"><iconify-icon icon="lucide:download"></iconify-icon> Unduh</a>' +
+                            '</div>';
+                        $('#preview-doc-body').html(iframeHtml);
+                    }
+                }, 200);
+            } else {
+                directBtn.addClass('d-none');
+                downloadBtn.addClass('d-none');
+                $('#preview-doc-body').html('<div class="text-center py-40 text-muted"><iconify-icon icon="lucide:file-question" style="font-size: 48px;"></iconify-icon><p class="mt-8 text-secondary-light">Dokumen ini belum tersimpan atau ID Google Drive belum terhubung.</p></div>');
+            }
+        }
+
+        // Preview Google Drive / Dokumen Ajax Modal Trigger
+        $(document).on('click', '.btn-preview-doc', function(e) {
+            e.preventDefault();
+            loadPreviewDoc(this);
+        });
+
+        $('#modalPreviewDoc').on('show.bs.modal', function(e) {
+            if (e.relatedTarget && $(e.relatedTarget).hasClass('btn-preview-doc')) {
+                loadPreviewDoc(e.relatedTarget);
+            }
         });
 
         // Handle Trigger AI Loading Spinner
@@ -1885,10 +1980,11 @@ $drive_disabled_msg = $is_central
             return "AI akan membuatkan anda dokumen " + (label || 'Pembelajaran') + " dengan susunan lengkap dan berstandar kurikulum nasional yang rapi dan siap digunakan.";
         }
 
-        $(document).on('click', '.btn-trigger-ai-modal', function(e) {
-            var field = $(this).data('field') || $(this).attr('data-field');
-            var label = $(this).data('label') || $(this).attr('data-label') || 'Dokumen';
-            
+        window.openAiGenerateModal = function(el) {
+            var $btn = $(el);
+            var field = $btn.attr('data-field') || $btn.data('field') || 'file_prota';
+            var label = $btn.attr('data-label') || $btn.data('label') || 'Dokumen';
+
             $('#ai-field-input').val(field);
             $('#aiConfigDocLabel').text(label);
             $('#aiConfigTitle').html('<iconify-icon icon="logos:google-gemini" class="align-middle me-1"></iconify-icon> Konfigurasi AI: ' + label);
@@ -1912,8 +2008,11 @@ $drive_disabled_msg = $is_central
             if (typeof getPromptDefaultByField === 'function') {
                 $('#ai-default-prompt').val(getPromptDefaultByField(field));
             }
-            $('#ai-custom-prompt').val('');
+            $('#ai-doc-custom-prompt').val('');
+        };
 
+        $(document).on('click', '.btn-trigger-ai-modal', function(e) {
+            window.openAiGenerateModal(this);
             var modalEl = document.getElementById('modalAiGenerateConfig');
             if (modalEl) {
                 if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
@@ -1926,33 +2025,8 @@ $drive_disabled_msg = $is_central
         });
 
         $('#modalAiGenerateConfig').on('show.bs.modal', function(e) {
-            var btn = $(e.relatedTarget);
-            if (btn && btn.length && btn.hasClass('btn-trigger-ai-modal')) {
-                var field = btn.data('field') || btn.attr('data-field');
-                var label = btn.data('label') || btn.attr('data-label') || 'Dokumen';
-                if (field) {
-                    $('#ai-field-input').val(field);
-                    $('#aiConfigDocLabel').text(label);
-                    $('#aiConfigTitle').html('<iconify-icon icon="logos:google-gemini" class="align-middle me-1"></iconify-icon> Konfigurasi AI: ' + label);
-                    if (field === 'file_kisi_sts' || field === 'file_kisi_sas') {
-                        $('#kisi-parameters-section').removeClass('d-none');
-                        if (field === 'file_kisi_sts') {
-                            $('#kisi-ats-hint').removeClass('d-none');
-                            $('#kisi-sas-hint').addClass('d-none');
-                        } else {
-                            $('#kisi-ats-hint').addClass('d-none');
-                            $('#kisi-sas-hint').removeClass('d-none');
-                        }
-                    } else {
-                        $('#kisi-parameters-section').addClass('d-none');
-                    }
-                    if (typeof getKeteranganFormatByField === 'function') {
-                        $('#ai-keterangan-text').text(getKeteranganFormatByField(field, label));
-                    }
-                    if (typeof getPromptDefaultByField === 'function') {
-                        $('#ai-default-prompt').val(getPromptDefaultByField(field));
-                    }
-                }
+            if (e.relatedTarget && $(e.relatedTarget).hasClass('btn-trigger-ai-modal')) {
+                window.openAiGenerateModal(e.relatedTarget);
             }
         });
 
@@ -1995,6 +2069,10 @@ $drive_disabled_msg = $is_central
 
         // Submit form AI generator dengan loading feedback
         $(document).on('submit', '#formAiGenerate', function() {
+            var fieldInput = $('#ai-field-input');
+            if (!fieldInput.val()) {
+                fieldInput.val('file_prota');
+            }
             var submitBtn = $('#btn-submit-ai-generate');
             var docLabel = $('#aiConfigDocLabel').text() || 'Dokumen';
             submitBtn.prop('disabled', true);

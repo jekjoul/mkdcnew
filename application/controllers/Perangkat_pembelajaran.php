@@ -162,8 +162,10 @@ class Perangkat_pembelajaran extends MY_Controller
         }
 
         $fields = [
-            'file_cp', 'file_tp', 'file_atp', 'file_kktp', 'file_modul_ajar',
-            'file_kisi_sts', 'file_soal_sts', 'file_kisi_sas', 'file_soal_sas'
+            'file_prota', 'file_cp_atp', 'file_kktp',
+            'file_promes', 'file_kisi_sts', 'file_soal_sts',
+            'file_kisi_sas', 'file_soal_sas', 'file_remedial',
+            'file_cp', 'file_tp', 'file_atp', 'file_modul_ajar'
         ];
 
         // Support single field upload from item-level forms
@@ -231,8 +233,10 @@ class Perangkat_pembelajaran extends MY_Controller
         ifPermissions('perangkat_pembelajaran_edit');
         
         $fields = [
-            'cp' => 'file_cp', 'tp' => 'file_tp', 'atp' => 'file_atp', 'kktp' => 'file_kktp', 'modul_ajar' => 'file_modul_ajar',
-            'kisi_sts' => 'file_kisi_sts', 'soal_sts' => 'file_soal_sts', 'kisi_sas' => 'file_kisi_sas', 'soal_sas' => 'file_soal_sas'
+            'prota' => 'file_prota', 'cp_atp' => 'file_cp_atp', 'kktp' => 'file_kktp',
+            'promes' => 'file_promes', 'kisi_sts' => 'file_kisi_sts', 'soal_sts' => 'file_soal_sts',
+            'kisi_sas' => 'file_kisi_sas', 'soal_sas' => 'file_soal_sas', 'remedial' => 'file_remedial',
+            'cp' => 'file_cp', 'tp' => 'file_tp', 'atp' => 'file_atp', 'modul_ajar' => 'file_modul_ajar'
         ];
 
         if (!isset($fields[$jenis])) {
@@ -262,8 +266,10 @@ class Perangkat_pembelajaran extends MY_Controller
         ifPermissions('perangkat_pembelajaran_list');
 
         $fields = [
-            'cp' => 'file_cp', 'tp' => 'file_tp', 'atp' => 'file_atp', 'kktp' => 'file_kktp', 'modul_ajar' => 'file_modul_ajar',
-            'kisi_sts' => 'file_kisi_sts', 'soal_sts' => 'file_soal_sts', 'kisi_sas' => 'file_kisi_sas', 'soal_sas' => 'file_soal_sas'
+            'prota' => 'file_prota', 'cp_atp' => 'file_cp_atp', 'kktp' => 'file_kktp',
+            'promes' => 'file_promes', 'kisi_sts' => 'file_kisi_sts', 'soal_sts' => 'file_soal_sts',
+            'kisi_sas' => 'file_kisi_sas', 'soal_sas' => 'file_soal_sas', 'remedial' => 'file_remedial',
+            'cp' => 'file_cp', 'tp' => 'file_tp', 'atp' => 'file_atp', 'modul_ajar' => 'file_modul_ajar'
         ];
 
         if (!isset($fields[$jenis])) {
@@ -316,8 +322,8 @@ class Perangkat_pembelajaran extends MY_Controller
         }
 
         $perangkat = $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
-        $has_cp   = ($perangkat && !empty($perangkat->file_cp));
-        $has_atp  = ($perangkat && !empty($perangkat->file_atp));
+        $has_cp   = ($perangkat && (!empty($perangkat->file_cp) || !empty($perangkat->file_cp_atp)));
+        $has_atp  = ($perangkat && (!empty($perangkat->file_atp) || !empty($perangkat->file_cp_atp)));
         $has_kktp = ($perangkat && !empty($perangkat->file_kktp));
 
         if (!$has_cp || !$has_atp || !$has_kktp) {
@@ -389,7 +395,10 @@ class Perangkat_pembelajaran extends MY_Controller
         ];
 
         if (!isset($valid_fields[$field])) {
-            show_404();
+            $this->session->set_flashdata('alert-type', 'warning');
+            $this->session->set_flashdata('alert', 'Jenis dokumen yang akan di-generate belum dipilih atau tidak valid. Silakan klik kembali tombol Generate via AI pada dokumen yang diinginkan.');
+            redirect('perangkat_pembelajaran/detail/' . $id_pembelajaran_mapel);
+            return;
         }
 
         // Validasi urutan berjenjang per kelompok dokumen (Tahunan & Semesteran)
@@ -894,7 +903,7 @@ class Perangkat_pembelajaran extends MY_Controller
         }
 
         $perangkat = $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
-        if (!$perangkat || empty($perangkat->file_atp)) {
+        if (!$perangkat || (empty($perangkat->file_atp) && empty($perangkat->file_cp_atp))) {
             $this->session->set_flashdata('alert-type', 'danger');
             $this->session->set_flashdata('alert', 'Unggah Modul Ajar ditolak: Anda harus mengunggah atau membuat berkas Alur Tujuan Pembelajaran (ATP) terlebih dahulu.');
             redirect('perangkat_pembelajaran/detail/' . $id_pembelajaran_mapel . '?tab=modul');
@@ -994,7 +1003,7 @@ class Perangkat_pembelajaran extends MY_Controller
         }
 
         $perangkat = $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
-        if (!$perangkat || empty($perangkat->file_cp)) {
+        if (!$perangkat || (empty($perangkat->file_cp) && empty($perangkat->file_cp_atp))) {
             $this->session->set_flashdata('alert-type', 'danger');
             $this->session->set_flashdata('alert', 'Generate Modul Ajar ditolak: Berkas Capaian Pembelajaran (CP) belum diunggah.');
             redirect('perangkat_pembelajaran/detail/' . $id_pembelajaran_mapel . '?tab=modul');
@@ -1149,7 +1158,7 @@ class Perangkat_pembelajaran extends MY_Controller
         }
 
         $perangkat = $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
-        if (!$perangkat || empty($perangkat->file_cp)) {
+        if (!$perangkat || (empty($perangkat->file_cp) && empty($perangkat->file_cp_atp))) {
             echo json_encode(['status' => false, 'message' => 'Berkas Capaian Pembelajaran (CP) belum diunggah di tab Berkas Perangkat.']);
             return;
         }
@@ -1192,7 +1201,7 @@ class Perangkat_pembelajaran extends MY_Controller
         }
 
         $perangkat = $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
-        if (!$perangkat || empty($perangkat->file_cp)) {
+        if (!$perangkat || (empty($perangkat->file_cp) && empty($perangkat->file_cp_atp))) {
             $this->session->set_flashdata('alert-type', 'danger');
             $this->session->set_flashdata('alert', 'Generate Modul Ajar Batch ditolak: Berkas Capaian Pembelajaran (CP) belum diunggah.');
             redirect('perangkat_pembelajaran/detail/' . $id_pembelajaran_mapel . '?tab=modul');

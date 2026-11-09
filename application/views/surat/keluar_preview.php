@@ -136,20 +136,29 @@
             color: #fff;
         }
         @media print {
-            body { 
-                background: #fff; 
-                margin: 0;
-                padding: 0;
+            html, body { 
+                background: #fff !important; 
+                margin: 0 !important;
+                padding: 0 !important;
+                height: auto !important;
+                min-height: 0 !important;
             }
             .toolbar,
-            .no-print-orient { 
+            .no-print-orient,
+            .no-print,
+            #previewDeleteModal,
+            .modal { 
                 display: none !important; 
+                height: 0 !important;
+                margin: 0 !important;
+                padding: 0 !important;
             }
             .paper {
                 page: page-portrait;
                 margin: 0 !important;
                 width: 100% !important;
-                min-height: 255mm !important;
+                min-height: 0 !important;
+                height: auto !important;
                 padding: 0 !important;
                 position: relative !important;
                 box-sizing: border-box !important;
@@ -157,15 +166,25 @@
             }
             .paper-landscape {
                 page: page-landscape;
-                page-break-before: always;
-                break-before: page;
                 margin: 0 !important;
                 width: 100% !important;
-                min-height: auto !important;
+                min-height: 0 !important;
+                height: auto !important;
                 padding: 0 !important;
                 position: relative !important;
                 box-sizing: border-box !important;
                 box-shadow: none !important;
+                break-before: auto !important;
+                page-break-before: auto !important;
+            }
+            /* Transisi named page otomatis memecah halaman di Chromium tanpa perlu break-before ganda */
+            .paper-landscape:first-of-type {
+                break-before: auto !important;
+                page-break-before: auto !important;
+            }
+            section.paper-landscape ~ section.paper-landscape {
+                break-before: page !important;
+                page-break-before: always !important;
             }
             body.print-only-portrait .paper-landscape {
                 display: none !important;
@@ -179,15 +198,15 @@
             }
             @page {
                 size: A4 portrait;
-                margin: 12mm 22mm 15mm 22mm;
+                margin: 12mm 20mm 12mm 20mm;
             }
             @page page-portrait {
                 size: A4 portrait;
-                margin: 12mm 22mm 15mm 22mm;
+                margin: 12mm 20mm 12mm 20mm;
             }
             @page page-landscape {
                 size: A4 landscape;
-                margin: 12mm 15mm 12mm 15mm;
+                margin: 8mm 12mm 8mm 12mm;
             }
             .qr-footer-fixed {
                 position: fixed !important;
@@ -197,8 +216,40 @@
                 width: 100% !important;
                 margin: 0 !important;
             }
+            /* Optimasi cetak Lampiran 1 agar tabel dan ttd tertata rapi tanpa halaman sisa */
+            .lampiran1-table {
+                font-size: 8pt !important;
+                line-height: 1.15 !important;
+            }
+            .lampiran1-table th,
+            .lampiran1-table td {
+                padding: 2px 3px !important;
+            }
+            .lampiran1-header {
+                margin-bottom: 6px !important;
+            }
+            .lampiran1-title {
+                margin-bottom: 6px !important;
+                font-size: 10.5pt !important;
+            }
+            .lampiran-ttd {
+                margin-top: 6px !important;
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
+            }
+            .lampiran-ttd .ttd-space {
+                height: 38px !important;
+            }
+            .lampiran1-table tr {
+                page-break-inside: avoid;
+                break-inside: avoid;
+            }
+            .sk-tembusan {
+                margin-top: 10px !important;
+            }
         }
     </style>
+    <style id="customMarginStyle"></style>
     <style id="dynamicPrintStyle"></style>
 </head>
 <body>
@@ -212,7 +263,8 @@
                     : url('surat/keluar_edit_manual/' . $surat->id_surat_keluar);
             ?>
             <a href="<?php echo $edit_url ?>">Edit</a>
-            <?php if ($surat->jenis_template === 'sk_beban_kerja'): ?>
+            <button type="button" onclick="showMarginModal()" style="background: #374151; border-color: #4b5563; font-weight: 500;" title="Sesuaikan margin halaman cetak dan pratinjau">⚙️ Atur Margin</button>
+            <?php if ($surat->jenis_template === 'sk_pembagian_tugas_kbm'): ?>
                 <button type="button" onclick="printSkMode('all')" style="background: #2563eb; border-color: #3b82f6; font-weight: bold;">Cetak Semua (SK Portrait + Lampiran Landscape)</button>
                 <button type="button" onclick="printSkMode('portrait')" title="Cetak Halaman SK Utama saja dalam format Portrait A4">Cetak SK (Portrait)</button>
                 <button type="button" onclick="printSkMode('landscape')" title="Cetak Lampiran 1, 2, 3 saja dalam format Landscape A4">Cetak Lampiran (Landscape)</button>
@@ -775,7 +827,7 @@
 
             <!-- TEMBUSAN -->
             <?php if (!empty($tembusan_list)): ?>
-                <div style="margin-top: 18px; font-size: 11pt; line-height: 1.35;">
+                <div class="sk-tembusan" style="margin-top: 18px; font-size: 11pt; line-height: 1.35;">
                     <div>Tembusan:</div>
                     <table style="border-collapse: collapse; margin-top: 2px;">
                         <?php foreach ($tembusan_list as $idx => $tb): ?>
@@ -1624,7 +1676,7 @@
             <span style="background: #059669;">📐 LAMPIRAN 1 (PEMBAGIAN BEBAN KERJA GURU) — FORMAT LANDSCAPE (A4: 297mm × 210mm)</span>
         </div>
         <section class="paper-landscape">
-            <div style="font-size: 10.5pt; line-height: 1.3; margin-bottom: 12px;">
+            <div class="lampiran1-header" style="font-size: 10.5pt; line-height: 1.3; margin-bottom: 12px;">
                 <div style="font-weight: bold;">LAMPIRAN 1 SURAT KEPUTUSAN KEPALA SEKOLAH</div>
                 <table style="border-collapse: collapse; font-size: 10.5pt;">
                     <tr>
@@ -1640,12 +1692,12 @@
                 </table>
             </div>
 
-            <div style="text-align: center; font-weight: bold; font-size: 11.5pt; line-height: 1.3; margin-bottom: 10px;">
+            <div class="lampiran1-title" style="text-align: center; font-weight: bold; font-size: 11.5pt; line-height: 1.3; margin-bottom: 10px;">
                 <div>PEMBAGIAN BEBAN KERJA GURU</div>
                 <div>TAHUN PELAJARAN <?php echo html_escape($tahun_pelajaran_text) ?></div>
             </div>
 
-            <table style="width: 100%; border-collapse: collapse; border: 1px solid #000; font-size: 10pt; line-height: 1.25;">
+            <table class="lampiran1-table" style="width: 100%; border-collapse: collapse; border: 1px solid #000; font-size: 10pt; line-height: 1.25;">
                 <thead>
                     <tr>
                         <th rowspan="3" style="border: 1px solid #000; padding: 4px 6px; text-align: center; width: 35px;">NO</th>
@@ -1714,11 +1766,11 @@
                 </tbody>
             </table>
 
-            <div style="display: flex; justify-content: flex-end; margin-top: 18px; page-break-inside: avoid;">
+            <div class="lampiran-ttd" style="display: flex; justify-content: flex-end; margin-top: 18px; page-break-inside: avoid;">
                 <div style="width: 260px; font-size: 10.5pt; line-height: 1.35;">
                     <div><?php echo html_escape($ditetapkan_di) ?>, <?php echo html_escape($tgl_sk_indo) ?></div>
                     <div><?php echo html_escape(rtrim($jabatan_ttd_sk, ',')) ?>,</div>
-                    <div style="height: 55px;"></div>
+                    <div class="ttd-space" style="height: 55px;"></div>
                     <div style="font-weight: bold; text-decoration: underline;"><?php echo html_escape($nama_ttd_sk) ?></div>
                     <div>NIY. <?php echo html_escape($niy_ttd_sk) ?></div>
                 </div>
@@ -1774,11 +1826,11 @@
                 </tbody>
             </table>
 
-            <div style="display: flex; justify-content: flex-end; margin-top: 24px; page-break-inside: avoid;">
+            <div class="lampiran-ttd" style="display: flex; justify-content: flex-end; margin-top: 24px; page-break-inside: avoid;">
                 <div style="width: 260px; font-size: 10.5pt; line-height: 1.35;">
                     <div><?php echo html_escape($ditetapkan_di) ?>, <?php echo html_escape($tgl_sk_indo) ?></div>
                     <div><?php echo html_escape(rtrim($jabatan_ttd_sk, ',')) ?>,</div>
-                    <div style="height: 55px;"></div>
+                    <div class="ttd-space" style="height: 55px;"></div>
                     <div style="font-weight: bold; text-decoration: underline;"><?php echo html_escape($nama_ttd_sk) ?></div>
                     <div>NIY. <?php echo html_escape($niy_ttd_sk) ?></div>
                 </div>
@@ -1834,11 +1886,11 @@
                 </tbody>
             </table>
 
-            <div style="display: flex; justify-content: flex-end; margin-top: 24px; page-break-inside: avoid;">
+            <div class="lampiran-ttd" style="display: flex; justify-content: flex-end; margin-top: 24px; page-break-inside: avoid;">
                 <div style="width: 260px; font-size: 10.5pt; line-height: 1.35;">
                     <div><?php echo html_escape($ditetapkan_di) ?>, <?php echo html_escape($tgl_sk_indo) ?></div>
                     <div><?php echo html_escape(rtrim($jabatan_ttd_sk, ',')) ?>,</div>
-                    <div style="height: 55px;"></div>
+                    <div class="ttd-space" style="height: 55px;"></div>
                     <div style="font-weight: bold; text-decoration: underline;"><?php echo html_escape($nama_ttd_sk) ?></div>
                     <div>NIY. <?php echo html_escape($niy_ttd_sk) ?></div>
                 </div>
@@ -1863,6 +1915,89 @@
             </div>
         </div>
     </div>
+    <!-- Modal Pengaturan Margin Cetak -->
+    <div id="previewMarginModal" class="modal" onclick="if(event.target===this)cancelMarginModal()" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.55); z-index: 9999; align-items: center; justify-content: center; font-family: Arial, sans-serif;">
+        <div style="background: #fff; border-radius: 12px; max-width: 480px; width: 92%; padding: 22px 24px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.15); box-sizing: border-box; max-height: 90vh; overflow-y: auto;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-bottom: 1px solid #e5e7eb; padding-bottom: 10px;">
+                <h3 style="margin: 0; font-size: 16px; font-weight: bold; color: #111827; display: flex; align-items: center; gap: 8px;">
+                    <span>⚙️ Atur Margin Cetak &amp; Pratinjau</span>
+                </h3>
+                <button type="button" onclick="cancelMarginModal()" style="border: none; background: transparent; font-size: 22px; line-height: 1; color: #6b7280; cursor: pointer; padding: 4px;">&times;</button>
+            </div>
+
+            <!-- Preset Buttons -->
+            <div style="margin-bottom: 14px;">
+                <label style="display: block; font-size: 11px; font-weight: bold; color: #4b5563; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">Pilihan Cepat (Preset)</label>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                    <button type="button" onclick="applyPreset('default')" style="padding: 5px 10px; font-size: 12px; border: 1px solid #d1d5db; background: #f9fafb; border-radius: 6px; cursor: pointer; color: #374151;">Default</button>
+                    <button type="button" onclick="applyPreset('standar')" style="padding: 5px 10px; font-size: 12px; border: 1px solid #d1d5db; background: #f9fafb; border-radius: 6px; cursor: pointer; color: #374151;">Standar Dinas (20/20/20/25)</button>
+                    <button type="button" onclick="applyPreset('sempit')" style="padding: 5px 10px; font-size: 12px; border: 1px solid #d1d5db; background: #f9fafb; border-radius: 6px; cursor: pointer; color: #374151;">Sempit (10/12/10/12)</button>
+                    <button type="button" onclick="applyPreset('lebar')" style="padding: 5px 10px; font-size: 12px; border: 1px solid #d1d5db; background: #f9fafb; border-radius: 6px; cursor: pointer; color: #374151;">Lebar (25/25/25/30)</button>
+                </div>
+            </div>
+
+            <!-- Portrait Margin Inputs -->
+            <div style="margin-bottom: 14px; background: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid #e2e8f0;">
+                <div style="font-size: 13px; font-weight: bold; color: #1e293b; margin-bottom: 8px;">
+                    📄 Margin Portrait (Surat / SK)
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                    <div>
+                        <label style="display: block; font-size: 11px; color: #64748b; margin-bottom: 2px;">Atas (mm)</label>
+                        <input type="number" id="inp_port_top" min="0" max="60" style="width: 100%; padding: 6px 8px; font-size: 13px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;" oninput="onMarginInputChange()">
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 11px; color: #64748b; margin-bottom: 2px;">Kanan (mm)</label>
+                        <input type="number" id="inp_port_right" min="0" max="60" style="width: 100%; padding: 6px 8px; font-size: 13px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;" oninput="onMarginInputChange()">
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 11px; color: #64748b; margin-bottom: 2px;">Bawah (mm)</label>
+                        <input type="number" id="inp_port_bottom" min="0" max="60" style="width: 100%; padding: 6px 8px; font-size: 13px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;" oninput="onMarginInputChange()">
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 11px; color: #64748b; margin-bottom: 2px;">Kiri (mm)</label>
+                        <input type="number" id="inp_port_left" min="0" max="60" style="width: 100%; padding: 6px 8px; font-size: 13px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;" oninput="onMarginInputChange()">
+                    </div>
+                </div>
+            </div>
+
+            <?php if ($surat->jenis_template === 'sk_pembagian_tugas_kbm'): ?>
+            <!-- Landscape Margin Inputs -->
+            <div style="margin-bottom: 14px; background: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid #e2e8f0;">
+                <div style="font-size: 13px; font-weight: bold; color: #1e293b; margin-bottom: 8px;">
+                    📐 Margin Landscape (Lampiran)
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                    <div>
+                        <label style="display: block; font-size: 11px; color: #64748b; margin-bottom: 2px;">Atas (mm)</label>
+                        <input type="number" id="inp_land_top" min="0" max="60" style="width: 100%; padding: 6px 8px; font-size: 13px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;" oninput="onMarginInputChange()">
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 11px; color: #64748b; margin-bottom: 2px;">Kanan (mm)</label>
+                        <input type="number" id="inp_land_right" min="0" max="60" style="width: 100%; padding: 6px 8px; font-size: 13px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;" oninput="onMarginInputChange()">
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 11px; color: #64748b; margin-bottom: 2px;">Bawah (mm)</label>
+                        <input type="number" id="inp_land_bottom" min="0" max="60" style="width: 100%; padding: 6px 8px; font-size: 13px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;" oninput="onMarginInputChange()">
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 11px; color: #64748b; margin-bottom: 2px;">Kiri (mm)</label>
+                        <input type="number" id="inp_land_left" min="0" max="60" style="width: 100%; padding: 6px 8px; font-size: 13px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;" oninput="onMarginInputChange()">
+                    </div>
+                </div>
+            </div>
+            <?php endif; ?>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 18px;">
+                <button type="button" onclick="resetMarginToDefault()" style="padding: 7px 12px; border: 1px solid #d1d5db; background: #fff; color: #6b7280; border-radius: 6px; font-size: 13px; cursor: pointer;">Reset Default</button>
+                <div style="display: flex; gap: 8px;">
+                    <button type="button" onclick="cancelMarginModal()" style="padding: 7px 14px; border: 1px solid #d1d5db; background: #fff; color: #374151; border-radius: 6px; font-size: 13px; font-weight: 500; cursor: pointer;">Batal</button>
+                    <button type="button" onclick="saveMarginSettings()" style="padding: 7px 16px; border: none; background: #2563eb; color: #fff; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;">Terapkan &amp; Simpan</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script>
         function showDeleteModal() {
             document.getElementById('previewDeleteModal').style.display = 'flex';
@@ -1870,18 +2005,202 @@
         function hideDeleteModal() {
             document.getElementById('previewDeleteModal').style.display = 'none';
         }
+
+        // ===== PENGATURAN MARGIN SURAT =====
+        var DEFAULT_MARGINS = {
+            portTop: 12,
+            portRight: 20,
+            portBottom: 12,
+            portLeft: 20,
+            landTop: 8,
+            landRight: 12,
+            landBottom: 8,
+            landLeft: 12
+        };
+
+        var PRESETS = {
+            'default': { portTop: 12, portRight: 20, portBottom: 12, portLeft: 20, landTop: 8, landRight: 12, landBottom: 8, landLeft: 12 },
+            'standar': { portTop: 20, portRight: 20, portBottom: 20, portLeft: 25, landTop: 15, landRight: 15, landBottom: 15, landLeft: 20 },
+            'sempit':  { portTop: 10, portRight: 12, portBottom: 10, portLeft: 12, landTop: 6, landRight: 8, landBottom: 6, landLeft: 8 },
+            'lebar':   { portTop: 25, portRight: 25, portBottom: 25, portLeft: 30, landTop: 18, landRight: 18, landBottom: 18, landLeft: 22 }
+        };
+
+        var currentSavedMargins = null;
+
+        function getActiveMargins() {
+            if (currentSavedMargins) return Object.assign({}, currentSavedMargins);
+            try {
+                var raw = localStorage.getItem('mkdc_surat_margin');
+                if (raw) {
+                    var parsed = JSON.parse(raw);
+                    return Object.assign({}, DEFAULT_MARGINS, parsed);
+                }
+            } catch (e) {}
+            return Object.assign({}, DEFAULT_MARGINS);
+        }
+
+        function applyMarginToDOM(m) {
+            var styleEl = document.getElementById('customMarginStyle');
+            if (!styleEl) {
+                styleEl = document.createElement('style');
+                styleEl.id = 'customMarginStyle';
+                document.head.appendChild(styleEl);
+            }
+
+            var css = '' +
+                '.paper {\n' +
+                '    padding-top: ' + m.portTop + 'mm !important;\n' +
+                '    padding-right: ' + m.portRight + 'mm !important;\n' +
+                '    padding-bottom: ' + m.portBottom + 'mm !important;\n' +
+                '    padding-left: ' + m.portLeft + 'mm !important;\n' +
+                '}\n' +
+                '.paper-landscape {\n' +
+                '    padding-top: ' + m.landTop + 'mm !important;\n' +
+                '    padding-right: ' + m.landRight + 'mm !important;\n' +
+                '    padding-bottom: ' + m.landBottom + 'mm !important;\n' +
+                '    padding-left: ' + m.landLeft + 'mm !important;\n' +
+                '}\n' +
+                '.qr-footer-fixed {\n' +
+                '    left: ' + m.portLeft + 'mm !important;\n' +
+                '    right: ' + m.portRight + 'mm !important;\n' +
+                '    bottom: ' + Math.max(8, m.portBottom) + 'mm !important;\n' +
+                '}\n' +
+                '@media print {\n' +
+                '    .paper, .paper-landscape {\n' +
+                '        padding: 0 !important;\n' +
+                '        margin: 0 !important;\n' +
+                '    }\n' +
+                '    @page {\n' +
+                '        size: A4 portrait;\n' +
+                '        margin: ' + m.portTop + 'mm ' + m.portRight + 'mm ' + m.portBottom + 'mm ' + m.portLeft + 'mm !important;\n' +
+                '    }\n' +
+                '    @page page-portrait {\n' +
+                '        size: A4 portrait;\n' +
+                '        margin: ' + m.portTop + 'mm ' + m.portRight + 'mm ' + m.portBottom + 'mm ' + m.portLeft + 'mm !important;\n' +
+                '    }\n' +
+                '    @page page-landscape {\n' +
+                '        size: A4 landscape;\n' +
+                '        margin: ' + m.landTop + 'mm ' + m.landRight + 'mm ' + m.landBottom + 'mm ' + m.landLeft + 'mm !important;\n' +
+                '    }\n' +
+                '    .qr-footer-fixed {\n' +
+                '        position: fixed !important;\n' +
+                '        bottom: 0 !important;\n' +
+                '        left: 0 !important;\n' +
+                '        right: 0 !important;\n' +
+                '        width: 100% !important;\n' +
+                '        margin: 0 !important;\n' +
+                '    }\n' +
+                '}\n';
+
+            styleEl.innerHTML = css;
+        }
+
+        function syncInputsFromMargins(m) {
+            var elPortTop = document.getElementById('inp_port_top');
+            var elPortRight = document.getElementById('inp_port_right');
+            var elPortBottom = document.getElementById('inp_port_bottom');
+            var elPortLeft = document.getElementById('inp_port_left');
+            var elLandTop = document.getElementById('inp_land_top');
+            var elLandRight = document.getElementById('inp_land_right');
+            var elLandBottom = document.getElementById('inp_land_bottom');
+            var elLandLeft = document.getElementById('inp_land_left');
+
+            if (elPortTop) elPortTop.value = m.portTop;
+            if (elPortRight) elPortRight.value = m.portRight;
+            if (elPortBottom) elPortBottom.value = m.portBottom;
+            if (elPortLeft) elPortLeft.value = m.portLeft;
+            if (elLandTop) elLandTop.value = m.landTop;
+            if (elLandRight) elLandRight.value = m.landRight;
+            if (elLandBottom) elLandBottom.value = m.landBottom;
+            if (elLandLeft) elLandLeft.value = m.landLeft;
+        }
+
+        function readInputsToMargins() {
+            var m = getActiveMargins();
+            var getVal = function(id, fallback) {
+                var el = document.getElementById(id);
+                if (!el) return fallback;
+                var v = parseFloat(el.value);
+                return isNaN(v) ? fallback : v;
+            };
+
+            m.portTop = getVal('inp_port_top', m.portTop);
+            m.portRight = getVal('inp_port_right', m.portRight);
+            m.portBottom = getVal('inp_port_bottom', m.portBottom);
+            m.portLeft = getVal('inp_port_left', m.portLeft);
+            m.landTop = getVal('inp_land_top', m.landTop);
+            m.landRight = getVal('inp_land_right', m.landRight);
+            m.landBottom = getVal('inp_land_bottom', m.landBottom);
+            m.landLeft = getVal('inp_land_left', m.landLeft);
+            return m;
+        }
+
+        function onMarginInputChange() {
+            var liveMargins = readInputsToMargins();
+            applyMarginToDOM(liveMargins);
+        }
+
+        function applyPreset(key) {
+            if (!PRESETS[key]) return;
+            var p = PRESETS[key];
+            syncInputsFromMargins(p);
+            applyMarginToDOM(p);
+        }
+
+        function showMarginModal() {
+            currentSavedMargins = getActiveMargins();
+            syncInputsFromMargins(currentSavedMargins);
+            document.getElementById('previewMarginModal').style.display = 'flex';
+        }
+
+        function closeMarginModal() {
+            document.getElementById('previewMarginModal').style.display = 'none';
+        }
+
+        function cancelMarginModal() {
+            if (currentSavedMargins) {
+                applyMarginToDOM(currentSavedMargins);
+            }
+            closeMarginModal();
+        }
+
+        function resetMarginToDefault() {
+            syncInputsFromMargins(DEFAULT_MARGINS);
+            applyMarginToDOM(DEFAULT_MARGINS);
+            currentSavedMargins = Object.assign({}, DEFAULT_MARGINS);
+            try {
+                localStorage.removeItem('mkdc_surat_margin');
+            } catch (e) {}
+            closeMarginModal();
+        }
+
+        function saveMarginSettings() {
+            var m = readInputsToMargins();
+            currentSavedMargins = m;
+            try {
+                localStorage.setItem('mkdc_surat_margin', JSON.stringify(m));
+            } catch (e) {}
+            applyMarginToDOM(m);
+            closeMarginModal();
+        }
+
+        // Inisialisasi margin saat halaman dimuat
+        currentSavedMargins = getActiveMargins();
+        applyMarginToDOM(currentSavedMargins);
+
         function printSkMode(mode) {
             var styleEl = document.getElementById('dynamicPrintStyle');
+            var m = getActiveMargins();
             document.body.classList.remove('print-only-portrait', 'print-only-landscape');
             if (mode === 'portrait') {
                 document.body.classList.add('print-only-portrait');
                 if (styleEl) {
-                    styleEl.innerHTML = '@media print { @page { size: A4 portrait !important; margin: 12mm 22mm 15mm 22mm !important; } }';
+                    styleEl.innerHTML = '@media print { @page { size: A4 portrait !important; margin: ' + m.portTop + 'mm ' + m.portRight + 'mm ' + m.portBottom + 'mm ' + m.portLeft + 'mm !important; } }';
                 }
             } else if (mode === 'landscape') {
                 document.body.classList.add('print-only-landscape');
                 if (styleEl) {
-                    styleEl.innerHTML = '@media print { @page { size: A4 landscape !important; margin: 12mm 15mm 12mm 15mm !important; } .paper-landscape { page: auto !important; } }';
+                    styleEl.innerHTML = '@media print { @page { size: A4 landscape !important; margin: ' + m.landTop + 'mm ' + m.landRight + 'mm ' + m.landBottom + 'mm ' + m.landLeft + 'mm !important; } .paper-landscape { page: auto !important; } }';
                 }
             } else {
                 if (styleEl) {

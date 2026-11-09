@@ -716,8 +716,62 @@ $init_tembusan = !empty($payload_edit['tembusan']) && is_array($payload_edit['te
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body p-24">
+                <div class="mb-16">
+                    <div class="d-flex gap-2 align-items-center">
+                        <div class="position-relative flex-grow-1">
+                            <input type="text" id="searchDasarHukum" class="form-control ps-36 pe-36 radius-8" placeholder="Cari dasar hukum / regulasi / kategori secara realtime..." autocomplete="off">
+                            <span class="position-absolute top-50 start-0 translate-middle-y ms-12 text-secondary-light d-flex align-items-center">
+                                <iconify-icon icon="lucide:search" class="text-md"></iconify-icon>
+                            </span>
+                            <button type="button" id="btnClearSearchDH" class="btn btn-link position-absolute top-50 end-0 translate-middle-y me-8 p-0 text-secondary-light text-decoration-none d-none" title="Hapus pencarian">
+                                <iconify-icon icon="lucide:x-circle" class="text-md"></iconify-icon>
+                            </button>
+                        </div>
+                        <button type="button" id="btnToggleAddDH" class="btn btn-outline-primary d-inline-flex align-items-center gap-1 radius-8 px-12 py-8 text-sm flex-shrink-0" title="Tambah dasar hukum baru">
+                            <iconify-icon icon="solar:add-circle-linear" class="text-base"></iconify-icon>
+                            <span>Tambah Baru</span>
+                        </button>
+                    </div>
+
+                    <!-- Inline Form Tambah Dasar Hukum Baru -->
+                    <div id="boxAddDasarHukum" class="d-none border border-primary-200 radius-12 p-16 mt-12 bg-primary-50 shadow-xs">
+                        <div class="d-flex justify-content-between align-items-center mb-12">
+                            <h6 class="text-xs fw-bold text-primary-600 mb-0 d-flex align-items-center gap-1">
+                                <iconify-icon icon="solar:add-circle-bold" class="text-sm"></iconify-icon> Tambah Dasar Hukum Baru
+                            </h6>
+                            <button type="button" class="btn-close btn-sm" id="btnCloseAddDH" aria-label="Tutup"></button>
+                        </div>
+                        <div class="row g-2">
+                            <div class="col-md-4">
+                                <label class="form-label text-xs fw-semibold mb-4 text-neutral-800">Kategori</label>
+                                <select id="new_dh_kategori" class="form-select form-select-sm radius-8">
+                                    <option value="Undang-Undang">Undang-Undang</option>
+                                    <option value="Peraturan Pemerintah">Peraturan Pemerintah</option>
+                                    <option value="Permendikbud">Permendikbud / Permen</option>
+                                    <option value="SK Yayasan">SK Yayasan</option>
+                                    <option value="Umum" selected>Umum</option>
+                                </select>
+                            </div>
+                            <div class="col-md-8">
+                                <label class="form-label text-xs fw-semibold mb-4 text-neutral-800">Judul / Rumusan Dasar Hukum <span class="text-danger">*</span></label>
+                                <textarea id="new_dh_judul" rows="2" class="form-control form-control-sm radius-8" placeholder="Contoh: Undang-Undang Nomor ... Tahun ... tentang ..."></textarea>
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-end gap-2 mt-12">
+                            <button type="button" class="btn btn-xs btn-outline-neutral-500 radius-6 px-12" id="btnCancelAddDH">Batal</button>
+                            <button type="button" class="btn btn-xs btn-primary-600 radius-6 px-16 d-flex align-items-center gap-1 text-white" id="btnSaveAddDH">
+                                <iconify-icon icon="lucide:save"></iconify-icon> Simpan & Pilih Otomatis
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center mt-8 px-4 text-xs text-secondary-light">
+                        <span id="countDasarHukumInfo">Menampilkan <?php echo count($dasar_hukum_list) ?> dasar hukum</span>
+                        <span class="fst-italic">Ketik kata kunci untuk menyaring</span>
+                    </div>
+                </div>
                 <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
-                    <table class="table table-hover align-middle mb-0">
+                    <table class="table table-hover align-middle mb-0" id="tableDasarHukum">
                         <thead class="bg-light sticky-top">
                             <tr>
                                 <th style="width: 40px;" class="text-center">#</th>
@@ -725,16 +779,25 @@ $init_tembusan = !empty($payload_edit['tembusan']) && is_array($payload_edit['te
                                 <th>Dasar Hukum / Regulasi</th>
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody id="tbodyDasarHukum">
                             <?php foreach ($dasar_hukum_list as $dh): ?>
-                                <tr>
+                                <tr class="row-dh-item cursor-pointer">
                                     <td class="text-center">
                                         <input class="form-check-input chk-dh-item" type="checkbox" value="<?php echo htmlspecialchars($dh->judul) ?>">
                                     </td>
-                                    <td><span class="badge bg-neutral-100 text-neutral-800 border"><?php echo htmlspecialchars($dh->kategori) ?></span></td>
-                                    <td class="text-xs fw-medium text-neutral-800"><?php echo htmlspecialchars($dh->judul) ?></td>
+                                    <td><span class="badge bg-neutral-100 text-neutral-800 border dh-kategori"><?php echo htmlspecialchars($dh->kategori) ?></span></td>
+                                    <td class="text-xs fw-medium text-neutral-800 dh-judul"><?php echo htmlspecialchars($dh->judul) ?></td>
                                 </tr>
                             <?php endforeach; ?>
+                            <tr id="rowNoResultDH" class="d-none">
+                                <td colspan="3" class="text-center py-24 text-muted">
+                                    <iconify-icon icon="lucide:search-x" class="text-2xl mb-4 text-neutral-400"></iconify-icon>
+                                    <div class="text-xs text-secondary-light mb-8">Tidak ada dasar hukum yang cocok dengan pencarian "<span id="searchKeywordDH" class="fw-bold"></span>"</div>
+                                    <button type="button" class="btn btn-xs btn-outline-primary radius-6 px-12 py-6 d-inline-flex align-items-center gap-1 btn-quick-add-dh">
+                                        <iconify-icon icon="solar:add-circle-linear"></iconify-icon> Tambah Sebagai Dasar Hukum Baru
+                                    </button>
+                                </td>
+                            </tr>
                         </tbody>
                     </table>
                 </div>
@@ -1254,6 +1317,146 @@ $(document).ready(function() {
         $('.chk-dh-item').prop('checked', false);
         $('#modalDasarHukumChecklist').modal('hide');
         renumberList('#mengingatContainer', '.item-num');
+    });
+
+    // Realtime Search Dasar Hukum di Modal
+    $('#searchDasarHukum').on('input keyup', function() {
+        const query = $(this).val().toLowerCase().trim();
+        const totalDhCount = $('.row-dh-item').length;
+        let visibleCount = 0;
+
+        if (query.length > 0) {
+            $('#btnClearSearchDH').removeClass('d-none');
+        } else {
+            $('#btnClearSearchDH').addClass('d-none');
+        }
+
+        $('.row-dh-item').each(function() {
+            const kategori = $(this).find('.dh-kategori').text().toLowerCase();
+            const judul = $(this).find('.dh-judul').text().toLowerCase();
+            if (judul.includes(query) || kategori.includes(query)) {
+                $(this).show();
+                visibleCount++;
+            } else {
+                $(this).hide();
+            }
+        });
+
+        if (visibleCount === 0) {
+            $('#searchKeywordDH').text($('#searchDasarHukum').val());
+            $('#rowNoResultDH').removeClass('d-none');
+        } else {
+            $('#rowNoResultDH').addClass('d-none');
+        }
+
+        $('#countDasarHukumInfo').text(`Menampilkan ${visibleCount} dari ${totalDhCount} dasar hukum`);
+    });
+
+    $('#btnClearSearchDH').on('click', function() {
+        $('#searchDasarHukum').val('').trigger('input').focus();
+    });
+
+    $('#modalDasarHukumChecklist').on('shown.bs.modal', function() {
+        $('#searchDasarHukum').focus();
+    });
+
+    $('#modalDasarHukumChecklist').on('hidden.bs.modal', function() {
+        $('#searchDasarHukum').val('').trigger('input');
+        $('#boxAddDasarHukum').addClass('d-none');
+    });
+
+    // Toggle Form Tambah Dasar Hukum
+    $('#btnToggleAddDH').on('click', function() {
+        const box = $('#boxAddDasarHukum');
+        box.toggleClass('d-none');
+        if (!box.hasClass('d-none')) {
+            const currentSearch = $('#searchDasarHukum').val().trim();
+            if (currentSearch && !$('#new_dh_judul').val().trim()) {
+                $('#new_dh_judul').val(currentSearch);
+            }
+            $('#new_dh_judul').focus();
+        }
+    });
+
+    $('#btnCloseAddDH, #btnCancelAddDH').on('click', function() {
+        $('#boxAddDasarHukum').addClass('d-none');
+    });
+
+    $(document).on('click', '.btn-quick-add-dh', function() {
+        $('#boxAddDasarHukum').removeClass('d-none');
+        const currentSearch = $('#searchDasarHukum').val().trim();
+        if (currentSearch) {
+            $('#new_dh_judul').val(currentSearch);
+        }
+        $('#new_dh_judul').focus();
+    });
+
+    // Simpan Dasar Hukum Baru via AJAX
+    $('#btnSaveAddDH').on('click', function() {
+        const kategori = $('#new_dh_kategori').val();
+        const judul = $('#new_dh_judul').val().trim();
+        const btn = $(this);
+
+        if (!judul) {
+            alert('Silakan masukkan judul / rumusan dasar hukum terlebih dahulu.');
+            $('#new_dh_judul').focus();
+            return;
+        }
+
+        btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm"></span> Menyimpan...');
+
+        $.ajax({
+            url: '<?php echo url("surat/dasar_hukum_simpan") ?>',
+            type: 'POST',
+            data: {
+                is_ajax: 1,
+                kategori: kategori,
+                judul: judul
+            },
+            dataType: 'json',
+            success: function(res) {
+                btn.prop('disabled', false).html('<iconify-icon icon="lucide:save"></iconify-icon> Simpan & Pilih Otomatis');
+                if (res && res.status === 'success') {
+                    const rowHtml = `
+                        <tr class="row-dh-item cursor-pointer table-success">
+                            <td class="text-center">
+                                <input class="form-check-input chk-dh-item" type="checkbox" value="${$('<div>').text(res.data.judul).html()}" checked>
+                            </td>
+                            <td><span class="badge bg-neutral-100 text-neutral-800 border dh-kategori">${$('<div>').text(res.data.kategori).html()}</span></td>
+                            <td class="text-xs fw-medium text-neutral-800 dh-judul">${$('<div>').text(res.data.judul).html()}</td>
+                        </tr>
+                    `;
+                    $('#tbodyDasarHukum').prepend(rowHtml);
+                    setTimeout(function() {
+                        $('#tbodyDasarHukum tr:first').removeClass('table-success');
+                    }, 2000);
+
+                    // Reset form & tutup box add
+                    $('#new_dh_judul').val('');
+                    $('#boxAddDasarHukum').addClass('d-none');
+
+                    // Reset search input agar item baru terlihat
+                    $('#searchDasarHukum').val('').trigger('input');
+
+                    if (typeof toastr !== 'undefined') {
+                        toastr.success(res.message || 'Dasar hukum berhasil ditambahkan dan dicentang!');
+                    }
+                } else {
+                    alert(res.message || 'Gagal menyimpan dasar hukum');
+                }
+            },
+            error: function(xhr, status, error) {
+                btn.prop('disabled', false).html('<iconify-icon icon="lucide:save"></iconify-icon> Simpan & Pilih Otomatis');
+                alert('Terjadi kesalahan jaringan saat menyimpan dasar hukum.');
+            }
+        });
+    });
+
+    // Klik baris tabel untuk toggle checkbox
+    $(document).on('click', '.row-dh-item td:not(:first-child)', function(e) {
+        if ($(e.target).is('input')) return;
+        const chk = $(this).closest('tr').find('.chk-dh-item');
+        chk.prop('checked', !chk.prop('checked'));
     });
 
     $('#btnAddMemperhatikan').on('click', function() {

@@ -31,7 +31,7 @@
                             $doc_url = $has_upload ? url('uploads/dokumen_basah/' . $row->file_dokumen_basah) : '';
                         ?>
                         <tr>
-                            <td class="text-nowrap"><?php echo date('d-m-Y', strtotime($row->tanggal_surat)) ?></td>
+                            <td class="text-nowrap" data-order="<?php echo $row->tanggal_surat . sprintf('%06d', $row->id_surat_keluar) ?>"><?php echo date('d-m-Y', strtotime($row->tanggal_surat)) ?></td>
                             <td><span class="fw-semibold text-xs"><?php echo htmlspecialchars($row->nomor_surat) ?></span></td>
                             <td>
                                 <div class="d-flex flex-column gap-1 align-items-start">
@@ -348,7 +348,9 @@
 
 <script>
 $(function() {
-    let table = new DataTable('#dataTable');
+    let table = new DataTable('#dataTable', {
+        order: [[0, 'desc']]
+    });
 
     // ===== HAPUS SURAT =====
     $(document).on('click', '.btn-delete-surat', function() {

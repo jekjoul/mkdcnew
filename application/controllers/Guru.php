@@ -2289,8 +2289,8 @@ class Guru extends MY_Controller
         }
 
         $perangkat = $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
-        $has_cp   = ($perangkat && !empty($perangkat->file_cp));
-        $has_atp  = ($perangkat && !empty($perangkat->file_atp));
+        $has_cp   = ($perangkat && (!empty($perangkat->file_cp) || !empty($perangkat->file_cp_atp)));
+        $has_atp  = ($perangkat && (!empty($perangkat->file_atp) || !empty($perangkat->file_cp_atp)));
         $has_kktp = ($perangkat && !empty($perangkat->file_kktp));
 
         if (!$has_cp || !$has_atp || !$has_kktp) {
@@ -2365,7 +2365,10 @@ class Guru extends MY_Controller
         ];
 
         if (!isset($valid_fields[$field])) {
-            show_404();
+            $this->session->set_flashdata('alert-type', 'warning');
+            $this->session->set_flashdata('alert', 'Jenis dokumen yang akan di-generate belum dipilih atau tidak valid. Silakan klik kembali tombol Generate via AI pada dokumen yang diinginkan.');
+            redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel);
+            return;
         }
 
         // Validasi urutan berjenjang per kelompok dokumen (Tahunan & Semesteran)
@@ -2872,7 +2875,7 @@ class Guru extends MY_Controller
         }
 
         $perangkat = $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
-        if (!$perangkat || empty($perangkat->file_atp)) {
+        if (!$perangkat || (empty($perangkat->file_atp) && empty($perangkat->file_cp_atp))) {
             $this->session->set_flashdata('alert-type', 'danger');
             $this->session->set_flashdata('alert', 'Unggah Modul Ajar ditolak: Anda harus mengunggah atau membuat berkas Alur Tujuan Pembelajaran (ATP) terlebih dahulu.');
             redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');
@@ -2987,7 +2990,7 @@ class Guru extends MY_Controller
         }
 
         $perangkat = $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
-        if (!$perangkat || empty($perangkat->file_cp)) {
+        if (!$perangkat || (empty($perangkat->file_cp) && empty($perangkat->file_cp_atp))) {
             $this->session->set_flashdata('alert-type', 'danger');
             $this->session->set_flashdata('alert', 'Generate Modul Ajar ditolak: Berkas Capaian Pembelajaran (CP) belum diunggah.');
             redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');
@@ -3145,7 +3148,7 @@ class Guru extends MY_Controller
         }
 
         $perangkat = $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
-        if (!$perangkat || empty($perangkat->file_cp)) {
+        if (!$perangkat || (empty($perangkat->file_cp) && empty($perangkat->file_cp_atp))) {
             echo json_encode(['status' => false, 'message' => 'Berkas Capaian Pembelajaran (CP) belum diunggah di tab Berkas Perangkat.']);
             return;
         }
@@ -3192,7 +3195,7 @@ class Guru extends MY_Controller
         }
 
         $perangkat = $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
-        if (!$perangkat || empty($perangkat->file_cp)) {
+        if (!$perangkat || (empty($perangkat->file_cp) && empty($perangkat->file_cp_atp))) {
             $this->session->set_flashdata('alert-type', 'danger');
             $this->session->set_flashdata('alert', 'Generate Modul Ajar Batch ditolak: Berkas Capaian Pembelajaran (CP) belum diunggah.');
             redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');

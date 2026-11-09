@@ -441,21 +441,60 @@ class Surat extends MY_Controller
         $this->init_db();
 
         $id = (int) post('id_dasar_hukum');
+        $judul = trim((string) post('judul'));
+        $is_ajax = $this->input->is_ajax_request() || (bool) post('is_ajax');
+
+        if (empty($judul)) {
+            if ($is_ajax) {
+                return $this->output->set_content_type('application/json')->set_output(json_encode([
+                    'status'  => 'error',
+                    'message' => 'Judul / Rumusan dasar hukum wajib diisi.'
+                ]));
+            }
+            $this->flashError('Judul / Rumusan dasar hukum wajib diisi.');
+            redirect('surat/dasar_hukum');
+            return;
+        }
+
+        $urutan = (int) post('urutan');
+        if ($urutan <= 0 && $id == 0) {
+            $last = $this->db->select_max('urutan')->get('surat_dasar_hukum')->row();
+            $urutan = ($last && $last->urutan) ? ((int)$last->urutan + 1) : 1;
+        }
+
         $data = [
             'kategori' => post('kategori') ?: 'Umum',
-            'judul'    => post('judul'),
+            'judul'    => $judul,
             'isi'      => post('isi') ?: null,
-            'urutan'   => (int) post('urutan') ?: 0
+            'urutan'   => $urutan
         ];
 
         if ($id > 0) {
             $this->db->where('id_dasar_hukum', $id)->update('surat_dasar_hukum', $data);
-            $this->flashSuccess('Dasar Hukum berhasil diperbarui.');
+            $msg = 'Dasar Hukum berhasil diperbarui.';
         } else {
             $this->db->insert('surat_dasar_hukum', $data);
-            $this->flashSuccess('Dasar Hukum baru berhasil ditambahkan.');
+            $id = $this->db->insert_id();
+            if (!$id) {
+                $lastRow = $this->db->order_by('id_dasar_hukum', 'DESC')->limit(1)->get('surat_dasar_hukum')->row();
+                $id = $lastRow ? (int) $lastRow->id_dasar_hukum : 0;
+            }
+            $msg = 'Dasar Hukum baru berhasil ditambahkan.';
         }
 
+        if ($is_ajax) {
+            return $this->output->set_content_type('application/json')->set_output(json_encode([
+                'status'  => 'success',
+                'message' => $msg,
+                'data'    => [
+                    'id_dasar_hukum' => $id,
+                    'kategori'       => $data['kategori'],
+                    'judul'          => $data['judul']
+                ]
+            ]));
+        }
+
+        $this->flashSuccess($msg);
         redirect('surat/dasar_hukum');
     }
 

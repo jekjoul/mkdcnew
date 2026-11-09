@@ -650,8 +650,8 @@ $(document).ready(function() {
         
         if (!driveId) return;
 
-        var previewUrl = 'https://docs.google.com/document/d/' + driveId + '/preview';
-        var editUrl = 'https://docs.google.com/document/d/' + driveId + '/edit';
+        var previewUrl = 'https://drive.google.com/file/d/' + driveId + '/preview';
+        var editUrl = 'https://drive.google.com/file/d/' + driveId + '/view?usp=sharing';
 
         $('#preview-modal-title').html('<iconify-icon icon="solar:document-text-bold"></iconify-icon> Pratinjau Dokumen — ' + (title || 'Google Drive'));
         $('#preview-open-external').attr('href', editUrl);
