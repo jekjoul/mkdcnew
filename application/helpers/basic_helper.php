@@ -15,6 +15,35 @@ if (! function_exists('get_app_version')) {
     }
 }
 
+// Polyfill mbstring functions if extension is not installed/enabled
+if (!function_exists('mb_convert_encoding')) {
+    function mb_convert_encoding($string, $to_encoding, $from_encoding = null)
+    {
+        if (function_exists('iconv')) {
+            $from = !empty($from_encoding) ? (is_array($from_encoding) ? $from_encoding[0] : (explode(',', (string)$from_encoding)[0] ?: 'UTF-8')) : 'UTF-8';
+            $converted = @iconv(trim($from), trim($to_encoding) . '//IGNORE', (string)$string);
+            if ($converted !== false) {
+                return $converted;
+            }
+        }
+        return (string)$string;
+    }
+}
+
+if (!function_exists('mb_strtoupper')) {
+    function mb_strtoupper($string, $encoding = 'UTF-8')
+    {
+        return strtoupper((string)$string);
+    }
+}
+
+if (!function_exists('mb_strtolower')) {
+    function mb_strtolower($string, $encoding = 'UTF-8')
+    {
+        return strtolower((string)$string);
+    }
+}
+
 if (! function_exists('tanggal_indo')) {
 	function tanggal_indo($tgl)
 	{

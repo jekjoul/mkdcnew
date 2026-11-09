@@ -472,7 +472,7 @@ class GoogleAI_Helper
         }
 
         $res = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $res);
-        return mb_convert_encoding($res, 'UTF-8', 'UTF-8');
+        return function_exists('mb_convert_encoding') ? mb_convert_encoding($res, 'UTF-8', 'UTF-8') : $res;
     }
 
     /**

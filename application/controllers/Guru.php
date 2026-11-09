@@ -2425,7 +2425,7 @@ class Guru extends MY_Controller
                     $this->load->library('GoogleAI_Helper');
                     $clean_prev = $this->googleai_helper->extractDocxText($prev_path);
                     $clean_prev = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $clean_prev);
-                    $clean_prev = mb_convert_encoding($clean_prev, 'UTF-8', 'UTF-8');
+                    $clean_prev = function_exists('mb_convert_encoding') ? mb_convert_encoding($clean_prev, 'UTF-8', 'UTF-8') : $clean_prev;
                     $clean_prev = trim(preg_replace('/[ \t]+/', ' ', $clean_prev));
                     if (strlen($clean_prev) > 8000) {
                         $clean_prev = substr($clean_prev, 0, 8000);
@@ -2728,7 +2728,7 @@ class Guru extends MY_Controller
         $model_name = setting('google_ai_model') ?: 'gemini-3.1-flash-lite';
         $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model_name}:generateContent?key=" . $api_key;
         
-        $prompt = mb_convert_encoding($prompt, 'UTF-8', 'UTF-8');
+        $prompt = function_exists('mb_convert_encoding') ? mb_convert_encoding($prompt, 'UTF-8', 'UTF-8') : $prompt;
         $payload = [
             'contents' => [['parts' => [['text' => $prompt]]]]
         ];
@@ -3041,7 +3041,7 @@ class Guru extends MY_Controller
 
         $model_name = setting('google_ai_model') ?: 'gemini-3.1-flash-lite';
         $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model_name}:generateContent?key=" . $api_key;
-        $prompt = mb_convert_encoding($prompt, 'UTF-8', 'UTF-8');
+        $prompt = function_exists('mb_convert_encoding') ? mb_convert_encoding($prompt, 'UTF-8', 'UTF-8') : $prompt;
         $payload = [
             'contents' => [['parts' => [['text' => $prompt]]]]
         ];
