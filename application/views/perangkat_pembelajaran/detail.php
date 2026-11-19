@@ -1,6 +1,29 @@
 <?php
 $this->load->helper('text');
-defined('BASEPATH') or exit('No direct script access allowed'); 
+defined('BASEPATH') or exit('No direct script access allowed');
+
+// Normalisasi input view: beberapa query mengembalikan array, view memakai property.
+if (is_array($item)) {
+    $item = (object) $item;
+}
+
+if (!isset($fase_info) || !isset($master_cp_list) || !isset($perangkat_ganjil) || !isset($perangkat_genap)) {
+    $CI =& get_instance();
+    $CI->load->model('Perangkat_pembelajaran_model', 'perangkat_model');
+    if (!isset($fase_info)) {
+        $fase_info = $CI->perangkat_model->getFaseByTingkat($item->id_tingkat_sekolah);
+    }
+    if (!isset($master_cp_list)) {
+        $master_cp_list = $CI->perangkat_model->getCpListByTingkatMapel($item->id_tingkat_sekolah, $item->id_mapel, $item->nama_mapel);
+    }
+    if (!isset($perangkat_ganjil)) {
+        $perangkat_ganjil = (strtolower($item->semester) === 'ganjil') ? $perangkat : $CI->perangkat_model->getPerangkatByMapelSemester($item->id_pembelajaran_mapel, 'Ganjil');
+    }
+    if (!isset($perangkat_genap)) {
+        $perangkat_genap = (strtolower($item->semester) === 'genap') ? $perangkat : $CI->perangkat_model->getPerangkatByMapelSemester($item->id_pembelajaran_mapel, 'Genap');
+    }
+}
+
 $has_cp = ($perangkat && (!empty($perangkat->file_cp) || !empty($perangkat->file_cp_atp)));
 $has_atp = ($perangkat && (!empty($perangkat->file_atp) || !empty($perangkat->file_cp_atp)));
 $has_kktp = ($perangkat && !empty($perangkat->file_kktp));
@@ -10,6 +33,21 @@ $has_rangkuman = ($perangkat && !empty($perangkat->rangkuman_ai));
 <?php include viewPath('includes/header'); ?>
 
 <div class="dashboard-main-body">
+    <?php if ($this->session->flashdata('alert')): ?>
+        <div class="card border-0 shadow-sm radius-12 mb-24 ai-result-alert ai-result-alert-<?php echo html_escape($this->session->flashdata('alert-type') ?: 'info'); ?>" role="alert">
+            <div class="card-body d-flex align-items-start gap-12 p-16">
+                <iconify-icon icon="solar:danger-circle-bold" class="text-danger text-xl flex-shrink-0"></iconify-icon>
+                <div class="ai-result-alert-text"><?php echo $this->session->flashdata('alert'); ?></div>
+                <button type="button" class="btn-close ms-auto flex-shrink-0" data-bs-dismiss="alert" aria-label="Tutup"></button>
+            </div>
+        </div>
+    <?php endif; ?>
+    <style>
+        .ai-result-alert { display: block !important; overflow: visible !important; }
+        .ai-result-alert-text { min-width: 0; flex: 1 1 auto; white-space: normal; overflow-wrap: anywhere; word-break: break-word; line-height: 1.6; }
+        .ai-result-alert-danger { background: #fff1f2; border: 1px solid #fecdd3 !important; color: #9f1239; }
+        .ai-result-alert-success { background: #f0fdf4; border: 1px solid #bbf7d0 !important; color: #166534; }
+    </style>
     <style>
         .btn-outline-primary {
             color: #7c3aed !important;
@@ -153,20 +191,26 @@ $drive_disabled_msg = $is_central
     <ul class="nav nav-tabs border-bottom mb-24 gap-2" id="perangkatTabs" role="tablist">
         <li class="nav-item" role="presentation">
             <button class="nav-link active btn btn-outline-primary radius-8 px-20 py-10" id="berkas-tab" data-bs-toggle="tab" data-bs-target="#tab-tahunan" type="button" role="tab">
-                <iconify-icon icon="solar:calendar-date-bold" class="me-1"></iconify-icon> Dokumen Tahunan
+                <iconify-icon icon="solar:calendar-date-bold" class="me-1"></iconify-icon> Tahunan
                 <span class="badge bg-primary-100 text-primary-700 ms-1 text-2xs">3 Berkas</span>
             </button>
         </li>
         <li class="nav-item" role="presentation">
-            <button class="nav-link btn btn-outline-primary radius-8 px-20 py-10" id="semesteran-tab" data-bs-toggle="tab" data-bs-target="#tab-semesteran" type="button" role="tab">
-                <iconify-icon icon="solar:notes-bold" class="me-1"></iconify-icon> Dokumen Semester <?php echo html_escape($item->semester) ?>
+            <button class="nav-link btn btn-outline-primary radius-8 px-20 py-10" id="semester-ganjil-tab" data-bs-toggle="tab" data-bs-target="#tab-semester-ganjil" type="button" role="tab">
+                <iconify-icon icon="solar:notes-bold" class="me-1"></iconify-icon> Semester Ganjil
+                <span class="badge bg-primary-100 text-primary-700 ms-1 text-2xs">6 Berkas</span>
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link btn btn-outline-primary radius-8 px-20 py-10" id="semester-genap-tab" data-bs-toggle="tab" data-bs-target="#tab-semester-genap" type="button" role="tab">
+                <iconify-icon icon="solar:notes-bold" class="me-1"></iconify-icon> Semester Genap
                 <span class="badge bg-primary-100 text-primary-700 ms-1 text-2xs">6 Berkas</span>
             </button>
         </li>
         <li class="nav-item" role="presentation">
             <button class="nav-link btn btn-outline-primary radius-8 px-20 py-10" id="modul-tab" data-bs-toggle="tab" data-bs-target="#tab-modul" type="button" role="tab">
                 <iconify-icon icon="<?php echo $has_atp ? 'solar:document-text-linear' : 'solar:lock-bold'; ?>" class="me-1 <?php echo !$has_atp ? 'text-warning-600' : ''; ?>"></iconify-icon> 
-                Modul Ajar / RPP
+                Modul
                 <?php if (!$has_atp): ?>
                     <span class="badge bg-warning-100 text-warning-700 ms-1 text-2xs">Wajib Ada ATP</span>
                 <?php endif; ?>
@@ -175,7 +219,7 @@ $drive_disabled_msg = $is_central
         <li class="nav-item" role="presentation">
             <button class="nav-link btn btn-outline-primary radius-8 px-20 py-10" id="rangkuman-tab" data-bs-toggle="tab" data-bs-target="#tab-rangkuman" type="button" role="tab">
                 <iconify-icon icon="<?php echo $can_generate_rangkuman ? 'solar:stars-minimalistic-bold' : 'solar:lock-bold'; ?>" class="me-1 <?php echo !$can_generate_rangkuman ? 'text-warning-600' : 'text-primary-600'; ?>"></iconify-icon> 
-                Rangkuman Pembelajaran (AI)
+                Rangkuman
                 <?php if ($has_rangkuman): ?>
                     <span class="badge bg-success-100 text-success-700 ms-1 text-2xs">Sudah Ada</span>
                 <?php elseif (!$can_generate_rangkuman): ?>
@@ -189,21 +233,22 @@ $drive_disabled_msg = $is_central
 
     <?php
     $files_tahunan = [
-        'file_prota'     => ['label' => 'Program Tahunan (Prota)',                                      'key' => 'prota',    'accept' => '.docx,.xlsx,.pdf', 'hint' => 'Dokumen Tahunan (Auto-Inherit Ganjil ke Genap)', 'tipe' => 'Tahunan'],
-        'file_cp_atp'    => ['label' => 'CP, ATP & Alokasi Waktu Terpadu',                             'key' => 'cp_atp',   'accept' => '.docx,.xlsx,.pdf', 'hint' => 'Dokumen Tahunan (CP & ATP 1 Berkas Terpadu)',    'tipe' => 'Tahunan'],
-        'file_kktp'      => ['label' => 'Kriteria Ketercapaian Tujuan Pembelajaran (KKTP)',             'key' => 'kktp',     'accept' => '.docx,.xlsx,.pdf', 'hint' => 'Dokumen Tahunan (4 Interval Ketercapaian)',      'tipe' => 'Tahunan'],
+        'file_prota'     => ['label' => 'Program Tahunan (Prota)',                                      'key' => 'prota',    'accept' => '.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'hint' => 'Dokumen Tahunan (Auto-Inherit Ganjil ke Genap)', 'tipe' => 'Tahunan'],
+        'file_cp_atp'    => ['label' => 'CP, ATP & Alokasi Waktu Terpadu',                             'key' => 'cp_atp',   'accept' => '.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'hint' => 'Dokumen Tahunan (CP & ATP 1 Berkas Terpadu)',    'tipe' => 'Tahunan'],
+        
     ];
 
     $files_semesteran = [
-        'file_promes'    => ['label' => 'Program Semester (Promes)',                                    'key' => 'promes',   'accept' => '.docx,.xlsx,.pdf', 'hint' => 'Matriks Distribusi Mingguan per Semester',        'tipe' => 'Semesteran'],
-        'file_kisi_sts'  => ['label' => 'Kisi-kisi Asesmen Tengah Semester (ATS)',                     'key' => 'kisi_sts', 'accept' => '.docx,.xlsx,.pdf', 'hint' => 'Matriks Sebaran KD/TP & Indikator Soal ATS',     'tipe' => 'Semesteran'],
-        'file_soal_sts'  => ['label' => 'Naskah Soal, Kunci & Rubrik ATS',                             'key' => 'soal_sts', 'accept' => '.docx,.xlsx,.pdf', 'hint' => 'Naskah Evaluasi + Kunci Jawaban ATS',            'tipe' => 'Semesteran'],
-        'file_kisi_sas'  => ['label' => 'Kisi-kisi Asesmen Akhir Semester (AAS)',                      'key' => 'kisi_sas', 'accept' => '.docx,.xlsx,.pdf', 'hint' => 'Matriks Sebaran KD/TP & Indikator Soal AAS',     'tipe' => 'Semesteran'],
-        'file_soal_sas'  => ['label' => 'Naskah Soal, Kunci & Rubrik AAS / PSAS',                      'key' => 'soal_sas', 'accept' => '.docx,.xlsx,.pdf', 'hint' => 'Naskah Evaluasi + Kunci Jawaban AAS / PSAS',      'tipe' => 'Semesteran'],
-        'file_remedial'  => ['label' => 'Program Evaluasi, Remedial & Pengayaan',                      'key' => 'remedial', 'accept' => '.docx,.xlsx,.pdf', 'hint' => 'Format Tindak Lanjut & Bimbingan Murid',         'tipe' => 'Semesteran'],
+        'file_promes'    => ['label' => 'Program Semester (Promes)',                                    'key' => 'promes',   'accept' => '.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'hint' => 'Matriks Distribusi Mingguan per Semester',        'tipe' => 'Semesteran'],
+        'file_kktp'      => ['label' => 'Kriteria Ketercapaian Tujuan Pembelajaran (KKTP)',             'key' => 'kktp',     'accept' => '.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'hint' => 'Dokumen KKTP khusus semester',                    'tipe' => 'Semesteran'],
+        'file_kisi_sts'  => ['label' => 'Kisi-kisi Asesmen Tengah Semester (ATS)',                     'key' => 'kisi_sts', 'accept' => '.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'hint' => 'Matriks Sebaran KD/TP & Indikator Soal ATS',     'tipe' => 'Semesteran'],
+        'file_soal_sts'  => ['label' => 'Naskah Soal, Kunci & Rubrik ATS',                             'key' => 'soal_sts', 'accept' => '.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'hint' => 'Naskah Evaluasi + Kunci Jawaban ATS',            'tipe' => 'Semesteran'],
+        'file_kisi_sas'  => ['label' => 'Kisi-kisi Asesmen Akhir Semester (AAS)',                      'key' => 'kisi_sas', 'accept' => '.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'hint' => 'Matriks Sebaran KD/TP & Indikator Soal AAS',     'tipe' => 'Semesteran'],
+        'file_soal_sas'  => ['label' => 'Naskah Soal, Kunci & Rubrik AAS / PSAS',                      'key' => 'soal_sas', 'accept' => '.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'hint' => 'Naskah Evaluasi + Kunci Jawaban AAS / PSAS',      'tipe' => 'Semesteran'],
+        'file_remedial'  => ['label' => 'Program Evaluasi, Remedial & Pengayaan',                      'key' => 'remedial', 'accept' => '.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'hint' => 'Format Tindak Lanjut & Bimbingan Murid',         'tipe' => 'Semesteran'],
     ];
 
-    $render_berkas_section = function($files, $section_id, $perangkat, $is_google_connected, $unduh_berkas_url, $hapus_berkas_url, $save_berkas_url, $ekstrak_materi_cp_url = null) {
+    $render_berkas_section = function($files, $section_id, $perangkat, $is_google_connected, $unduh_berkas_url, $hapus_berkas_url, $save_berkas_url, $ekstrak_materi_cp_url = null, $target_semester = null) use ($item, $fase_info, $master_cp_list) {
     ?>
         <style>
         .accordion-button::after { display: none !important; }
@@ -223,6 +268,45 @@ $drive_disabled_msg = $is_central
                     </tr>
                 </thead>
                 <tbody>
+                    <?php if ($section_id === 'tahunan'): ?>
+                        <tr class="bg-primary-50 border-bottom border-primary-200">
+                            <td class="text-center fw-bold">
+                                <span class="badge bg-primary-600 text-white px-8 py-4 radius-4">CP</span>
+                            </td>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="fw-bold text-primary-900 d-block">Capaian Pembelajaran (CP)</span>
+                                    <span class="badge bg-primary-100 text-primary-700 radius-4 text-xs font-monospace">
+                                        <?php echo !empty($fase_info) ? html_escape($fase_info->nama_fase) : 'Fase Kurikulum'; ?>
+                                    </span>
+                                </div>
+                                <span class="text-secondary-light text-xs d-block mt-2">
+                                    Mapel: <strong class="text-primary-800"><?php echo html_escape($item->nama_mapel); ?></strong> &bull; 
+                                    Tingkat: <strong class="text-primary-800"><?php echo html_escape($item->nama_tingkat); ?></strong> 
+                                    (<?php echo !empty($fase_info) ? html_escape($fase_info->nama_fase . (!empty($fase_info->deskripsi) ? ' - ' . $fase_info->deskripsi : '')) : 'Fase Pembelajaran'; ?>)
+                                </span>
+                            </td>
+                            <td class="text-center">
+                                <span class="badge bg-primary-100 text-primary-700 px-12 py-6 radius-4 border border-primary-200">
+                                    <iconify-icon icon="solar:verified-check-bold" class="align-middle me-1"></iconify-icon> Standar BSKAP
+                                </span>
+                            </td>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <button type="button"
+                                        class="btn btn-sm btn-primary-600 text-white radius-8 px-14 py-8 d-inline-flex align-items-center gap-2 shadow-xs"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#modalLihatCpMapel">
+                                        <iconify-icon icon="solar:eye-bold" class="text-base"></iconify-icon>
+                                        Lihat Capaian Pembelajaran
+                                    </button>
+                                    <span class="text-xs text-muted">
+                                        (<?php echo !empty($master_cp_list) ? count($master_cp_list) . ' Elemen CP' : '0 Elemen'; ?>)
+                                    </span>
+                                </div>
+                            </td>
+                        </tr>
+                    <?php endif; ?>
                     <?php
                     $no = 1;
                     $seq_keys = array_keys($files);
@@ -261,7 +345,7 @@ $drive_disabled_msg = $is_central
                             <td class="text-center">
                                 <?php if ($uploaded_file): ?>
                                     <span class="badge bg-success-focus text-success-main px-12 py-6 radius-4">Sudah Ada</span>
-                                    <?php if (!empty($perangkat->is_inherited) && in_array($field, ['file_prota', 'file_cp_atp', 'file_kktp', 'file_cp', 'file_tp', 'file_atp'])): ?>
+                                    <?php if (!empty($perangkat->is_inherited) && in_array($field, ['file_prota', 'file_cp_atp', 'file_cp', 'file_tp', 'file_atp'])): ?>
                                         <span class="badge bg-info-focus text-info-main px-8 py-3 radius-4 text-xs mt-1 d-block" title="Berkas tahunan diwariskan dari Semester Ganjil">Auto-Inherit Ganjil</span>
                                     <?php endif; ?>
                                 <?php else: ?>
@@ -272,8 +356,8 @@ $drive_disabled_msg = $is_central
                                 <?php if ($uploaded_file): ?>
                                     <div class="d-flex align-items-center gap-8">
                                         <?php
-                                        $key_drive = $cfg['key'] . '_drive_file_id';
-                                        $drive_file_id = $perangkat ? $perangkat->$key_drive : null;
+                                        $key_drive = preg_replace('/^file_/', '', $cfg['key']) . '_drive_file_id';
+                                        $drive_file_id = ($perangkat && isset($perangkat->$key_drive)) ? $perangkat->$key_drive : null;
                                         $file_url = base_url('uploads/perangkat_pembelajaran/' . $uploaded_file);
                                         ?>
                                         <button type="button"
@@ -287,7 +371,7 @@ $drive_disabled_msg = $is_central
                                             <iconify-icon icon="lucide:eye"></iconify-icon> Lihat (Preview)
                                         </button>
 
-                                        <a href="<?php echo $unduh_berkas_url . '/' . $cfg['key'] ?>"
+                                        <a href="<?php echo $unduh_berkas_url . '/' . $cfg['key'] . (!empty($target_semester) ? '?semester_target=' . urlencode($target_semester) : '') ?>"
                                             class="btn btn-sm btn-secondary-100 text-secondary-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1">
                                             <iconify-icon icon="lucide:download"></iconify-icon> Unduh
                                         </a>
@@ -313,7 +397,7 @@ $drive_disabled_msg = $is_central
                                             </a>
                                         <?php endif; ?>
 
-                                        <a href="<?php echo $hapus_berkas_url . '/' . $cfg['key'] ?>"
+                                        <a href="<?php echo $hapus_berkas_url . '/' . $cfg['key'] . (!empty($target_semester) ? '?semester_target=' . urlencode($target_semester) : '') ?>"
                                             onclick="return confirm('Hapus berkas ini? Rombel lain yang sama tingkat & mapelnya juga tidak bisa mengaksesnya.')"
                                             class="btn btn-sm btn-danger-100 text-danger-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1">
                                             <iconify-icon icon="lucide:trash-2"></iconify-icon> Hapus & Upload Ulang
@@ -323,6 +407,9 @@ $drive_disabled_msg = $is_central
                                     <div class="d-flex flex-column gap-2">
                                         <?php echo form_open_multipart($save_berkas_url, ['class' => 'd-flex align-items-center gap-8']); ?>
                                         <input type="hidden" name="single_field" value="<?php echo $field ?>">
+                                        <?php if (!empty($target_semester)): ?>
+                                            <input type="hidden" name="semester_target" value="<?php echo html_escape($target_semester); ?>">
+                                        <?php endif; ?>
                                         <input type="file" name="<?php echo $field ?>" required class="form-control radius-8 form-control-sm w-auto" accept="<?php echo $cfg['accept'] ?>" <?php echo !$is_google_connected ? 'disabled' : ''; ?>>
                                         <button type="submit" class="btn btn-sm btn-primary-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1" <?php echo !$is_google_connected ? 'disabled title="Akun Google Drive belum terhubung / sesi habis"' : ''; ?>>
                                             <iconify-icon icon="lucide:upload-cloud"></iconify-icon> Upload
@@ -342,9 +429,10 @@ $drive_disabled_msg = $is_central
                                                 <button type="button" 
                                                     data-field="<?php echo html_escape($field) ?>"
                                                     data-label="<?php echo html_escape($cfg['label']) ?>"
+                                                    data-semester="<?php echo html_escape($target_semester ?? '') ?>"
                                                     data-bs-toggle="modal"
                                                     data-bs-target="#modalAiGenerateConfig"
-                                                    onclick="window.openAiGenerateModal && window.openAiGenerateModal(this)"
+                                                    onclick="var aiField=this.getAttribute('data-field');document.getElementById('ai-field-input').value=aiField;document.getElementById('ai-semester-target-input').value=this.getAttribute('data-semester')||'';window.openAiGenerateModal && window.openAiGenerateModal(this)"
                                                     class="btn btn-sm btn-success-100 text-success-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1 btn-trigger-ai-modal">
                                                     <iconify-icon icon="logos:google-gemini" class="align-middle"></iconify-icon>
                                                     Generate via AI
@@ -371,6 +459,31 @@ $drive_disabled_msg = $is_central
 
         <!-- Mobile Accordion View -->
         <div class="accordion d-block d-md-none" id="accordionBerkas_<?php echo $section_id; ?>">
+            <?php if ($section_id === 'tahunan'): ?>
+                <div class="accordion-item border border-primary-200 radius-12 mb-12 shadow-xs overflow-hidden bg-primary-50">
+                    <div class="p-16">
+                        <div class="d-flex align-items-center justify-content-between gap-2 mb-8">
+                            <span class="badge bg-primary-600 text-white px-8 py-4 radius-4 text-xs">CP</span>
+                            <span class="badge bg-primary-100 text-primary-700 radius-4 text-xs">
+                                <?php echo !empty($fase_info) ? html_escape($fase_info->nama_fase) : 'Fase Kurikulum'; ?>
+                            </span>
+                        </div>
+                        <h6 class="fw-bold text-primary-900 text-sm mb-4">Capaian Pembelajaran (CP)</h6>
+                        <p class="text-secondary-light text-xs mb-12">
+                            Mapel: <strong><?php echo html_escape($item->nama_mapel); ?></strong> &bull; 
+                            Tingkat: <strong><?php echo html_escape($item->nama_tingkat); ?></strong> 
+                            (<?php echo !empty($fase_info) ? html_escape($fase_info->nama_fase . (!empty($fase_info->deskripsi) ? ' - ' . $fase_info->deskripsi : '')) : ''; ?>)
+                        </p>
+                        <button type="button"
+                            class="btn btn-sm btn-primary-600 text-white radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 w-100"
+                            data-bs-toggle="modal"
+                            data-bs-target="#modalLihatCpMapel">
+                            <iconify-icon icon="solar:eye-bold"></iconify-icon>
+                            Lihat Capaian Pembelajaran
+                        </button>
+                    </div>
+                </div>
+            <?php endif; ?>
             <?php
             $m_no = 1;
             foreach ($files as $field => $cfg):
@@ -414,7 +527,7 @@ $drive_disabled_msg = $is_central
                                 <div>
                                     <?php if ($uploaded_file): ?>
                                         <span class="badge bg-success-focus text-success-main px-8 py-3 radius-4 text-xs">Sudah Ada</span>
-                                        <?php if (!empty($perangkat->is_inherited) && in_array($field, ['file_prota', 'file_cp_atp', 'file_kktp', 'file_cp', 'file_tp', 'file_atp'])): ?>
+                                        <?php if (!empty($perangkat->is_inherited) && in_array($field, ['file_prota', 'file_cp_atp', 'file_cp', 'file_tp', 'file_atp'])): ?>
                                             <span class="badge bg-info-focus text-info-main px-6 py-2 radius-4 text-2xs d-inline-block" title="Berkas tahunan diwariskan dari Ganjil">Auto-Inherit Ganjil</span>
                                         <?php endif; ?>
                                     <?php else: ?>
@@ -433,9 +546,11 @@ $drive_disabled_msg = $is_central
                             <?php if ($uploaded_file): ?>
                                 <div class="d-flex flex-column gap-2">
                                     <?php
-                                    $key_drive = $cfg['key'] . '_drive_file_id';
-                                    $drive_file_id = $perangkat ? $perangkat->$key_drive : null;
+                                    $key_drive = preg_replace('/^file_/', '', $cfg['key']) . '_drive_file_id';
+                                    $drive_file_id = ($perangkat && isset($perangkat->$key_drive)) ? $perangkat->$key_drive : null;
                                     $file_url = base_url('uploads/perangkat_pembelajaran/' . $uploaded_file);
+                                    $m_unduh_url = $unduh_berkas_url . '/' . $cfg['key'] . (!empty($target_semester) ? '?semester_target=' . urlencode($target_semester) : '');
+                                    $m_hapus_url = $hapus_berkas_url . '/' . $cfg['key'] . (!empty($target_semester) ? '?semester_target=' . urlencode($target_semester) : '');
                                     ?>
                                     <button type="button"
                                         class="btn btn-sm btn-info-100 text-info-600 radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 btn-preview-doc w-100"
@@ -448,7 +563,7 @@ $drive_disabled_msg = $is_central
                                         <iconify-icon icon="lucide:eye"></iconify-icon> Lihat (Preview)
                                     </button>
 
-                                    <a href="<?php echo $unduh_berkas_url . '/' . $cfg['key'] ?>"
+                                    <a href="<?php echo $m_unduh_url ?>"
                                         class="btn btn-sm btn-secondary-100 text-secondary-600 radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 w-100">
                                         <iconify-icon icon="lucide:download"></iconify-icon> Unduh
                                     </a>
@@ -474,7 +589,7 @@ $drive_disabled_msg = $is_central
                                         </a>
                                     <?php endif; ?>
 
-                                    <a href="<?php echo $hapus_berkas_url . '/' . $cfg['key'] ?>"
+                                    <a href="<?php echo $m_hapus_url ?>"
                                         onclick="return confirm('Hapus berkas ini? Rombel lain yang sama tingkat & mapelnya juga tidak bisa mengaksesnya.')"
                                         class="btn btn-sm btn-danger-100 text-danger-600 radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 w-100">
                                         <iconify-icon icon="lucide:trash-2"></iconify-icon> Hapus & Upload Ulang
@@ -484,6 +599,9 @@ $drive_disabled_msg = $is_central
                                 <div class="d-flex flex-column gap-2">
                                     <?php echo form_open_multipart($save_berkas_url, ['class' => 'd-flex flex-column gap-2']); ?>
                                     <input type="hidden" name="single_field" value="<?php echo $field ?>">
+                                    <?php if (!empty($target_semester)): ?>
+                                        <input type="hidden" name="semester_target" value="<?php echo html_escape($target_semester); ?>">
+                                    <?php endif; ?>
                                     <input type="file" name="<?php echo $field ?>" required class="form-control radius-8 form-control-sm w-100" accept="<?php echo $cfg['accept'] ?>" <?php echo !$is_google_connected ? 'disabled' : ''; ?>>
                                     <button type="submit" class="btn btn-sm btn-primary-600 radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 w-100" <?php echo !$is_google_connected ? 'disabled title="Akun Google Drive belum terhubung / sesi habis"' : ''; ?>>
                                         <iconify-icon icon="lucide:upload-cloud"></iconify-icon> Upload
@@ -503,9 +621,10 @@ $drive_disabled_msg = $is_central
                                             <button type="button" 
                                                 data-field="<?php echo html_escape($field) ?>"
                                                 data-label="<?php echo html_escape($cfg['label']) ?>"
+                                                data-semester="<?php echo html_escape($target_semester ?? '') ?>"
                                                 data-bs-toggle="modal"
                                                 data-bs-target="#modalAiGenerateConfig"
-                                                onclick="window.openAiGenerateModal && window.openAiGenerateModal(this)"
+                                                onclick="var aiField=this.getAttribute('data-field');document.getElementById('ai-field-input').value=aiField;document.getElementById('ai-semester-target-input').value=this.getAttribute('data-semester')||'';window.openAiGenerateModal && window.openAiGenerateModal(this)"
                                                 class="btn btn-sm btn-success-100 text-success-600 radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 w-100 btn-trigger-ai-modal">
                                                 <iconify-icon icon="logos:google-gemini" class="align-middle"></iconify-icon>
                                                 Generate via AI
@@ -581,15 +700,15 @@ $drive_disabled_msg = $is_central
         </div><!-- /tab-tahunan -->
 
         <!-- ============================================================ -->
-        <!-- TAB 2: Dokumen Persemester (Semesteran)                       -->
+        <!-- TAB 2: Dokumen Semester Ganjil                                -->
         <!-- ============================================================ -->
-        <div class="tab-pane fade" id="tab-semesteran" role="tabpanel">
+        <div class="tab-pane fade" id="tab-semester-ganjil" role="tabpanel">
 
-            <!-- Info: berkas khusus semester aktif -->
+            <!-- Info: berkas khusus semester ganjil -->
             <div class="alert bg-info-50 text-info-900 border border-info-200 radius-12 p-16 d-flex align-items-start gap-12 mb-24">
                 <iconify-icon icon="solar:notes-bold" class="icon text-xl flex-shrink-0 mt-1 text-info-600"></iconify-icon>
                 <div class="text-sm">
-                    <strong>Dokumen Persemester:</strong> Berkas di bawah ini disusun khusus untuk <strong>Semester <?php echo html_escape($item->semester) ?></strong> Tahun Pelajaran <strong><?php echo html_escape($item->tahun_pelajaran) ?></strong> pada tingkat <strong class="text-info-main"><?php echo html_escape($item->nama_tingkat) ?></strong> mata pelajaran <strong class="text-info-main"><?php echo html_escape($item->nama_mapel) ?></strong>.
+                    <strong>Dokumen Semester Ganjil:</strong> Berkas di bawah ini disusun khusus untuk <strong>Semester Ganjil</strong> Tahun Pelajaran <strong><?php echo html_escape($item->tahun_pelajaran) ?></strong> pada tingkat <strong class="text-info-main"><?php echo html_escape($item->nama_tingkat) ?></strong> mata pelajaran <strong class="text-info-main"><?php echo html_escape($item->nama_mapel) ?></strong>.
                 </div>
             </div>
 
@@ -598,7 +717,7 @@ $drive_disabled_msg = $is_central
                     <div>
                         <h6 class="mb-0 text-primary-light d-flex align-items-center gap-2">
                             <iconify-icon icon="solar:notes-bold" class="text-info-600"></iconify-icon>
-                            Dokumen Persemester (6 Berkas Evaluasi & Promes)
+                            Dokumen Semester Ganjil (6 Berkas Evaluasi & Promes)
                         </h6>
                         <span class="text-secondary-light text-xs mt-4 d-block">
                             Program Semester (Promes), Kisi & Soal Asesmen Tengah Semester (ATS), Kisi & Soal Asesmen Akhir Semester (AAS / PSAS), dan Program Evaluasi, Remedial/Pengayaan.
@@ -606,10 +725,41 @@ $drive_disabled_msg = $is_central
                     </div>
                 </div>
                 <div class="card-body p-24">
-                    <?php $render_berkas_section($files_semesteran, 'semesteran', $perangkat, $is_google_connected, $unduh_berkas_url, $hapus_berkas_url, $save_berkas_url, $ekstrak_materi_cp_url); ?>
+                    <?php $render_berkas_section($files_semesteran, 'semester_ganjil', $perangkat_ganjil, $is_google_connected, $unduh_berkas_url, $hapus_berkas_url, $save_berkas_url, $ekstrak_materi_cp_url, 'Ganjil'); ?>
                 </div>
             </div>
-        </div><!-- /tab-semesteran -->
+        </div><!-- /tab-semester-ganjil -->
+
+        <!-- ============================================================ -->
+        <!-- TAB 3: Dokumen Semester Genap                                 -->
+        <!-- ============================================================ -->
+        <div class="tab-pane fade" id="tab-semester-genap" role="tabpanel">
+
+            <!-- Info: berkas khusus semester genap -->
+            <div class="alert bg-success-50 text-success-900 border border-success-200 radius-12 p-16 d-flex align-items-start gap-12 mb-24">
+                <iconify-icon icon="solar:notes-bold" class="icon text-xl flex-shrink-0 mt-1 text-success-600"></iconify-icon>
+                <div class="text-sm">
+                    <strong>Dokumen Semester Genap:</strong> Berkas di bawah ini disusun khusus untuk <strong>Semester Genap</strong> Tahun Pelajaran <strong><?php echo html_escape($item->tahun_pelajaran) ?></strong> pada tingkat <strong class="text-success-main"><?php echo html_escape($item->nama_tingkat) ?></strong> mata pelajaran <strong class="text-success-main"><?php echo html_escape($item->nama_mapel) ?></strong>.
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm radius-12">
+                <div class="card-header bg-transparent border-bottom p-24 d-flex flex-wrap justify-content-between align-items-center gap-3">
+                    <div>
+                        <h6 class="mb-0 text-primary-light d-flex align-items-center gap-2">
+                            <iconify-icon icon="solar:notes-bold" class="text-success-600"></iconify-icon>
+                            Dokumen Semester Genap (6 Berkas Evaluasi & Promes)
+                        </h6>
+                        <span class="text-secondary-light text-xs mt-4 d-block">
+                            Program Semester (Promes), Kisi & Soal Asesmen Tengah Semester (ATS), Kisi & Soal Asesmen Akhir Semester (AAS / PSAS), dan Program Evaluasi, Remedial/Pengayaan.
+                        </span>
+                    </div>
+                </div>
+                <div class="card-body p-24">
+                    <?php $render_berkas_section($files_semesteran, 'semester_genap', $perangkat_genap, $is_google_connected, $unduh_berkas_url, $hapus_berkas_url, $save_berkas_url, $ekstrak_materi_cp_url, 'Genap'); ?>
+                </div>
+            </div>
+        </div><!-- /tab-semester-genap -->
     <!-- ============================================================ -->
     <!-- TAB 2: Modul Ajar / RPP (Multifile & AI Generator)           -->
     <!-- ============================================================ -->
@@ -702,8 +852,8 @@ $drive_disabled_msg = $is_central
                                                     <div class="d-flex align-items-center gap-8 justify-content-center">
                                                         <?php if ($is_draft): ?>
                                                             <a href="<?php echo isset($generate_single_draft_url) ? $generate_single_draft_url . '/' . $modul->id_modul : '#'; ?>"
-                                                                onclick="return confirm('Generate dokumen Modul Ajar lengkap (.docx) untuk topik \'<?php echo html_escape(addslashes($modul->label)); ?>\' via Google AI ke Google Drive?')"
-                                                                class="btn btn-xs btn-success-600 text-white radius-8 px-10 py-6 d-inline-flex align-items-center gap-1 text-xs fw-bold"
+                                                                data-modul-label="<?php echo html_escape($modul->label); ?>"
+                                                                class="btn btn-xs btn-success-600 text-white radius-8 px-10 py-6 d-inline-flex align-items-center gap-1 text-xs fw-bold btn-generate-modul-ai"
                                                                 title="Generate Dokumen Modul Ajar via AI">
                                                                 <iconify-icon icon="solar:magic-stick-bold"></iconify-icon> Generate Modul AI
                                                             </a>
@@ -715,6 +865,8 @@ $drive_disabled_msg = $is_central
                                                                     data-bs-toggle="modal"
                                                                     data-bs-target="#modalPreviewDoc"
                                                                     data-drive-id="<?php echo html_escape($modul->drive_file_id) ?>"
+                                                                    data-file-name="<?php echo html_escape($modul->nama_file) ?>"
+                                                                    data-file-url="<?php echo $unduh_modul_url . '/' . $modul->id_modul ?>"
                                                                     data-title="<?php echo html_escape($modul->label) ?>">
                                                                     <iconify-icon icon="lucide:eye"></iconify-icon>
                                                                 </button>
@@ -798,6 +950,8 @@ $drive_disabled_msg = $is_central
                                                                 data-bs-toggle="modal"
                                                                 data-bs-target="#modalPreviewDoc"
                                                                 data-drive-id="<?php echo html_escape($modul->drive_file_id) ?>"
+                                                                data-file-name="<?php echo html_escape($modul->nama_file) ?>"
+                                                                data-file-url="<?php echo $unduh_modul_url . '/' . $modul->id_modul ?>"
                                                                 data-title="<?php echo html_escape($modul->label) ?>">
                                                                 <iconify-icon icon="lucide:eye"></iconify-icon> Lihat
                                                             </button>
@@ -855,8 +1009,8 @@ $drive_disabled_msg = $is_central
                                 <input type="text" name="label" required placeholder="Contoh: Modul Ajar Bab 1" class="form-control radius-8 text-xs" <?php echo !$is_google_connected ? 'disabled' : ''; ?>>
                             </div>
                             <div class="mb-16">
-                                <label class="form-label text-xs fw-semibold text-secondary-light">Pilih File (.docx saja)</label>
-                                <input type="file" name="file_modul_rpp" required class="form-control radius-8 text-xs" accept=".docx" <?php echo !$is_google_connected ? 'disabled' : ''; ?>>
+                                <label class="form-label text-xs fw-semibold text-secondary-light">Pilih File (.doc, .docx)</label>
+                                <input type="file" name="file_modul_rpp" required class="form-control radius-8 text-xs" accept=".doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" <?php echo !$is_google_connected ? 'disabled' : ''; ?>>
                             </div>
                             <button type="submit" class="btn btn-primary-600 w-100 radius-8 py-8 text-xs fw-bold d-inline-flex align-items-center justify-content-center gap-1" <?php echo !$is_google_connected ? 'disabled title="Google Drive belum terhubung / expired"' : ''; ?>>
                                 <iconify-icon icon="lucide:upload-cloud"></iconify-icon> Unggah Berkas
@@ -1334,6 +1488,94 @@ $drive_disabled_msg = $is_central
     </div>
 <?php endif; ?>
 
+<!-- Modal Lihat Capaian Pembelajaran (CP) Terkait Mapel & Tingkat/Fase -->
+<div class="modal fade" id="modalLihatCpMapel" tabindex="-1" aria-labelledby="modalLihatCpMapelTitle" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content radius-16 border-0 shadow-lg">
+            <div class="modal-header border-bottom bg-light px-24 py-16 d-flex align-items-center justify-content-between">
+                <div>
+                    <h6 class="modal-title fw-bold text-primary-light d-flex align-items-center gap-2 mb-1" id="modalLihatCpMapelTitle">
+                        <iconify-icon icon="solar:document-text-bold" class="text-primary-600 text-xl align-middle"></iconify-icon>
+                        Capaian Pembelajaran (CP) - <?php echo html_escape($item->nama_mapel); ?>
+                    </h6>
+                    <div class="text-xs text-secondary-light">
+                        <span class="badge bg-primary-100 text-primary-700 border border-primary-200 radius-4 px-6 py-2 fw-semibold">
+                            <?php echo !empty($fase_info) ? html_escape($fase_info->nama_fase) : 'Fase Pembelajaran'; ?>
+                        </span>
+                        <span class="ms-1">Tingkat: <strong><?php echo html_escape($item->nama_tingkat); ?></strong></span>
+                        <span class="mx-1">&bull;</span>
+                        <span>Jenjang: <strong><?php echo !empty($fase_info->jenjang) ? html_escape($fase_info->jenjang) : html_escape($item->nama_jenjang ?? 'Sekolah'); ?></strong></span>
+                        <span class="mx-1">&bull;</span>
+                        <span class="text-muted">Standar BSKAP No. 046/H/KR/2025</span>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-24">
+                <!-- Info Box Fase -->
+                <div class="alert bg-primary-50 text-primary-900 border border-primary-200 radius-12 p-16 d-flex align-items-start gap-12 mb-20">
+                    <iconify-icon icon="solar:info-circle-bold" class="text-2xl text-primary-600 flex-shrink-0 mt-1"></iconify-icon>
+                    <div class="text-xs" style="line-height: 1.6;">
+                        <div class="fw-bold text-primary-900 mb-1 text-sm">
+                            <?php echo !empty($fase_info) ? html_escape($fase_info->nama_fase) : 'Fase Kurikulum'; ?>
+                        </div>
+                        <div class="text-secondary-light">
+                            <?php echo !empty($fase_info->deskripsi) ? html_escape($fase_info->deskripsi) : 'Fase kurikulum pembelajaran standar nasional.'; ?>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tabel CP Terkait -->
+                <div class="table-responsive radius-12 border">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="text-center text-xs text-secondary-light py-12 px-12" style="width: 50px;">No</th>
+                                <th class="text-xs text-secondary-light py-12 px-16" style="width: 220px;">Elemen</th>
+                                <th class="text-xs text-secondary-light py-12 px-16">Capaian Pembelajaran (CP)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if (!empty($master_cp_list)): ?>
+                                <?php $cp_no = 1; foreach ($master_cp_list as $cp): ?>
+                                    <tr>
+                                        <td class="text-center text-xs text-secondary-light fw-medium py-16 px-12 align-top">
+                                            <?php echo $cp_no++; ?>
+                                        </td>
+                                        <td class="py-16 px-16 align-top">
+                                            <span class="badge bg-primary-50 text-primary-700 border border-primary-200 radius-6 px-10 py-6 text-xs fw-semibold text-wrap text-start d-inline-block">
+                                                <?php echo html_escape($cp->elemen); ?>
+                                            </span>
+                                        </td>
+                                        <td class="py-16 px-16 align-top">
+                                            <div class="text-xs text-secondary-light fw-normal" style="line-height: 1.7; text-align: justify;">
+                                                <?php echo nl2br(html_escape($cp->deskripsi_cp ?? ($cp->capaian_pembelajaran ?? ''))); ?>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php else: ?>
+                                <tr>
+                                    <td colspan="3" class="text-center py-32 text-muted text-xs">
+                                        <iconify-icon icon="solar:folder-open-linear" class="text-3xl text-secondary-light d-block mb-8 mx-auto"></iconify-icon>
+                                        Belum ada butir Capaian Pembelajaran terdaftar untuk mata pelajaran ini pada fase/tingkat ini di tabel master.
+                                    </td>
+                                </tr>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer border-top bg-light px-24 py-16 d-flex align-items-center justify-content-between">
+                <span class="text-xs text-muted">
+                    Total: <strong><?php echo !empty($master_cp_list) ? count($master_cp_list) : 0; ?> Elemen CP</strong>
+                </span>
+                <button type="button" class="btn btn-sm btn-secondary radius-8 px-20 py-8" data-bs-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Modal Preview Document Google Drive & Lokal -->
 <div class="modal fade" id="modalPreviewDoc" tabindex="-1" aria-labelledby="previewDocTitle" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
@@ -1379,7 +1621,7 @@ $drive_disabled_msg = $is_central
                         </span>
                         <span class="ms-1">Tingkat: <strong><?php echo html_escape($item->nama_tingkat); ?></strong></span>
                         <span class="mx-1">•</span>
-                        <span>Semester: <strong><?php echo html_escape($item->semester); ?></strong></span>
+                        <span>Semester: <strong id="aiConfigSemesterLabel"><?php echo html_escape($item->semester); ?></strong></span>
                         <span class="mx-1">•</span>
                         <span>Kurikulum: <strong><?php echo html_escape(isset($item->kurikulum) ? $item->kurikulum : 'Kurikulum Merdeka'); ?></strong></span>
                     </div>
@@ -1388,6 +1630,7 @@ $drive_disabled_msg = $is_central
             </div>
             <?php echo form_open($generate_berkas_ai_url, ['id' => 'formAiGenerate']); ?>
             <input type="hidden" name="field" id="ai-field-input" value="file_prota">
+            <input type="hidden" name="semester_target" id="ai-semester-target-input" value="">
             <span id="aiConfigDocLabel" class="d-none">1. Program Tahunan (Prota)</span>
 
             <div class="modal-body p-24">
@@ -1462,15 +1705,70 @@ $drive_disabled_msg = $is_central
                     </span>
                 </div>
 
+                <!-- Bagian 3: Opsi Halaman Sampul (Cover Page) -->
+                <div class="mb-16 p-12 radius-8 border border-neutral-200 bg-neutral-50 d-flex align-items-center justify-content-between">
+                    <div class="d-flex align-items-center gap-10">
+                        <div class="w-36-px h-36-px radius-8 bg-primary-50 text-primary-600 d-flex align-items-center justify-content-center flex-shrink-0">
+                            <iconify-icon icon="solar:book-bookmark-bold-duotone" class="text-xl"></iconify-icon>
+                        </div>
+                        <div>
+                            <label for="ai-include-cover" class="form-label text-xs fw-bold text-neutral-800 mb-0 cursor-pointer">Sertakan Halaman Sampul (Cover Formal)</label>
+                            <span class="text-xs text-secondary-light d-block">Buat otomatis cover resmi berbingkai lengkap dengan logo sekolah, identitas guru, dan tahun ajaran.</span>
+                        </div>
+                    </div>
+                    <div class="form-check form-switch m-0 ms-2">
+                        <input class="form-check-input" type="checkbox" role="switch" name="include_cover" id="ai-include-cover" value="1" checked>
+                    </div>
+                </div>
+
             </div>
             <div class="modal-footer border-top bg-light px-24 py-16">
                 <button type="button" class="btn btn-secondary radius-8 px-20 py-10 text-xs fw-bold" data-bs-dismiss="modal">Batal</button>
-                <button type="submit" id="btn-submit-ai-generate" class="btn btn-success radius-8 px-20 py-10 text-xs fw-bold d-inline-flex align-items-center gap-2">
-                    <iconify-icon icon="logos:google-gemini"></iconify-icon>
-                    <span>Mulai Generate Dokumen via AI</span>
-                </button>
+                <button type="button" id="btn-submit-ai-generate" class="btn btn-success radius-8 px-20 py-10 text-xs fw-bold d-inline-flex align-items-center gap-2 trigger-ai" onclick="var f=document.getElementById('formAiGenerate'),c=document.getElementById('modalAiGenerateConfig'),s=document.getElementById('modalAiGeneratingProgress');if(c){c.classList.remove('show');c.style.display='none';}document.querySelectorAll('.modal-backdrop').forEach(function(x){x.remove();});document.body.classList.remove('modal-open');if(s){s.style.setProperty('display','flex','important');}this.disabled=true;setTimeout(function(){if(f)HTMLFormElement.prototype.submit.call(f);},300);return false;">
+                                    <iconify-icon icon="logos:google-gemini"></iconify-icon>
+                                    <span>Mulai Generate Dokumen via AI</span>
+                                </button>
             </div>
             <?php echo form_close(); ?>
+        </div>
+    </div>
+</div>
+
+<!-- Overlay Loading AI Dokumen Pembelajaran (Fixed Fullscreen Overlay) -->
+<div id="modalAiGeneratingProgress" style="display: none; position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 999999; background: rgba(15, 23, 42, 0.82); backdrop-filter: blur(4px); align-items: center; justify-content: center; padding: 20px;">
+    <div style="width: 100%; max-width: 480px; margin: auto;">
+        <div class="modal-content radius-16 border-0 shadow-lg text-center p-32 bg-white position-relative">
+            <div class="position-relative d-inline-block mx-auto mb-20">
+                <div class="w-80-px h-80-px radius-circle bg-primary-50 text-primary-600 d-flex align-items-center justify-content-center shadow-sm">
+                    <iconify-icon icon="logos:google-gemini" style="font-size: 42px;"></iconify-icon>
+                </div>
+                <span class="position-absolute bottom-0 end-0 p-1 bg-success-600 border border-2 border-white radius-circle">
+                    <span class="visually-hidden">Aktif</span>
+                </span>
+            </div>
+            
+            <h5 class="fw-bold text-neutral-800 mb-8" id="aiLoadingTitle">Sedang Membuat Berkas</h5>
+            
+            <p class="text-sm text-secondary-light mb-20 lh-base" id="aiLoadingDesc">
+                Google Gemini AI sedang merancang draf materi lengkap, menyusun tabel dan struktur kurikulum, membuat sampul dokumen resmi, serta menyimpannya ke Google Drive.
+            </p>
+
+            <div class="p-16 radius-12 bg-neutral-50 border border-neutral-200 mb-20 text-start">
+                <div class="d-flex align-items-center gap-10 mb-8">
+                    <div class="spinner-border spinner-border-sm text-primary flex-shrink-0" role="status"></div>
+                    <span class="text-xs fw-semibold text-neutral-800" id="aiLoadingStatusText">Menghubungkan ke Google Gemini AI...</span>
+                </div>
+                <div class="progress" style="height: 6px;">
+                    <div class="progress-bar progress-bar-striped progress-bar-animated bg-primary" role="progressbar" style="width: 100%"></div>
+                </div>
+            </div>
+
+            <div class="alert alert-warning py-10 px-16 radius-8 text-xs text-start mb-0 border-0 bg-warning-50 text-warning-800 d-flex align-items-center gap-10">
+                <iconify-icon icon="solar:info-circle-bold" class="text-xl flex-shrink-0 text-warning-600"></iconify-icon>
+                <span class="lh-sm">
+                    Proses penyusunan membutuhkan waktu <strong>15–40 detik</strong>. Mohon <strong>tidak menutup atau memuat ulang (refresh)</strong> peramban Anda sampai proses selesai.
+                </span>
+            </div>
         </div>
     </div>
 </div>
@@ -1554,6 +1852,11 @@ $drive_disabled_msg = $is_central
             });
         };
 
+        // Kontrak view dinormalisasi di awal file.
+        if (is_array($item)) {
+            $item = (object) $item;
+        }
+
         // Fungsi Cetak Rangkuman AI
         window.cetakRangkuman = function() {
             const content = document.getElementById('rangkuman-content-area');
@@ -1579,15 +1882,12 @@ $drive_disabled_msg = $is_central
 
         // Loading state ketika generate rangkuman disubmit
         $('form[action*="generate_rangkuman_ai"]').on('submit', function() {
-            if (typeof Swal !== 'undefined') {
-                Swal.fire({
-                    title: 'AI Sedang Menyusun Rangkuman...',
-                    html: '<div class="text-sm text-secondary-light mt-2">Membaca CP, ATP, dan KKTP untuk meramu alur dan tujuan belajar dengan bahasa santun, ramah murid, dan batasan materi yang jelas.<br><br><strong>Mohon tunggu 15-30 detik...</strong></div>',
-                    allowOutsideClick: false,
-                    didOpen: () => {
-                        Swal.showLoading();
-                    }
-                });
+            localStorage.setItem('ai_generated_just_now', 'true');
+            if (window.showAiGeneratingProgress) {
+                window.showAiGeneratingProgress(
+                    'Sedang Menyusun Rangkuman dengan AI',
+                    'Google Gemini AI sedang membaca berkas CP, ATP, dan KKTP untuk meramu alur dan tujuan belajar dengan bahasa santun, ramah murid, dan batasan materi yang jelas.'
+                );
             }
         });
 
@@ -1809,22 +2109,31 @@ $drive_disabled_msg = $is_central
 
             if (driveId) {
                 // Canonical Google Drive preview URL (bebas SAMEORIGIN X-Frame-Options)
-                var previewUrl = 'https://drive.google.com/file/d/' + driveId + '/preview';
-                var viewUrl = 'https://drive.google.com/file/d/' + driveId + '/view?usp=sharing';
+                var isSheet = (fileName && /\.xlsx?$/i.test(fileName));
+                var downloadUrl = 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(driveId);
+                // Google Viewer membaca DOCX/XLSX dari URL unduh publik.
+                var previewUrl = 'https://docs.google.com/viewer?embedded=true&url=' + encodeURIComponent(downloadUrl);
+                var viewUrl = isSheet 
+                    ? 'https://docs.google.com/spreadsheets/d/' + driveId + '/edit' 
+                    : 'https://docs.google.com/document/d/' + driveId + '/edit';
 
-                directBtn.attr('href', viewUrl).removeClass('d-none').html('<iconify-icon icon="logos:google-drive" class="me-1"></iconify-icon> Buka di Google Drive');
+                directBtn.attr('href', viewUrl).removeClass('d-none').html('<iconify-icon icon="logos:google-drive" class="me-1"></iconify-icon> Buka / Edit di Google Docs');
                 downloadBtn.addClass('d-none');
 
                 setTimeout(function() {
-                    var iframeHtml = '<div style="position: relative; width: 100%; height: 75vh; min-height: 520px;">' +
-                        '<iframe src="' + previewUrl + '" width="100%" height="100%" style="border: none; border-radius: 8px; background: #fff;" allow="autoplay"></iframe>' +
+                    var iframeHtml = '<div style="position: relative; width: 100%; height: 75vh; min-height: 520px; background: #fff; border-radius: 8px; overflow: hidden;">' +
+                        '<iframe title="Pratinjau ' + (fileName || 'dokumen') + '" src="' + previewUrl + '" width="100%" height="100%" style="display:block; border:0; background:#fff;" allow="autoplay; fullscreen" allowfullscreen loading="eager"></iframe>' +
+                        '<div class="text-center text-secondary-light py-8" style="position:absolute; bottom:0; left:0; right:0; background:rgba(255,255,255,.92);">Jika pratinjau kosong, klik <a href="' + viewUrl + '" target="_blank" rel="noopener">Buka / Edit di Google Docs</a>.</div>' +
                         '</div>';
                     $('#preview-doc-body').html(iframeHtml);
+                    $('#preview-doc-body iframe').on('error', function() {
+                        $('#preview-doc-body').prepend('<div class="alert alert-warning mb-8">Preview otomatis gagal dimuat. Klik <a href="' + viewUrl + '" target="_blank" rel="noopener">Buka Dokumen</a> untuk melihat file hasil generate.</div>');
+                    });
                 }, 200);
             } else if (fileUrl) {
                 var ext = fileName ? fileName.split('.').pop().toLowerCase() : '';
-                directBtn.attr('href', fileUrl).removeClass('d-none').html('<iconify-icon icon="lucide:external-link" class="me-1"></iconify-icon> Buka di Tab Baru');
-                downloadBtn.attr('href', fileUrl).attr('download', fileName || '').removeClass('d-none');
+                directBtn.attr('href', fileUrl).removeClass('d-none').html('<iconify-icon icon="lucide:download" class="me-1"></iconify-icon> Unduh Berkas');
+                downloadBtn.addClass('d-none');
 
                 setTimeout(function() {
                     if (ext === 'pdf') {
@@ -1833,15 +2142,20 @@ $drive_disabled_msg = $is_central
                             '</div>';
                         $('#preview-doc-body').html(iframeHtml);
                     } else {
-                        var docViewerUrl = 'https://docs.google.com/viewer?url=' + encodeURIComponent(fileUrl) + '&embedded=true';
-                        var iframeHtml = '<div style="position: relative; width: 100%; height: 70vh; min-height: 480px;">' +
-                            '<iframe src="' + docViewerUrl + '" width="100%" height="100%" style="border: none; border-radius: 8px; background: #fff;"></iframe>' +
+                        var isWord = (ext === 'doc' || ext === 'docx');
+                        var cardHtml = '<div class="d-flex flex-column align-items-center justify-content-center p-32 text-center" style="min-height: 420px; background: #ffffff; border-radius: 12px; border: 1px dashed #cbd5e1;">' +
+                            '<div class="mb-16 p-20 bg-primary-50 rounded-circle text-primary-600 d-inline-flex align-items-center justify-content-center" style="width: 80px; height: 80px;">' +
+                            '<iconify-icon icon="' + (isWord ? 'vscode-icons:file-type-word' : 'solar:document-text-bold') + '" style="font-size: 48px;"></iconify-icon>' +
                             '</div>' +
-                            '<div class="alert alert-info py-8 px-12 mt-12 text-xs d-flex align-items-center justify-content-between">' +
-                            '<span><iconify-icon icon="lucide:info" class="me-1"></iconify-icon> Dokumen format .' + ext.toUpperCase() + '. Jika pratinjau daring terkendala di server lokal, silakan buka langsung berkas atau unduh.</span>' +
-                            '<a href="' + fileUrl + '" download class="btn btn-xs btn-primary ms-2"><iconify-icon icon="lucide:download"></iconify-icon> Unduh</a>' +
+                            '<h5 class="fw-bold text-primary-light mb-8">' + (fileName || 'Dokumen ' + ext.toUpperCase()) + '</h5>' +
+                            '<p class="text-secondary-light text-sm mb-20 max-w-500">Berkas biner tersimpan di penyimpanan lokal sekolah. Silakan unduh berkas untuk melihat atau mengeditnya di Microsoft Word.</p>' +
+                            '<div class="d-flex gap-2">' +
+                            '<a href="' + fileUrl + '" download class="btn btn-primary radius-8 px-20 py-10 d-inline-flex align-items-center gap-2">' +
+                            '<iconify-icon icon="lucide:download"></iconify-icon> Unduh Berkas Word' +
+                            '</a>' +
+                            '</div>' +
                             '</div>';
-                        $('#preview-doc-body').html(iframeHtml);
+                        $('#preview-doc-body').html(cardHtml);
                     }
                 }, 200);
             } else {
@@ -1854,14 +2168,48 @@ $drive_disabled_msg = $is_central
         // Preview Google Drive / Dokumen Ajax Modal Trigger
         $(document).on('click', '.btn-preview-doc', function(e) {
             e.preventDefault();
+            e.stopImmediatePropagation();
             loadPreviewDoc(this);
         });
 
-        $('#modalPreviewDoc').on('show.bs.modal', function(e) {
-            if (e.relatedTarget && $(e.relatedTarget).hasClass('btn-preview-doc')) {
-                loadPreviewDoc(e.relatedTarget);
-            }
+        $('#modalPreviewDoc').on('hidden.bs.modal', function() {
+            $('#preview-doc-body').empty();
         });
+
+        // Submit generate AI: tutup modal konfigurasi, tampilkan spinner mandiri.
+        window.showAiGeneratingProgress = function(title, desc) {
+            $('#aiLoadingTitle').text(title || 'Sedang Membuat Berkas');
+            $('#aiLoadingDesc').text(desc || 'Mohon tunggu. Dokumen sedang dibuat dan disimpan ke Google Drive.');
+            $('#aiLoadingStatusText').text('Menghubungkan ke Google Gemini AI...');
+            $('.modal-backdrop').remove();
+            $('.modal').removeClass('show').hide();
+            $('body').removeClass('modal-open').css({overflow: 'hidden', paddingRight: ''});
+            $('#modalAiGeneratingProgress').css('display', 'flex');
+            var steps = [
+                'Menghubungkan ke Google Gemini AI...',
+                'Menyusun isi dokumen berdasarkan CP...',
+                'Membuat format dan sampul dokumen...',
+                'Mengunggah dokumen ke Google Drive...',
+                'Menyimpan status dokumen...'
+            ];
+            var index = 0;
+            clearInterval(window.aiProgressTimer);
+            window.aiProgressTimer = setInterval(function() {
+                index = (index + 1) % steps.length;
+                $('#aiLoadingStatusText').text(steps[index]);
+            }, 3500);
+        };
+
+        // Submit ditangani delegated handler di bawah agar modal ditutup dulu.
+        /* $('#formAiGenerate').on('submit', function() {
+            var btn = $('#btn-submit-ai-generate');
+            btn.prop('disabled', true).find('span').text('Sedang Membuat Dokumen...');
+            window.showAiGeneratingProgress(
+            'Sedang Membuat Berkas',
+                'Dokumen sedang dibuat berdasarkan CP tingkat dan mata pelajaran ini, lalu disimpan ke Google Drive.'
+            );
+            return true;
+        }); */
 
         // Handle Trigger AI Loading Spinner
         $(document).on('click', '.trigger-ai', function(e) {
@@ -1893,13 +2241,89 @@ $drive_disabled_msg = $is_central
                     // Set flag untuk deteksi reload
                     localStorage.setItem('ai_generated_just_now', 'true');
 
-                    // Submit form native
-                    if (form.length > 0) {
-                        form[0].submit();
+                    // Urutan wajib: tutup modal konfigurasi -> tampilkan spinner -> submit AI.
+                    var configModal = document.getElementById('modalAiGenerateConfig');
+                    if (configModal && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+                        var configInstance = bootstrap.Modal.getOrCreateInstance(configModal);
+                        configInstance.hide();
+                    } else {
+                        $('#modalAiGenerateConfig').removeClass('show').hide();
+                        $('.modal-backdrop').remove();
+                        $('body').removeClass('modal-open');
                     }
+
+                    // Ganti modal konfigurasi langsung dengan modal spinner.
+                    setTimeout(function() {
+                        var spinner = document.getElementById('modalAiGeneratingProgress');
+                        if (spinner) {
+                            $('#aiLoadingTitle').text('Sedang Membuat Berkas');
+                            $('#aiLoadingDesc').text('Dokumen sedang dibuat dan disimpan ke Google Drive.');
+                            $('#aiLoadingStatusText').text('Menghubungkan ke Google Gemini AI...');
+                            spinner.style.display = 'flex';
+                        }
+                        if (form.length > 0) {
+                            var nativeForm = form[0];
+                            setTimeout(function() {
+                                window._aiFormSubmitting = true;
+                                HTMLFormElement.prototype.submit.call(nativeForm);
+                            }, 150);
+                        } else {
+                            console.error('AI generate form not found');
+                        }
+                    }, 180);
                 }
             });
         });
+
+        // Tangkap submit form utama sebelum handler lama/Bootstrap.
+        document.addEventListener('submit', function(e) {
+            if (!e.target || e.target.id !== 'formAiGenerate' || window._aiFormSubmitting) return;
+            e.preventDefault();
+            e.stopPropagation();
+            e.stopImmediatePropagation();
+            var form = e.target;
+            var config = document.getElementById('modalAiGenerateConfig');
+            if (config) { config.classList.remove('show'); config.style.display = 'none'; config.setAttribute('aria-hidden', 'true'); }
+            document.querySelectorAll('.modal-backdrop').forEach(function(el) { el.remove(); });
+            document.body.classList.remove('modal-open');
+            document.body.style.removeProperty('padding-right');
+            var spinner = document.getElementById('modalAiGeneratingProgress');
+            if (spinner) {
+                var title = document.getElementById('aiLoadingTitle');
+                var desc = document.getElementById('aiLoadingDesc');
+                if (title) title.textContent = 'Sedang Membuat Berkas';
+                if (desc) desc.textContent = 'Dokumen sedang dibuat dan disimpan ke Google Drive.';
+                spinner.style.setProperty('display', 'flex', 'important');
+            }
+            window._aiFormSubmitting = true;
+            setTimeout(function() { HTMLFormElement.prototype.submit.call(form); }, 300);
+        }, true);
+
+        // Tangkap klik tombol utama sebelum handler lama/Bootstrap.
+        document.addEventListener('click', function(e) {
+            var button = e.target.closest ? e.target.closest('#btn-submit-ai-generate') : null;
+            if (!button || window._aiFormSubmitting) return;
+            e.preventDefault();
+            e.stopPropagation();
+            e.stopImmediatePropagation();
+            var form = document.getElementById('formAiGenerate');
+            var config = document.getElementById('modalAiGenerateConfig');
+            if (config) { config.classList.remove('show'); config.style.display = 'none'; config.setAttribute('aria-hidden', 'true'); }
+            document.querySelectorAll('.modal-backdrop').forEach(function(el) { el.remove(); });
+            document.body.classList.remove('modal-open');
+            document.body.style.removeProperty('padding-right');
+            var spinner = document.getElementById('modalAiGeneratingProgress');
+            if (spinner) {
+                var title = document.getElementById('aiLoadingTitle');
+                var desc = document.getElementById('aiLoadingDesc');
+                if (title) title.textContent = 'Sedang Membuat Berkas';
+                if (desc) desc.textContent = 'Dokumen sedang dibuat dan disimpan ke Google Drive.';
+                spinner.style.setProperty('display', 'flex', 'important');
+            }
+            button.disabled = true;
+            window._aiFormSubmitting = true;
+            setTimeout(function() { if (form) HTMLFormElement.prototype.submit.call(form); }, 250);
+        }, true);
 
         // Trigger AI Parameter & Prompt Config Modal
         var subjectName = <?php echo json_encode($item->nama_mapel ?: '-'); ?>;
@@ -1910,7 +2334,7 @@ $drive_disabled_msg = $is_central
 
         function getPromptDefaultByField(field) {
             if (field === 'file_prota') {
-                return "Anda adalah pakar kurikulum dan pendidik di Indonesia. Buatlah draft dokumen resmi 'Program Tahunan (Prota)' Kurikulum Merdeka yang mendalam dan komprehensif untuk mata pelajaran '" + subjectName + "', tingkat kelas '" + classLevel + "', tahun pelajaran '" + semesterName + "', dengan acuan '" + kurikulumName + "'.\n\nKHUSUS UNTUK PROGRAM TAHUNAN (PROTA), pastikan dokumen memuat struktur standar:\n1. Judul: PROGRAM TAHUNAN (PROTA) KURIKULUM MERDEKA\n2. Identitas: Satuan Pendidikan: " + lembagaName + ", Mata Pelajaran: " + subjectName + ", Fase/Kelas: " + classLevel + "\n3. Rasional dan Capaian Pembelajaran Fase\n4. Tabel Distribusi Alokasi Waktu Tahunan: Kolom No, Elemen / Bab Pokok Bahasan, Alur Tujuan Pembelajaran (ATP), Alokasi Waktu (JP) Semester Ganjil, Alokasi Waktu (JP) Semester Genap, Keterangan\n5. Rekapitulasi Total JP Efektif Tahunan & Jam Cadangan.\n\nDesainlah isian dokumen dengan format HTML terstruktur rapi. Gunakan kata 'murid' sebagai pengganti 'peserta didik'.";
+                return "Susun dokumen Program Tahunan (PROTA) Kurikulum Merdeka resmi untuk mata pelajaran " + subjectName + " Kelas " + classLevel + " secara mendalam dan terstruktur rapi untuk 1 tahun ajaran penuh (Semester Ganjil dan Semester Genap). Rinci distribusi alokasi waktu tahunan per elemen/bab, Capaian Pembelajaran (CP) & lingkup materi pokok, alokasi jam pelajaran (JP), serta cadangan & asesmen sumatif.";
             } else if (field === 'file_cp_atp') {
                 return "Anda adalah pakar kurikulum dan pendidik di Indonesia. Buatlah draft dokumen resmi 'Capaian Pembelajaran (CP), Alur Tujuan Pembelajaran (ATP) & Alokasi Waktu Terpadu' (1 dokumen utuh) untuk mata pelajaran '" + subjectName + "', tingkat kelas '" + classLevel + "', semester '" + semesterName + "', dengan acuan '" + kurikulumName + "'.\n\nKHUSUS UNTUK DOKUMEN TERPADU CP, ATP & ALOKASI WAKTU, pastikan memuat struktur:\nA. Rasional dan Karakteristik Mata Pelajaran\nB. Capaian Pembelajaran Fase & Elemen Terkait (Tabel Elemen dan Deskripsi CP)\nC. Rumusan Tujuan Pembelajaran (TP) per Elemen dan Bab Materi Pokok\nD. Alur Tujuan Pembelajaran (ATP) Lengkap dengan Alokasi Waktu (JP) per Semester (Ganjil & Genap) serta Profil Pelajar Pancasila\nE. Glosarium dan Sumber Pembelajaran Utama.\n\nDesainlah isian dokumen dengan format HTML rapi dan tabel yang jelas. Gunakan kata 'murid' sebagai pengganti 'peserta didik'.";
             } else if (field === 'file_promes') {
@@ -1949,7 +2373,7 @@ $drive_disabled_msg = $is_central
 
         function getKeteranganFormatByField(field, label) {
             if (field === 'file_prota') {
-                return "AI akan membuatkan anda dokumen Program Tahunan dengan format mulai dari Identitas Sekolah & Guru, Tabel Distribusi Alokasi Waktu: Bab/Materi Pokok, Capaian Pembelajaran, Alokasi JP, dan Keterangan Pertemuan.";
+                return "AI akan membuatkan dokumen resmi Program Tahunan (PROTA) terstruktur rapi sesuai standar Kurikulum Merdeka, mencakup Kop/Judul, Tabel Identitas Pembelajaran, Distribusi Alokasi Waktu per Elemen/Bab, Cadangan & Asesmen Sumatif, serta Lembar Pengesahan Tanda Tangan.";
             } else if (field === 'file_cp_atp') {
                 return "AI akan membuatkan anda dokumen Capaian Pembelajaran (CP) & Alur Tujuan Pembelajaran (ATP) Terpadu dengan format mulai dari Identitas Sekolah & Guru, Karakteristik Mapel, Capaian Pembelajaran Fase, Rumusan Tujuan Pembelajaran (TP) per Bab, Alur Pembelajaran (ATP), Alokasi Waktu (JP) per Semester, dan Dimensi Profil Pelajar Pancasila.";
             } else if (field === 'file_kktp') {
@@ -1984,8 +2408,13 @@ $drive_disabled_msg = $is_central
             var $btn = $(el);
             var field = $btn.attr('data-field') || $btn.data('field') || 'file_prota';
             var label = $btn.attr('data-label') || $btn.data('label') || 'Dokumen';
+            var semester = $btn.attr('data-semester') || $btn.data('semester') || '';
 
             $('#ai-field-input').val(field);
+            $('#ai-semester-target-input').val(semester);
+            if (semester) {
+                $('#aiConfigSemesterLabel').text(semester);
+            }
             $('#aiConfigDocLabel').text(label);
             $('#aiConfigTitle').html('<iconify-icon icon="logos:google-gemini" class="align-middle me-1"></iconify-icon> Konfigurasi AI: ' + label);
 
@@ -2067,19 +2496,74 @@ $drive_disabled_msg = $is_central
             }
         });
 
-        // Submit form AI generator dengan loading feedback
-        $(document).on('submit', '#formAiGenerate', function() {
-            var fieldInput = $('#ai-field-input');
-            if (!fieldInput.val()) {
-                fieldInput.val('file_prota');
+        // Global helper untuk memunculkan overlay loading AI
+        window.showAiGeneratingProgress = function(title, desc) {
+            if (title) $('#aiLoadingTitle').html(title);
+            if (desc) $('#aiLoadingDesc').html(desc);
+
+            // Bersihkan modal Bootstrap agar tidak berkonflik
+            var configModalEl = document.getElementById('modalAiGenerateConfig');
+            if (configModalEl) {
+                try {
+                    if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+                        var inst = bootstrap.Modal.getInstance(configModalEl);
+                        if (inst) inst.hide();
+                    }
+                } catch (e) {}
             }
+            $('#modalAiGenerateConfig').removeClass('show').hide();
+            $('.modal-backdrop').remove();
+            $('body').removeClass('modal-open').css({ overflow: 'hidden' });
+
+            // Tampilkan overlay loading AI secara instan
+            $('#modalAiGeneratingProgress').css({ display: 'flex' });
+
+            // Rotasi status loading berkala agar pengguna tahu proses berjalan aktif
+            var loadingSteps = [
+                'Menghubungkan ke Google Gemini AI (Fallback Cerdas)...',
+                'Menganalisis Capaian Pembelajaran (CP) dan materi ajar...',
+                'Menyusun narasi dokumen dan tabel kurikulum...',
+                'Membangun halaman sampul (cover formal) berbingkai...',
+                'Mengonversi berkas dan menyimpan ke Google Drive...'
+            ];
+            var stepIdx = 0;
+            if (window._aiStatusInterval) {
+                clearInterval(window._aiStatusInterval);
+            }
+            window._aiStatusInterval = setInterval(function() {
+                stepIdx = (stepIdx + 1) % loadingSteps.length;
+                $('#aiLoadingStatusText').fadeOut(200, function() {
+                    $(this).text(loadingSteps[stepIdx]).fadeIn(200);
+                });
+            }, 3500);
+        };
+
+        // Tampilkan spinner dulu, beri browser kesempatan paint, baru submit request sync.
+        $(document).on('submit', '#formAiGenerate', function(e) {
+            if (window._aiFormSubmitting) return;
+            e.preventDefault();
+
+            var form = this;
+            var fieldInput = $('#ai-field-input');
+            if (!fieldInput.val()) fieldInput.val('file_prota');
             var submitBtn = $('#btn-submit-ai-generate');
             var docLabel = $('#aiConfigDocLabel').text() || 'Dokumen';
-            submitBtn.prop('disabled', true);
-            submitBtn.html('<iconify-icon icon="line-md:loading-twotone-loop" class="align-middle me-1"></iconify-icon> AI Sedang Menyusun ' + docLabel + '...');
+
+            submitBtn.prop('disabled', true)
+                .html('<iconify-icon icon="line-md:loading-twotone-loop" class="align-middle me-1"></iconify-icon> Memproses...');
             localStorage.setItem('ai_generated_just_now', 'true');
-            return true;
+            window.showAiGeneratingProgress(
+                'Sedang Membuat Berkas',
+                'Berkas ' + docLabel + ' sedang dibuat dan disimpan ke Google Drive.'
+            );
+
+            // setTimeout wajib: tanpa ini browser tidak sempat menggambar spinner.
+            setTimeout(function() {
+                window._aiFormSubmitting = true;
+                HTMLFormElement.prototype.submit.call(form);
+            }, 80);
         });
+
 
     });
 </script>

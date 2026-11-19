@@ -1,3 +1,112 @@
+<?php
+defined('BASEPATH') or exit('No direct script access allowed');
+
+// Jika pengguna sedang login (berada di dalam dashboard), tampilkan di dalam kontainer utama berdampingan dengan sidebar
+if (is_logged()):
+?>
+<?php include viewPath('includes/header'); ?>
+
+<div class="dashboard-main-body d-flex flex-column align-items-center justify-content-center" style="min-height: calc(100vh - 160px);">
+    <div class="card border-0 shadow-sm radius-20 bg-white text-center p-32 p-sm-48 my-24" style="max-width: 580px; width: 100%;">
+        <div class="card-body p-0 d-flex flex-column align-items-center justify-content-center">
+            
+            <!-- Icon Centered -->
+            <div class="position-relative mb-24">
+                <div class="w-88-px h-88-px radius-circle bg-warning-50 border border-warning-200 d-flex align-items-center justify-content-center shadow-xs mx-auto">
+                    <div class="w-64-px h-64-px radius-circle bg-warning-100 d-flex align-items-center justify-content-center">
+                        <iconify-icon icon="solar:wrench-bold-duotone" class="text-warning-600" style="font-size: 38px;"></iconify-icon>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Status Badge -->
+            <div class="mb-16">
+                <span class="badge bg-warning-50 text-warning-700 fw-bold px-16 py-8 radius-circle text-xs border border-warning-200 d-inline-flex align-items-center gap-2">
+                    <iconify-icon icon="solar:lock-keyhole-minimalistic-bold" class="text-warning-600 text-sm"></iconify-icon>
+                    <?php echo !empty($is_feature_maintenance) ? 'MODE PEMELIHARAAN • FITUR DIKUNCI' : 'MODE PEMELIHARAAN SISTEM'; ?>
+                </span>
+            </div>
+
+            <!-- Title -->
+            <h4 class="fw-bold text-neutral-900 mb-12">
+                <?php if (!empty($is_feature_maintenance) && !empty($feature_title)): ?>
+                    Fitur <?php echo html_escape($feature_title); ?> Sedang Dalam Perbaikan
+                <?php else: ?>
+                    Sistem Sedang Dalam Perbaikan
+                <?php endif; ?>
+            </h4>
+
+            <!-- Subtitle / Explanation -->
+            <p class="text-secondary-light text-sm mb-24 leading-relaxed" style="max-width: 480px;">
+                <?php 
+                    if (!empty($maintenance_message)) {
+                        echo html_escape($maintenance_message);
+                    } elseif (!empty($is_feature_maintenance) && !empty($feature_title)) {
+                        echo 'Fitur ' . html_escape($feature_title) . ' saat ini sedang dalam peningkatan performa atau perbaikan sistem. Halaman dikunci untuk sementara waktu. Menu dan fitur lainnya tetap dapat Anda akses secara normal.';
+                    } else {
+                        echo 'Sistem saat ini sedang dalam pemeliharaan berkala untuk peningkatan stabilitas dan performa.';
+                    }
+                ?>
+            </p>
+
+            <!-- Estimasi Selesai (jika diatur) -->
+            <?php if (!empty($maintenance_until)): ?>
+                <div class="alert alert-warning py-2 px-3 radius-8 border border-warning-200 bg-warning-50 text-warning-900 text-xs d-inline-flex align-items-center gap-2 mb-24">
+                    <iconify-icon icon="solar:clock-circle-bold" class="text-base text-warning-700 flex-shrink-0"></iconify-icon>
+                    <span>Estimasi selesai: <strong><?php echo date('d M Y, H:i', strtotime($maintenance_until)); ?> WIB</strong></span>
+                </div>
+            <?php endif; ?>
+
+            <!-- Action Buttons -->
+            <div class="d-flex align-items-center justify-content-center flex-wrap gap-12 w-100">
+                <a href="<?php echo site_url(logged('role') == 1 ? 'dashboard' : 'guru'); ?>" class="btn btn-primary-600 radius-12 px-24 py-10 fw-semibold d-inline-flex align-items-center justify-content-center gap-2 text-sm text-white shadow-xs">
+                    <iconify-icon icon="solar:home-angle-bold" class="text-lg"></iconify-icon>
+                    <span>Kembali ke Beranda</span>
+                </a>
+                <button type="button" onclick="window.location.reload();" class="btn btn-outline-neutral-400 text-neutral-700 radius-12 px-20 py-10 fw-semibold d-inline-flex align-items-center justify-content-center gap-2 text-sm">
+                    <iconify-icon icon="solar:refresh-linear" class="text-lg"></iconify-icon>
+                    <span>Muat Ulang</span>
+                </button>
+            </div>
+
+            <!-- Administrator Control Panel (Khusus Admin) -->
+            <?php if (is_admin_user()): ?>
+                <div class="mt-28 pt-20 border-top text-start w-100">
+                    <div class="alert alert-warning border border-warning-200 radius-12 p-16 bg-warning-50 text-warning-900 text-xs mb-0">
+                        <div class="d-flex align-items-center gap-2 fw-bold text-warning-800 mb-6">
+                            <iconify-icon icon="solar:shield-warning-bold" class="text-base"></iconify-icon>
+                            <span>Panel Kontrol Administrator</span>
+                        </div>
+                        <div class="text-secondary-dark mb-12">
+                            Halaman modul ini sedang <strong>dikunci</strong> untuk seluruh pengguna non-admin. Anda dapat menonaktifkan status perbaikan di Pengaturan atau masuk via Mode Bypass khusus Admin.
+                        </div>
+                        <div class="d-flex align-items-center flex-wrap gap-2">
+                            <a href="<?php echo site_url('settings/maintenance'); ?>" class="btn btn-xs btn-outline-warning text-xs py-1 px-3 radius-6">
+                                <iconify-icon icon="solar:settings-bold" class="me-1"></iconify-icon>
+                                Pengaturan Maintenance
+                            </a>
+                            <?php if (!empty($is_feature_maintenance)): ?>
+                                <?php 
+                                    $bypass_url = current_url() . (strpos(current_url(), '?') !== false ? '&' : '?') . 'bypass_maint=1';
+                                ?>
+                                <a href="<?php echo $bypass_url; ?>" class="btn btn-xs btn-primary-600 text-white text-xs py-1 px-3 radius-6">
+                                    <iconify-icon icon="solar:lock-unlocked-bold" class="me-1"></iconify-icon>
+                                    Bypass Akses (Mode Admin)
+                                </a>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
+            <?php endif; ?>
+
+        </div>
+    </div>
+</div>
+
+<?php include viewPath('includes/footer'); ?>
+<?php return; ?>
+<?php endif; ?>
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -345,16 +454,18 @@
         <!-- Status Badge -->
         <div class="badge-status">
             <span class="badge-dot"></span>
-            Mode Pemeliharaan Sistem
+            <?php echo !empty($is_feature_maintenance) ? 'Pemeliharaan Fitur: ' . html_escape($feature_title ?? 'Menu') : 'Mode Pemeliharaan Sistem'; ?>
         </div>
 
         <!-- Main Title -->
-        <h1 class="title">Sistem Sedang Dalam Perbaikan</h1>
+        <h1 class="title"><?php echo !empty($is_feature_maintenance) ? 'Fitur ' . html_escape($feature_title ?? '') . ' Sedang Dalam Perbaikan' : 'Sistem Sedang Dalam Perbaikan'; ?></h1>
 
         <!-- Description / Custom Message -->
         <p class="description"><?php 
-            $default_msg = "Sistem Manajemen Data Center (MKDC) saat ini sedang dalam peningkatan performa dan pemeliharaan berkala untuk meningkatkan kualitas layanan.\nMohon maaf atas ketidaknyamanan Anda. Kami akan segera kembali.";
-            echo !empty($maintenance_message) ? html_escape($maintenance_message) : $default_msg;
+            $default_msg = !empty($is_feature_maintenance)
+                ? "Fitur " . html_escape($feature_title ?? '') . " saat ini sedang dalam peningkatan performa atau perbaikan sistem.\nMohon maaf atas ketidaknyamanan Anda. Kami akan segera kembali."
+                : "Sistem Manajemen Data Center (MKDC) saat ini sedang dalam peningkatan performa dan pemeliharaan berkala untuk meningkatkan kualitas layanan.\nMohon maaf atas ketidaknyamanan Anda. Kami akan segera kembali.";
+            echo !empty($maintenance_message) ? nl2br(html_escape($maintenance_message)) : nl2br($default_msg);
         ?></p>
 
         <!-- Optional Countdown Timer -->
@@ -385,29 +496,72 @@
         <div class="notice-box">
             <iconify-icon icon="solar:shield-check-bold"></iconify-icon>
             <div>
-                Akses masuk ke dalam sistem saat ini hanya diizinkan untuk akun <strong>Administrator</strong>.
+                <?php if (!empty($is_feature_maintenance)): ?>
+                    Fitur ini sedang dalam pemeliharaan atau perbaikan sistem. Halaman dikunci untuk sementara waktu. Menu dan fitur lainnya tetap dapat Anda akses secara normal.
+                <?php else: ?>
+                    Akses masuk ke dalam sistem saat ini sedang ditutup untuk pemeliharaan berkala.
+                <?php endif; ?>
             </div>
         </div>
 
         <!-- Actions -->
         <div class="action-group">
-            <button type="button" onclick="window.location.reload();" class="btn btn-primary">
-                <iconify-icon icon="solar:refresh-outline"></iconify-icon>
-                Muat Ulang Halaman
-            </button>
-
-            <?php if (is_logged()): ?>
-                <a href="<?php echo site_url('logout'); ?>" class="btn btn-outline">
-                    <iconify-icon icon="solar:logout-2-outline"></iconify-icon>
-                    Keluar Akun
+            <?php if (!empty($is_feature_maintenance) && is_logged()): ?>
+                <a href="<?php echo site_url(logged('role') == 1 ? '' : 'guru'); ?>" class="btn btn-primary">
+                    <iconify-icon icon="solar:home-angle-2-linear"></iconify-icon>
+                    Kembali ke Dashboard
                 </a>
+                <button type="button" onclick="window.location.reload();" class="btn btn-outline">
+                    <iconify-icon icon="solar:refresh-outline"></iconify-icon>
+                    Muat Ulang
+                </button>
             <?php else: ?>
-                <a href="<?php echo site_url('login'); ?>" class="btn btn-outline">
-                    <iconify-icon icon="solar:user-bold"></iconify-icon>
-                    Login Administrator
-                </a>
+                <button type="button" onclick="window.location.reload();" class="btn btn-primary">
+                    <iconify-icon icon="solar:refresh-outline"></iconify-icon>
+                    Muat Ulang Halaman
+                </button>
+
+                <?php if (is_logged()): ?>
+                    <a href="<?php echo site_url('logout'); ?>" class="btn btn-outline">
+                        <iconify-icon icon="solar:logout-2-outline"></iconify-icon>
+                        Keluar Akun
+                    </a>
+                <?php else: ?>
+                    <a href="<?php echo site_url('login'); ?>" class="btn btn-outline">
+                        <iconify-icon icon="solar:user-bold"></iconify-icon>
+                        Login Administrator
+                    </a>
+                <?php endif; ?>
             <?php endif; ?>
         </div>
+
+        <?php if (is_admin_user()): ?>
+            <div style="margin-top: 24px; padding: 16px; background: rgba(245, 158, 11, 0.08); border: 1px dashed #f59e0b; border-radius: 12px; text-align: left;">
+                <div style="font-size: 13px; font-weight: 600; color: #b45309; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
+                    <iconify-icon icon="solar:shield-warning-bold" style="font-size: 18px;"></iconify-icon>
+                    Panel Kontrol Administrator
+                </div>
+                <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
+                    Halaman ini sedang <strong>terkunci (Maintenance)</strong> bagi pengguna biasa. Anda dapat membuka pengaturan untuk mematikan mode maintenance atau menggunakan mode bypass khusus Admin.
+                </div>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <a href="<?php echo site_url('settings/maintenance'); ?>" class="btn btn-outline" style="padding: 8px 14px; font-size: 12px; border-radius: 8px;">
+                        <iconify-icon icon="solar:settings-bold"></iconify-icon>
+                        Buka Pengaturan Maintenance
+                    </a>
+                    <?php if (!empty($is_feature_maintenance)): ?>
+                        <?php 
+                            $bypass_url = current_url();
+                            $bypass_url .= (strpos($bypass_url, '?') !== false ? '&' : '?') . 'bypass_maint=1';
+                        ?>
+                        <a href="<?php echo $bypass_url; ?>" class="btn btn-primary" style="padding: 8px 14px; font-size: 12px; border-radius: 8px;">
+                            <iconify-icon icon="solar:lock-unlocked-bold"></iconify-icon>
+                            Bypass & Masuk (Khusus Admin)
+                        </a>
+                    <?php endif; ?>
+                </div>
+            </div>
+        <?php endif; ?>
 
         <div class="footer-note">
             &copy; <?php echo date('Y'); ?> <?php echo setting('company_name') ? html_escape(setting('company_name')) : 'Miftahul Khoer Boarding School'; ?>. Seluruh hak cipta dilindungi.

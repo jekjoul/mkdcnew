@@ -73,26 +73,115 @@ class MY_Controller extends CI_Controller {
 
 		}
 
-		// Pemeriksaan Mode Pemeliharaan (Maintenance Mode)
-		if (setting('maintenance_mode') == '1' && !is_admin_user()) {
-			if ($this->input->is_ajax_request()) {
-				$this->output->set_status_header(503);
-				$this->output->set_content_type('application/json');
-				echo json_encode([
-					'status'  => 'maintenance',
-					'message' => 'Sistem sedang dalam mode perbaikan (maintenance).'
-				]);
-				exit;
+		// Pemeriksaan Mode Pemeliharaan (Maintenance Mode Global)
+		if (setting('maintenance_mode') == '1') {
+			$exempt_classes = ['settings', 'login', 'logout', 'errors'];
+			$is_exempt = in_array($current_class, $exempt_classes, true);
+
+			$global_bypass_key = 'bypass_maint_global';
+			if (is_admin_user()) {
+				if ($this->input->get('bypass_maint') === '1' || $this->input->get('bypass_maint_global') === '1') {
+					$this->session->set_userdata($global_bypass_key, true);
+					redirect(current_url());
+				}
+				if ($this->input->get('lock_maint') === '1' || $this->input->get('lock_maint_global') === '1') {
+					$this->session->unset_userdata($global_bypass_key);
+					redirect(current_url());
+				}
 			}
 
-			$data = [
-				'maintenance_message' => setting('maintenance_message'),
-				'maintenance_until'   => setting('maintenance_until'),
-			];
-			$this->output->set_status_header(503);
-			$this->load->view('errors/maintenance', $data);
-			$this->output->_display();
-			exit;
+			$is_global_bypassed = is_admin_user() && ($this->session->userdata($global_bypass_key) || $is_exempt);
+
+			if (!$is_global_bypassed) {
+				if ($this->input->is_ajax_request()) {
+					$this->output->set_status_header(503);
+					$this->output->set_content_type('application/json');
+					echo json_encode([
+						'status'  => 'maintenance',
+						'message' => 'Sistem sedang dalam mode perbaikan (maintenance).'
+					]);
+					exit;
+				}
+
+				$this->page_data['url'] = (object) ['assets' => assets_url() . '/'];
+				$this->page_data['app'] = (object) ['site_title' => setting('company_name')];
+				$this->page_data['page'] = (object) [
+					'title'       => 'Pemeliharaan Sistem',
+					'titleUrl'    => 'dashboard',
+					'subtitleUrl' => 'dashboard',
+					'icon'        => 'solar:wrench-bold',
+				];
+
+				$data = [
+					'maintenance_message' => setting('maintenance_message'),
+					'maintenance_until'   => setting('maintenance_until'),
+					'url'                 => $this->page_data['url'],
+					'app'                 => $this->page_data['app'],
+					'page'                => $this->page_data['page'],
+				];
+				$this->output->set_status_header(503);
+				$this->load->view('errors/maintenance', $data);
+				$this->output->_display();
+				exit;
+			}
+		}
+
+		// Pemeriksaan Mode Pemeliharaan Per Fitur (Sidebar Menu)
+		$active_maint = check_current_feature_maintenance();
+		if ($active_maint !== false) {
+			$bypass_key = 'bypass_maint_' . $active_maint['key'];
+
+			// Handle parameter URL untuk admin bypass / re-lock
+			if (is_admin_user()) {
+				if ($this->input->get('bypass_maint') === '1') {
+					$this->session->set_userdata($bypass_key, true);
+					redirect(current_url());
+				}
+				if ($this->input->get('lock_maint') === '1') {
+					$this->session->unset_userdata($bypass_key);
+					redirect(current_url());
+				}
+			}
+
+			// Cek apakah admin sedang menggunakan bypass sesi
+			$is_bypassed = is_admin_user() && (bool)$this->session->userdata($bypass_key);
+
+			if (!$is_bypassed) {
+				if ($this->input->is_ajax_request()) {
+					$this->output->set_status_header(503);
+					$this->output->set_content_type('application/json');
+					echo json_encode([
+						'status'  => 'maintenance',
+						'feature' => $active_maint['key'],
+						'message' => 'Fitur ' . $active_maint['title'] . ' sedang dalam masa perbaikan (maintenance).'
+					]);
+					exit;
+				}
+
+				$this->page_data['url'] = (object) ['assets' => assets_url() . '/'];
+				$this->page_data['app'] = (object) ['site_title' => setting('company_name')];
+				$this->page_data['page'] = (object) [
+					'title'       => 'Pemeliharaan: ' . $active_maint['title'],
+					'titleUrl'    => 'dashboard',
+					'subtitleUrl' => 'dashboard',
+					'icon'        => !empty($active_maint['icon']) ? $active_maint['icon'] : 'solar:wrench-bold',
+				];
+
+				$data = [
+					'is_feature_maintenance' => true,
+					'feature_key'            => $active_maint['key'],
+					'feature_title'          => $active_maint['title'],
+					'maintenance_message'    => 'Fitur ' . $active_maint['title'] . ' saat ini sedang dalam peningkatan performa atau perbaikan sistem. Halaman dikunci untuk sementara waktu.',
+					'maintenance_until'      => setting('maintenance_until'),
+					'url'                    => $this->page_data['url'],
+					'app'                    => $this->page_data['app'],
+					'page'                   => $this->page_data['page'],
+				];
+				$this->output->set_status_header(503);
+				$this->load->view('errors/maintenance', $data);
+				$this->output->_display();
+				exit;
+			}
 		}
 
 		$userId = logged('id');

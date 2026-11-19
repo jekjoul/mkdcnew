@@ -119,7 +119,7 @@ class Perangkat_pembelajaran_model extends MY_Model
 
     public function getPembelajaranMapel($id_pembelajaran_mapel)
     {
-        $this->db->select('pm.*, p.id_tahun_pelajaran, p.id_tingkat_sekolah, p.id_rombel, l.nama_lembaga, l.nama_lembaga_singkat, t.nama_tingkat, t.tingkat_angka, r.nama_rombel, tp.tahun_pelajaran, tp.semester, tp.kurikulum, m.nama_mapel, m.mapel_singkat, ptk.nama_ptk');
+        $this->db->select('pm.*, p.id_tahun_pelajaran, p.id_tingkat_sekolah, p.id_rombel, l.nama_lembaga, l.nama_lembaga_singkat, l.logo, l.alamat, l.kabupaten, t.nama_tingkat, t.tingkat_angka, r.nama_rombel, tp.tahun_pelajaran, tp.semester, tp.kurikulum, m.nama_mapel, m.mapel_singkat, ptk.nama_ptk, ptk.gelar_depan, ptk.gelar_belakang, ptk.niy, ptk.nuptk, ks.nama_ptk as nama_kepsek, ks.gelar_depan as kepsek_gelar_depan, ks.gelar_belakang as kepsek_gelar_belakang, ks.niy as kepsek_niy, ks.nuptk as kepsek_nuptk');
         $this->db->from('pembelajaran_mapel pm');
         $this->db->join('pembelajaran p', 'p.id_pembelajaran = pm.id_pembelajaran');
         $this->db->join('lembaga l', 'l.id_lembaga = p.id_lembaga');
@@ -128,6 +128,7 @@ class Perangkat_pembelajaran_model extends MY_Model
         $this->db->join('pembelajaran_tahun_pelajaran tp', 'tp.id_tahun_pelajaran = p.id_tahun_pelajaran');
         $this->db->join('mapel m', 'm.id_mapel = pm.id_mapel');
         $this->db->join('ptk', 'ptk.id_ptk = pm.id_ptk', 'left');
+        $this->db->join('ptk ks', 'ks.id_ptk = l.id_ptk_kepsek', 'left');
         $this->db->where('pm.id_pembelajaran_mapel', (int) $id_pembelajaran_mapel);
         $this->db->reconnect();
         $query = $this->db->get();
@@ -173,7 +174,6 @@ class Perangkat_pembelajaran_model extends MY_Model
                     $tahunan_cols = [
                         'file_prota', 'prota_drive_file_id',
                         'file_cp_atp', 'cp_atp_drive_file_id',
-                        'file_kktp', 'kktp_drive_file_id',
                         'file_cp', 'cp_drive_file_id',
                         'file_tp', 'tp_drive_file_id',
                         'file_atp', 'atp_drive_file_id'
@@ -261,7 +261,116 @@ class Perangkat_pembelajaran_model extends MY_Model
 
     public function getCpTextByMapel($id_pembelajaran_mapel)
     {
-        return $this->getPerangkatDocTextByMapel($id_pembelajaran_mapel, 'cp');
+        $text = $this->getPerangkatDocTextByMapel($id_pembelajaran_mapel, 'cp');
+        if (!empty(trim($text))) {
+            return $text;
+        }
+
+        // Fallback: Ambil Capaian Pembelajaran resmi dari master_cp berdasarkan Fase & Mapel
+        $item = $this->getPembelajaranMapel($id_pembelajaran_mapel);
+        if ($item && !empty($item->id_tingkat_sekolah)) {
+            $master_cp = $this->getMasterCpByTingkatMapel($item->id_tingkat_sekolah, $item->id_mapel, $item->nama_mapel);
+            if (!empty($master_cp)) {
+                return $master_cp;
+            }
+        }
+
+        return '';
+    }
+
+    public function getMasterCpByTingkatMapel($id_tingkat_sekolah, $id_mapel = null, $nama_mapel = '')
+    {
+        $this->db->select('mc.elemen, mc.deskripsi_cp, mf.nama_fase');
+        $this->db->from('master_cp mc');
+        $this->db->join('master_fase mf', 'mf.id_fase = mc.id_fase');
+        $this->db->join('master_fase_tingkat mft', 'mft.id_fase = mf.id_fase');
+        $this->db->where('mft.id_tingkat_sekolah', (int)$id_tingkat_sekolah);
+
+        if (!empty($id_mapel)) {
+            $this->db->where('mc.id_mapel', (int) $id_mapel);
+        }
+        if (!empty($nama_mapel)) {
+            $this->db->where('mc.nama_mapel', trim(preg_replace('/\s+/', ' ', $nama_mapel)));
+        }
+
+        $this->db->order_by('mc.id_cp', 'ASC');
+        $rows = $this->db->get()->result();
+
+        if (empty($rows)) {
+            return '';
+        }
+
+        $lines = [];
+        $lines[] = "CAPAIAN PEMBELAJARAN RESMI (" . $rows[0]->nama_fase . " - Keputusan Kepala BSKAP No. 046/H/KR/2025):";
+        foreach ($rows as $r) {
+            $lines[] = "- Elemen " . $r->elemen . ": " . $r->deskripsi_cp;
+        }
+
+        return implode("\n\n", $lines);
+    }
+
+    public function getFaseByTingkat($id_tingkat_sekolah)
+    {
+        $this->db->select('mf.*');
+        $this->db->from('master_fase mf');
+        $this->db->join('master_fase_tingkat mft', 'mft.id_fase = mf.id_fase');
+        $this->db->where('mft.id_tingkat_sekolah', (int) $id_tingkat_sekolah);
+        return $this->db->get()->row();
+    }
+
+    public function getCpListByTingkatMapel($id_tingkat_sekolah, $id_mapel = null, $nama_mapel = '')
+    {
+        $this->db->select('mc.*, mf.nama_fase, mf.kode_fase, mf.jenjang');
+        $this->db->distinct();
+        $this->db->from('master_cp mc');
+        $this->db->join('master_fase mf', 'mf.id_fase = mc.id_fase');
+        $this->db->join('master_fase_tingkat mft', 'mft.id_fase = mf.id_fase');
+        $this->db->where('mft.id_tingkat_sekolah', (int) $id_tingkat_sekolah);
+
+        if (!empty($id_mapel)) {
+            $this->db->where('mc.id_mapel', (int) $id_mapel);
+        }
+        $this->db->order_by('mc.id_cp', 'ASC');
+        $query = $this->db->get();
+        if ($query === false) {
+            log_message('error', 'getCpListByTingkatMapel query failed: ' . $this->db->last_query());
+            return [];
+        }
+
+        $rows = $query->result();
+        if (empty($nama_mapel)) {
+            return $rows;
+        }
+
+        // id_mapel dapat dipakai beberapa mapel; exact-normalize nama cegah AI ikut Informatika.
+        $normalize = static function ($value) {
+            $value = preg_replace('/\([^)]*\)/', '', (string) $value);
+            $value = str_replace(["\xC2\xA0", "\xA0", ','], ' ', $value);
+            return strtoupper(trim(preg_replace('/\s+/', ' ', $value)));
+        };
+        $wanted = $normalize($nama_mapel);
+        return array_values(array_filter($rows, function ($row) use ($normalize, $wanted) {
+            return $normalize($row->nama_mapel ?? '') === $wanted;
+        }));
+    }
+
+    public function getPerangkatByMapelSemester($id_pembelajaran_mapel, $target_semester)
+    {
+        $item = $this->getPembelajaranMapel($id_pembelajaran_mapel);
+        if (!$item) return null;
+
+        $tp = $this->db->get_where('pembelajaran_tahun_pelajaran', [
+            'tahun_pelajaran' => $item->tahun_pelajaran,
+            'semester'        => $target_semester
+        ])->row();
+
+        if (!$tp) return null;
+
+        return $this->db->get_where($this->perangkat_table, [
+            'id_tahun_pelajaran' => $tp->id_tahun_pelajaran,
+            'id_tingkat_sekolah' => $item->id_tingkat_sekolah,
+            'id_mapel'           => $item->id_mapel
+        ])->row();
     }
 
     public function getTpTextByMapel($id_pembelajaran_mapel)
@@ -671,13 +780,24 @@ class Perangkat_pembelajaran_model extends MY_Model
         return $pageNum > 1;
     }
 
-    public function saveBerkas($id_pembelajaran_mapel, $files)
+    public function saveBerkas($id_pembelajaran_mapel, $files, $target_semester = null)
     {
         $item = $this->getPembelajaranMapel($id_pembelajaran_mapel);
         if (!$item) return false;
 
+        $target_id_tp = $item->id_tahun_pelajaran;
+        if (!empty($target_semester)) {
+            $tp = $this->db->get_where('pembelajaran_tahun_pelajaran', [
+                'tahun_pelajaran' => $item->tahun_pelajaran,
+                'semester'        => $target_semester
+            ])->row();
+            if ($tp) {
+                $target_id_tp = $tp->id_tahun_pelajaran;
+            }
+        }
+
         $existing = $this->db->get_where($this->perangkat_table, [
-            'id_tahun_pelajaran' => $item->id_tahun_pelajaran,
+            'id_tahun_pelajaran' => $target_id_tp,
             'id_tingkat_sekolah' => $item->id_tingkat_sekolah,
             'id_mapel' => $item->id_mapel
         ])->row();
@@ -697,7 +817,7 @@ class Perangkat_pembelajaran_model extends MY_Model
             $this->db->where('id_perangkat', $existing->id_perangkat);
             return $this->db->update($this->perangkat_table, $data);
         } else {
-            $data['id_tahun_pelajaran'] = $item->id_tahun_pelajaran;
+            $data['id_tahun_pelajaran'] = $target_id_tp;
             $data['id_tingkat_sekolah'] = $item->id_tingkat_sekolah;
             $data['id_mapel'] = $item->id_mapel;
             $data['created_at'] = $now;
@@ -706,13 +826,24 @@ class Perangkat_pembelajaran_model extends MY_Model
         }
     }
 
-    public function saveDriveIds($id_pembelajaran_mapel, $drive_ids)
+    public function saveDriveIds($id_pembelajaran_mapel, $drive_ids, $target_semester = null)
     {
         $item = $this->getPembelajaranMapel($id_pembelajaran_mapel);
         if (!$item) return;
 
+        $target_id_tp = $item->id_tahun_pelajaran;
+        if (!empty($target_semester)) {
+            $tp = $this->db->get_where('pembelajaran_tahun_pelajaran', [
+                'tahun_pelajaran' => $item->tahun_pelajaran,
+                'semester'        => $target_semester
+            ])->row();
+            if ($tp) {
+                $target_id_tp = $tp->id_tahun_pelajaran;
+            }
+        }
+
         $existing = $this->db->get_where($this->perangkat_table, [
-            'id_tahun_pelajaran' => $item->id_tahun_pelajaran,
+            'id_tahun_pelajaran' => $target_id_tp,
             'id_tingkat_sekolah' => $item->id_tingkat_sekolah,
             'id_mapel' => $item->id_mapel
         ])->row();
@@ -855,9 +986,13 @@ class Perangkat_pembelajaran_model extends MY_Model
         return $active_ta ? $active_ta->tahun_pelajaran : date('Y');
     }
 
-    public function deleteBerkasFile($id_pembelajaran_mapel, $field)
+    public function deleteBerkasFile($id_pembelajaran_mapel, $field, $target_semester = null)
     {
-        $existing = $this->getPerangkatByMapel($id_pembelajaran_mapel);
+        if (!empty($target_semester)) {
+            $existing = $this->getPerangkatByMapelSemester($id_pembelajaran_mapel, $target_semester);
+        } else {
+            $existing = $this->getPerangkatByMapel($id_pembelajaran_mapel);
+        }
         if (!$existing) {
             return false;
         }
@@ -2046,5 +2181,585 @@ class Perangkat_pembelajaran_model extends MY_Model
             'master_days' => $master_days,
             'actual_day'  => $actual_day
         ];
+    }
+
+    /**
+     * Generate HTML Cover Page (Sampul Dokumen Formal) untuk Perangkat Pembelajaran & Modul Ajar
+     * ponytail: Word HTML table-based cover with hard page-break. Upgrade to full OpenXML zip if custom vector headers needed.
+     *
+     * @param object $item Data pembelajaran_mapel
+     * @param string $doc_title Judul dokumen (Prota, Promes, dll)
+     * @param string $layout 'portrait' | 'landscape'
+     * @return string HTML cover page
+     */
+    /**
+     * Dapatkan Fase Kurikulum Merdeka berdasarkan jenjang / tingkat kelas.
+     *
+     * @param object $item
+     * @return string
+     */
+    public function getFaseKurikulumMerdeka($item)
+    {
+        $tingkat_angka = !empty($item->tingkat_angka) ? (int)$item->tingkat_angka : (int)preg_replace('/[^0-9]/', '', $item->nama_tingkat ?? '');
+        $nama_tingkat = strtoupper($item->nama_tingkat ?? '');
+        $nama_lembaga = strtoupper($item->nama_lembaga ?? '');
+
+        if ($tingkat_angka >= 11 && $tingkat_angka <= 12) {
+            return 'Fase F';
+        } elseif ($tingkat_angka == 10) {
+            return 'Fase E';
+        } elseif ($tingkat_angka >= 7 && $tingkat_angka <= 9) {
+            return 'Fase D';
+        } elseif ($tingkat_angka >= 5 && $tingkat_angka <= 6) {
+            return 'Fase C';
+        } elseif ($tingkat_angka >= 3 && $tingkat_angka <= 4) {
+            return 'Fase B';
+        } elseif ($tingkat_angka >= 1 && $tingkat_angka <= 2) {
+            return 'Fase A';
+        } elseif ($tingkat_angka == 0 && (strpos($nama_tingkat, 'TK') !== false || strpos($nama_tingkat, 'PAUD') !== false || strpos($nama_lembaga, 'TK') !== false || strpos($nama_lembaga, 'PAUD') !== false)) {
+            return 'Fase Fondasi';
+        }
+
+        // Fallback berdasarkan jenjang lembaga
+        if (strpos($nama_lembaga, 'SMA') !== false || strpos($nama_lembaga, 'SMK') !== false || strpos($nama_lembaga, 'MA') !== false) {
+            return 'Fase E';
+        } elseif (strpos($nama_lembaga, 'SMP') !== false || strpos($nama_lembaga, 'MTS') !== false) {
+            return 'Fase D';
+        } elseif (strpos($nama_lembaga, 'SD') !== false || strpos($nama_lembaga, 'MI') !== false) {
+            return 'Fase A';
+        } elseif (strpos($nama_lembaga, 'PAUD') !== false || strpos($nama_lembaga, 'TK') !== false) {
+            return 'Fase Fondasi';
+        }
+
+        return 'Fase D';
+    }
+
+    public function generateCoverHtml($item, $doc_title = 'Perangkat Pembelajaran', $layout = 'portrait', $field = '')
+    {
+        if (empty($item)) {
+            return '';
+        }
+
+        $nama_lembaga = !empty($item->nama_lembaga) ? strtoupper($item->nama_lembaga) : 'SATUAN PENDIDIKAN';
+        $alamat_lembaga = !empty($item->alamat) ? $item->alamat : '';
+        if (!empty($item->kabupaten) && strpos(strtolower($alamat_lembaga), strtolower($item->kabupaten)) === false) {
+            $alamat_lembaga .= ($alamat_lembaga ? ', ' : '') . $item->kabupaten;
+        }
+
+        $subject = !empty($item->nama_mapel) ? $item->nama_mapel : 'Mata Pelajaran';
+        $tingkat = !empty($item->nama_tingkat) ? $item->nama_tingkat : '';
+        $semester = !empty($item->semester) ? $item->semester : 'Ganjil';
+        $tahun_pelajaran = !empty($item->tahun_pelajaran) ? $item->tahun_pelajaran : date('Y') . '/' . (date('Y') + 1);
+        $kurikulum = !empty($item->kurikulum) ? $item->kurikulum : 'Kurikulum Merdeka';
+
+        // Fase deteksi otomatis
+        $fase = $this->getFaseKurikulumMerdeka($item);
+
+        $target_kelas = $tingkat ? ('Kelas ' . $tingkat) : '';
+        if ($fase) {
+            $target_kelas = $target_kelas ? ($fase . ' / ' . $target_kelas) : $fase;
+        }
+
+        // Format nama guru dan gelar
+        $gelar_depan = (!empty($item->gelar_depan) && $item->gelar_depan !== '0') ? trim($item->gelar_depan) . ' ' : '';
+        $gelar_belakang = (!empty($item->gelar_belakang) && $item->gelar_belakang !== '0') ? ', ' . trim($item->gelar_belakang) : '';
+        $nama_guru = $gelar_depan . (!empty($item->nama_ptk) ? $item->nama_ptk : 'Guru Pengampu') . $gelar_belakang;
+
+        // Nomor Identitas (NUPTK / NIY / NIP)
+        $nip_val = '';
+        if (!empty($item->nuptk) && $item->nuptk !== '0') {
+            $nip_val = 'NUPTK. ' . $item->nuptk;
+        } elseif (!empty($item->niy) && $item->niy !== '0') {
+            $nip_val = 'NIY. ' . $item->niy;
+        } elseif (!empty($item->nip) && $item->nip !== '0') {
+            $nip_val = 'NIP. ' . $item->nip;
+        }
+
+        // Resolusi Logo Lembaga
+        $logo_src = '';
+        $candidate_logos = [];
+        if (!empty($item->logo)) {
+            $candidate_logos[] = FCPATH . 'uploads/lembaga/' . $item->logo;
+            $candidate_logos[] = FCPATH . 'uploads/logo_lembaga/' . $item->logo;
+        }
+        $candidate_logos[] = FCPATH . 'uploads/logo_lembaga/logo_smp.png';
+        $candidate_logos[] = FCPATH . 'uploads/logo_lembaga/logo_sma.png';
+        $candidate_logos[] = FCPATH . 'assets/logo_smp.png';
+        $candidate_logos[] = FCPATH . 'assets/images/logo-icon.png';
+
+        foreach ($candidate_logos as $cand_path) {
+            if (is_file($cand_path) && filesize($cand_path) > 0 && filesize($cand_path) < 1500000) {
+                $ext = strtolower(pathinfo($cand_path, PATHINFO_EXTENSION));
+                $mime = ($ext === 'jpg' || $ext === 'jpeg') ? 'image/jpeg' : 'image/png';
+                $logo_src = 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($cand_path));
+                break;
+            }
+        }
+
+        $is_prota = ($field === 'file_prota' || stripos($doc_title, 'prota') !== false || stripos($doc_title, 'program tahunan') !== false);
+        $prota_bg_path = FCPATH . 'assets/images/cover_prota.png';
+        if ($is_prota && is_file($prota_bg_path) && filesize($prota_bg_path) > 0) {
+            $prota_bg_b64 = 'data:image/png;base64,' . base64_encode(file_get_contents($prota_bg_path));
+
+            // Konversi angka tingkat ke Romawi
+            $roman_map = [
+                1 => 'I', 2 => 'II', 3 => 'III', 4 => 'IV', 5 => 'V', 6 => 'VI',
+                7 => 'VII', 8 => 'VIII', 9 => 'IX', 10 => 'X', 11 => 'XI', 12 => 'XII'
+            ];
+            $tingkat_romawi = $roman_map[$tingkat_angka] ?? strtoupper((string)$tingkat);
+            if (empty($tingkat_romawi)) {
+                $tingkat_romawi = 'VII';
+            }
+
+            $html = '<div class="cover-wrapper cover-prota-wrapper" style="page-break-after: always; mso-break-type: section-break; margin: 0; padding: 0;">'
+                  . '<!--[if gte vml 1]>'
+                  . '<v:rect id="prota_cover_bg" style="position:absolute;left:0;top:0;width:210mm;height:297mm;z-index:-1" stroked="f">'
+                  . '<v:imagedata src="' . $prota_bg_b64 . '" />'
+                  . '</v:rect>'
+                  . '<![endif]-->'
+                  . '<div class="cover-prota-container" style="width: 100%; max-width: 794px; min-height: 1060px; margin: 0 auto; box-sizing: border-box; background: #ffffff url(\'' . $prota_bg_b64 . '\') no-repeat center top; background-size: 100% 100%; font-family: \'Lexend\', \'Segoe UI\', Arial, sans-serif; position: relative;">'
+                  . '<table style="width: 100%; height: 1040px; border-collapse: collapse; border: none; margin: 0; padding: 0;">'
+                  . '<tr><td style="height: 170px; border: none;">&nbsp;</td></tr>'
+                  . '<tr><td style="vertical-align: top; padding-left: 55px; border: none;">'
+                  . '<h1 style="font-family: \'Lexend\', \'Arial Black\', Arial, sans-serif; font-size: 32pt; font-weight: 900; color: #10403b; margin: 0; line-height: 1.1; text-transform: uppercase; letter-spacing: 0.5px;">PROGRAM TAHUNAN</h1>'
+                  . '<h2 style="font-family: \'Lexend\', \'Arial Black\', Arial, sans-serif; font-size: 30pt; font-weight: 900; color: #10403b; margin: 4px 0 0 0; line-height: 1.1;">(PROTA)</h2>'
+                  . '<h3 style="font-family: \'Lexend\', \'Arial Black\', Arial, sans-serif; font-size: 24pt; font-weight: 900; color: #10403b; margin: 18px 0 0 0; line-height: 1.2; text-transform: uppercase;">' . html_escape(strtoupper($subject)) . ' KELAS ' . html_escape($tingkat_romawi) . '</h3>'
+                  . '<p style="font-family: Arial, sans-serif; font-size: 14pt; font-weight: bold; color: #22736b; margin: 14px 0 0 0; letter-spacing: 0.5px;">TAHUN PELAJARAN ' . html_escape($tahun_pelajaran) . '</p>'
+                  . '</td></tr>'
+                  . '<tr><td style="height: 330px; border: none;">&nbsp;</td></tr>'
+                  . '<tr><td style="vertical-align: bottom; text-align: right; padding-right: 45px; padding-bottom: 75px; border: none;">'
+                  . '<div style="display: inline-block; text-align: right; background-color: #10403b; padding: 12px 22px; border-radius: 6px;">'
+                  . '<p style="font-family: Arial, sans-serif; font-size: 18pt; font-weight: bold; color: #ffffff; margin: 0; line-height: 1.2; text-transform: uppercase;">' . html_escape($nama_guru) . '</p>'
+                  . ($nip_val ? '<p style="font-family: Arial, sans-serif; font-size: 13pt; color: #ffffff; margin: 4px 0 0 0; font-weight: 500;">' . html_escape($nip_val) . '</p>' : '')
+                  . '</div>'
+                  . '</td></tr>'
+                  . '</table>'
+                  . '</div>'
+                  . '</div>'
+                  . '<br clear="all" style="page-break-before: always; mso-break-type: section-break;" />';
+
+            return $html;
+        }
+
+        $is_landscape = ($layout === 'landscape');
+        $padding_tb = $is_landscape ? '20px' : '35px';
+        $table_width = $is_landscape ? '96%' : '100%';
+        $min_height = $is_landscape ? '520px' : '780px';
+        $spacer_mid = $is_landscape ? '20px' : '40px';
+
+        $logo_html = '';
+        if ($logo_src) {
+            $logo_html = '<img src="' . $logo_src . '" alt="Logo Satuan Pendidikan" style="width: 105px; height: 105px; object-fit: contain; margin: 0 auto; display: block;" />';
+        } else {
+            $logo_html = '<div style="font-size: 38pt; line-height: 1; color: #1f4e78; margin: 0 auto;">&#127891;</div>';
+        }
+
+        $nip_html = $nip_val ? '<p style="font-size: 10pt; margin: 3px 0 0 0; color: #444444; font-weight: 500;">' . html_escape($nip_val) . '</p>' : '';
+        $alamat_html = $alamat_lembaga ? '<p style="font-size: 9pt; margin: 4px 0 0 0; color: #555555; line-height: 1.4;">' . html_escape($alamat_lembaga) . '</p>' : '';
+
+        $html = '<div class="cover-wrapper" style="page-break-after: always; mso-break-type: section-break;">'
+              . '<table style="width: ' . $table_width . '; min-height: ' . $min_height . '; border: 3px double #1f4e78; border-collapse: separate; padding: ' . $padding_tb . ' 20px; font-family: \'Calibri\', Arial, sans-serif; text-align: center; margin: 0 auto; background-color: #ffffff;">'
+              . '<tr><td style="border: none; padding: 10px 10px 5px 10px;">'
+              . '<p style="font-size: 12pt; font-weight: bold; margin: 0; color: #1f4e78; letter-spacing: 1.5px;">PERANGKAT PEMBELAJARAN</p>'
+              . '<p style="font-size: 10pt; font-weight: bold; margin: 3px 0 0 0; color: #555555; letter-spacing: 1px;">' . html_escape(strtoupper($kurikulum)) . '</p>'
+              . '<div style="width: 70px; height: 3px; background-color: #1f4e78; margin: 10px auto;"></div>'
+              . '<h1 style="font-size: 18pt; font-weight: bold; margin: 12px 0 6px 0; color: #111111; text-transform: uppercase; line-height: 1.3;">' . html_escape($doc_title) . '</h1>'
+              . '<h2 style="font-size: 13pt; font-weight: bold; margin: 0; color: #2e74b5; text-transform: uppercase; letter-spacing: 0.5px;">' . html_escape($subject) . '</h2>'
+              . '</td></tr>'
+              . '<tr><td style="border: none; padding: ' . $spacer_mid . ' 10px;">'
+              . $logo_html
+              . '</td></tr>'
+              . '<tr><td style="border: none; padding: 5px 10px;">'
+              . '<table style="width: 360px; margin: 0 auto; border-collapse: collapse; font-size: 10.5pt; border: none;">'
+              . '<tr><td style="width: 125px; text-align: right; font-weight: bold; padding: 4px 6px; border: none; color: #333;">FASE / KELAS</td><td style="width: 12px; text-align: center; font-weight: bold; border: none; color: #333;">:</td><td style="text-align: left; padding: 4px 6px; border: none; color: #111; font-weight: 600;">' . html_escape($target_kelas) . '</td></tr>'
+              . (!$is_prota ? ('<tr><td style="text-align: right; font-weight: bold; padding: 4px 6px; border: none; color: #333;">SEMESTER</td><td style="text-align: center; font-weight: bold; border: none; color: #333;">:</td><td style="text-align: left; padding: 4px 6px; border: none; color: #111;">' . html_escape(strtoupper($semester)) . '</td></tr>') : '')
+              . '<tr><td style="text-align: right; font-weight: bold; padding: 4px 6px; border: none; color: #333;">TAHUN AJARAN</td><td style="text-align: center; font-weight: bold; border: none; color: #333;">:</td><td style="text-align: left; padding: 4px 6px; border: none; color: #111;">' . html_escape($tahun_pelajaran) . '</td></tr>'
+              . '</table>'
+              . '</td></tr>'
+              . '<tr><td style="border: none; padding: ' . $spacer_mid . ' 10px 15px 10px;">'
+              . '<p style="font-size: 9.5pt; color: #555555; margin: 0 0 4px 0; text-transform: uppercase; letter-spacing: 0.5px;">Disusun Oleh:</p>'
+              . '<p style="font-size: 11.5pt; font-weight: bold; margin: 0; color: #111111; text-decoration: underline;">' . html_escape($nama_guru) . '</p>'
+              . $nip_html
+              . '</td></tr>'
+              . '<tr><td style="border: none; padding: 15px 10px 10px 10px;">'
+              . '<p style="font-size: 11.5pt; font-weight: bold; margin: 0; color: #1f4e78; text-transform: uppercase; letter-spacing: 0.8px;">' . html_escape($nama_lembaga) . '</p>'
+              . $alamat_html
+              . '</td></tr>'
+              . '</table>'
+              . '</div>'
+              . '<br clear="all" style="page-break-before: always; mso-break-type: section-break;" />';
+
+        return $html;
+    }
+
+    /**
+     * Generate berkas Prota (.docx) berbasis template Google Docs resmi.
+     * Mengkloning template DOCX Google Docs (mempertahankan background drawing, font Lexend, dan layout asli),
+     * mengganti placeholder identitas cover, lalu menambahkan isi Prota ke halaman 2.
+     *
+     * ponytail: Konversi HTML AI ke WordML menangani h1-h4, p, table, ul, ol, strong, u, em, br; upgrade ke PHPWord jika butuh nesting kompleks.
+     *
+     * @param object $item Data pembelajaran mapel
+     * @param string $html_content Konten HTML Prota dari AI
+     * @param string $output_docx_path Lokasi berkas DOCX keluaran
+     * @return bool
+     */
+    public function generateProtaDocx($item, $html_content, $output_docx_path, $field = 'file_prota')
+    {
+        $template_path = FCPATH . 'assets/templates/prota_cover_template.docx';
+
+        // Unduh template otomatis dari Google Docs resmi jika belum tersedia di server
+        if (!file_exists($template_path)) {
+            $tpl_dir = dirname($template_path);
+            if (!is_dir($tpl_dir)) {
+                @mkdir($tpl_dir, 0755, true);
+            }
+            $export_url = 'https://docs.google.com/document/d/1KuBLdGhCJKQzkWeZqpBvoVsCzfssaU6jGYKDTyMpSVc/export?format=docx';
+            $ch = curl_init($export_url);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 30);
+            $tpl_data = curl_exec($ch);
+            $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+
+            if ($http_code === 200 && !empty($tpl_data) && strlen($tpl_data) > 5000) {
+                @file_put_contents($template_path, $tpl_data);
+            } else {
+                return false;
+            }
+        }
+
+        if (!class_exists('ZipArchive')) {
+            return false;
+        }
+
+        $zip = new ZipArchive();
+        if ($zip->open($template_path) !== true) {
+            return false;
+        }
+
+        $doc_xml = $zip->getFromName('word/document.xml');
+        $zip->close();
+
+        if (empty($doc_xml)) {
+            return false;
+        }
+
+        // 1. Identifikasi variabel identitas cover
+        $subject = strtoupper(trim($item->nama_mapel));
+        $tingkat_angka = !empty($item->tingkat_angka) ? (int)$item->tingkat_angka : (int)preg_replace('/[^0-9]/', '', $item->nama_tingkat);
+        $romawi_map = [7 => 'VII', 8 => 'VIII', 9 => 'IX', 10 => 'X', 11 => 'XI', 12 => 'XII'];
+        $tingkat_romawi = isset($romawi_map[$tingkat_angka]) ? $romawi_map[$tingkat_angka] : strtoupper($item->nama_tingkat);
+
+        $fase = $this->getFaseKurikulumMerdeka($item);
+        if ($tingkat_angka > 0) {
+            $cover_fase_kelas = htmlspecialchars(strtoupper($fase) . ' - KELAS ' . $tingkat_romawi, ENT_XML1, 'UTF-8');
+        } else {
+            $cover_fase_kelas = htmlspecialchars(strtoupper($fase), ENT_XML1, 'UTF-8');
+        }
+
+        $nama_guru = trim(($item->gelar_depan ? $item->gelar_depan . ' ' : '') . $item->nama_ptk . ($item->gelar_belakang ? ', ' . $item->gelar_belakang : ''));
+        $nama_guru = strtoupper($nama_guru);
+
+        $nip_val = !empty($item->nip) ? 'NIP. ' . $item->nip : (!empty($item->niy) ? 'NIY. ' . $item->niy : (!empty($item->nuptk) ? 'NUPTK. ' . $item->nuptk : ''));
+
+        $tahun_pelajaran = !empty($item->tahun_pelajaran) ? $item->tahun_pelajaran : date('Y') . '/' . (date('Y') + 1);
+
+        $cover_mapel = htmlspecialchars($subject, ENT_XML1, 'UTF-8');
+        $cover_tahun = htmlspecialchars('TAHUN PELAJARAN ' . $tahun_pelajaran, ENT_XML1, 'UTF-8');
+        $cover_guru = htmlspecialchars($nama_guru, ENT_XML1, 'UTF-8');
+        $cover_nip = htmlspecialchars($nip_val, ENT_XML1, 'UTF-8');
+
+        // Ganti teks placeholder pada XML template cover
+        // Mendukung template dengan baris FASE terpisah maupun template lama gabungan
+        if (stripos($doc_xml, 'FASE') !== false) {
+            $doc_xml = preg_replace('/>\s*INFORMATIKA\s*</u', '>' . $cover_mapel . ' <', $doc_xml, 1);
+            $doc_xml = preg_replace('/>\s*FASE\s+[^\<]+</u', '>' . $cover_fase_kelas . '<', $doc_xml, 1);
+        } else {
+            $doc_xml = preg_replace('/INFORMATIKA\s+KELAS\s+[^\<]+/u', $cover_mapel . ' KELAS ' . $tingkat_romawi, $doc_xml, 1);
+        }
+        $doc_xml = preg_replace('/TAHUN\s+PELAJARAN\s+[0-9\/]+/u', $cover_tahun, $doc_xml, 1);
+        $doc_xml = preg_replace('/INI\s+UNTUK\s+NAMA\s+GURU/u', $cover_guru, $doc_xml, 1);
+        $doc_xml = preg_replace('/(?:NIY|NIP|NUPTK)\s*\.\s*[0-9]+/u', $cover_nip ?: '', $doc_xml, 1);
+
+        // 2. Konversi isi dokumen (HTML) menjadi OpenXML WordML
+        if ($field === 'file_cp_atp') {
+            $doc_xml = preg_replace('/PROGRAM\s+TAHUNAN/u', 'CP, ATP & ALOKASI WAKTU TERPADU', $doc_xml, 1);
+            $doc_xml = preg_replace('/\(PROTA\)/u', '', $doc_xml, 1);
+        }
+        $page2_wordml = '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' . $this->convertHtmlToWordML($html_content);
+
+        // 3. Sisipkan konten halaman 2 sebelum penutup section body (<w:sectPr)
+        $sect_pos = strrpos($doc_xml, '<w:sectPr');
+        if ($sect_pos !== false) {
+            $doc_xml = substr($doc_xml, 0, $sect_pos) . $page2_wordml . substr($doc_xml, $sect_pos);
+        } else {
+            $doc_xml = str_replace('</w:body>', $page2_wordml . '</w:body>', $doc_xml);
+        }
+
+        // 4. Tulis hasil ke berkas output DOCX
+        if (!@copy($template_path, $output_docx_path)) {
+            return false;
+        }
+
+        $out_zip = new ZipArchive();
+        if ($out_zip->open($output_docx_path) !== true) {
+            return false;
+        }
+        $out_zip->addFromString('word/document.xml', $doc_xml);
+        $out_zip->close();
+
+        return file_exists($output_docx_path) && filesize($output_docx_path) > 1000;
+    }
+
+    /**
+     * Konversi potongan HTML sederhana ke OpenXML WordprocessingML.
+     *
+     * @param string $html
+     * @return string
+     */
+    public function convertHtmlToWordML($html)
+    {
+        if (empty(trim($html))) return '';
+
+        $dom = new DOMDocument();
+        libxml_use_internal_errors(true);
+        $dom->loadHTML('<?xml encoding="utf-8" ?><div>' . $html . '</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+        libxml_clear_errors();
+
+        $xml = '';
+        $container = $dom->getElementsByTagName('div')->item(0);
+        if (!$container) return '';
+
+        foreach ($container->childNodes as $node) {
+            $xml .= $this->renderWordMLNode($node);
+        }
+        return $xml;
+    }
+
+    /**
+     * Render sebuah DOMNode HTML ke string OpenXML WordprocessingML.
+     */
+    private function renderWordMLNode($node)
+    {
+        if ($node->nodeType === XML_TEXT_NODE) {
+            $text = trim($node->textContent);
+            if ($text === '') return '';
+            return '<w:p><w:pPr><w:spacing w:after="100"/></w:pPr><w:r><w:t xml:space="preserve">' . htmlspecialchars($text, ENT_XML1, 'UTF-8') . '</w:t></w:r></w:p>';
+        }
+
+        $tag = strtolower($node->nodeName);
+
+        if (in_array($tag, ['h1', 'h2', 'h3', 'h4'])) {
+            $align = 'center';
+            $sz = '28';
+            $color = '10403B';
+            if ($tag === 'h1') { $sz = '32'; }
+            elseif ($tag === 'h2') { $sz = '28'; }
+            elseif ($tag === 'h3') { $sz = '24'; $color = '22736B'; $align = 'left'; }
+            elseif ($tag === 'h4') { $sz = '22'; $color = '333333'; $align = 'left'; }
+
+            $style = $node->hasAttributes() && $node->getAttribute('style') ? $node->getAttribute('style') : '';
+            if (strpos($style, 'text-align: left') !== false) $align = 'left';
+            if (strpos($style, 'text-align: center') !== false) $align = 'center';
+            if (strpos($style, 'text-align: right') !== false) $align = 'right';
+
+            $runs = $this->renderInlineToWordML($node, ['b' => true, 'sz' => $sz, 'color' => $color]);
+            return '<w:p><w:pPr><w:jc w:val="' . $align . '"/><w:spacing w:before="200" w:after="120"/></w:pPr>' . $runs . '</w:p>';
+        }
+
+        if (in_array($tag, ['p', 'div'])) {
+            $align = 'left';
+            $style = $node->hasAttributes() && $node->getAttribute('style') ? $node->getAttribute('style') : '';
+            if (strpos($style, 'text-align:center') !== false || strpos($style, 'text-align: center') !== false) $align = 'center';
+            elseif (strpos($style, 'text-align:right') !== false || strpos($style, 'text-align: right') !== false) $align = 'right';
+            elseif (strpos($style, 'text-align:justify') !== false || strpos($style, 'text-align: justify') !== false) $align = 'both';
+
+            $runs = $this->renderInlineToWordML($node, ['sz' => '22', 'color' => '222222']);
+            if (empty(trim($runs))) return '';
+            return '<w:p><w:pPr><w:jc w:val="' . $align . '"/><w:spacing w:after="100" w:line="240" w:lineRule="auto"/></w:pPr>' . $runs . '</w:p>';
+        }
+
+        if ($tag === 'table') {
+            $style = $node->hasAttributes() && $node->getAttribute('style') ? $node->getAttribute('style') : '';
+            $borderAttr = $node->hasAttributes() && $node->getAttribute('border') ? $node->getAttribute('border') : '';
+            $hasBorders = ($borderAttr !== '0' && strpos($style, 'border: none') === false && strpos($style, 'border:none') === false);
+
+            $tblPr = '<w:tblPr><w:tblW w:w="5000" w:type="pct"/>';
+            if ($hasBorders) {
+                $tblPr .= '<w:tblBorders>'
+                        . '<w:top w:val="single" w:sz="4" w:space="0" w:color="A6A6A6"/>'
+                        . '<w:left w:val="single" w:sz="4" w:space="0" w:color="A6A6A6"/>'
+                        . '<w:bottom w:val="single" w:sz="4" w:space="0" w:color="A6A6A6"/>'
+                        . '<w:right w:val="single" w:sz="4" w:space="0" w:color="A6A6A6"/>'
+                        . '<w:insideH w:val="single" w:sz="4" w:space="0" w:color="CCCCCC"/>'
+                        . '<w:insideV w:val="single" w:sz="4" w:space="0" w:color="CCCCCC"/>'
+                        . '</w:tblBorders>';
+            } else {
+                $tblPr .= '<w:tblBorders>'
+                        . '<w:top w:val="none"/><w:left w:val="none"/><w:bottom w:val="none"/><w:right w:val="none"/>'
+                        . '<w:insideH w:val="none"/><w:insideV w:val="none"/>'
+                        . '</w:tblBorders>';
+            }
+            $tblPr .= '</w:tblPr>';
+
+            $rowsXml = '';
+            foreach ($node->getElementsByTagName('tr') as $tr) {
+                $rowsXml .= '<w:tr>';
+                $rowCells = [];
+                foreach ($tr->childNodes as $child) {
+                    if ($child->nodeType === XML_ELEMENT_NODE) {
+                        $n = strtolower($child->nodeName);
+                        if ($n === 'td' || $n === 'th') {
+                            $rowCells[] = $child;
+                        }
+                    }
+                }
+                $numCols = count($rowCells);
+                $isIdentitasRow = ($numCols === 3 && trim($rowCells[1]->textContent) === ':');
+                $isTandaTanganRow = ($numCols === 2 && !$hasBorders);
+
+                foreach ($rowCells as $cellIdx => $cell) {
+                    $cTag = strtolower($cell->nodeName);
+                    $cStyle = $cell->hasAttributes() && $cell->getAttribute('style') ? $cell->getAttribute('style') : '';
+                    $isTh = ($cTag === 'th');
+
+                    // Deteksi lebar kolom (pct)
+                    $widthPct = 0;
+                    if ($cell->hasAttributes() && $cell->getAttribute('width')) {
+                        $wAttr = trim($cell->getAttribute('width'));
+                        if (strpos($wAttr, '%') !== false) {
+                            $widthPct = (float)str_replace('%', '', $wAttr);
+                        }
+                    }
+                    if (!$widthPct && preg_match('/width\s*:\s*(\d+(?:\.\d+)?)\s*%/i', $cStyle, $wMatch)) {
+                        $widthPct = (float)$wMatch[1];
+                    }
+
+                    // Penyesuaian khusus identitas (kolom titik dua sangat ramping agar isi konten tidak mepet)
+                    if ($isIdentitasRow) {
+                        if ($cellIdx === 0 && (!$widthPct || $widthPct > 30)) $widthPct = 25;
+                        elseif ($cellIdx === 1) $widthPct = 1; // Ramping sekali (1%)
+                        elseif ($cellIdx === 2 && (!$widthPct || $widthPct < 60)) $widthPct = 74;
+                    } elseif ($isTandaTanganRow) {
+                        // Penyesuaian tanda tangan: kepala sekolah diperlebar (60%), guru (40%)
+                        if ($cellIdx === 0 && (!$widthPct || $widthPct < 55)) $widthPct = 60;
+                        elseif ($cellIdx === 1 && (!$widthPct || $widthPct > 45)) $widthPct = 40;
+                    } elseif ($numCols === 5) {
+                        // Tabel Distribusi Alokasi Waktu: Kolom No diperkecil (3%), Elemen diperbesar (30%), CP diperbesar (50%), Alokasi (9%), Semester (8%)
+                        $default5 = [0 => 3, 1 => 30, 2 => 50, 3 => 9, 4 => 8];
+                        if (isset($default5[$cellIdx])) {
+                            if (!$widthPct || ($cellIdx === 0 && $widthPct > 4) || ($cellIdx === 1 && $widthPct < 30) || ($cellIdx === 2 && $widthPct < 50)) {
+                                $widthPct = $default5[$cellIdx];
+                            }
+                        }
+                    }
+
+                    // Dukungan colspan (gridSpan)
+                    $colspanVal = 1;
+                    if ($cell->hasAttributes() && $cell->getAttribute('colspan')) {
+                        $colspanVal = (int)$cell->getAttribute('colspan');
+                    }
+
+                    $tcPr = '<w:tcPr>';
+                    if ($colspanVal > 1) {
+                        $tcPr .= '<w:gridSpan w:val="' . $colspanVal . '"/>';
+                        if ($colspanVal >= 5) {
+                            $widthPct = 100;
+                        } elseif ($colspanVal === 3 && $numCols <= 3) {
+                            $widthPct = 83; // 3% + 30% + 50%
+                        }
+                    }
+
+                    if ($widthPct > 0) {
+                        $tcWVal = (int)round($widthPct * 50); // 100% = 5000 pct
+                        $tcPr .= '<w:tcW w:w="' . $tcWVal . '" w:type="pct"/>';
+                    }
+
+                    // Hapus padding/margin horizontal kolom titik dua agar sangat rapat & ramping
+                    if ($isIdentitasRow && $cellIdx === 1) {
+                        $tcPr .= '<w:tcMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tcMar>';
+                    }
+                    if ($isTh || strpos($cStyle, 'background') !== false) {
+                        $tcPr .= '<w:shd w:val="clear" w:color="auto" w:fill="F2F4F7"/>';
+                    }
+                    if (!$hasBorders || strpos($cStyle, 'border: none') !== false || strpos($cStyle, 'border:none') !== false) {
+                        $tcPr .= '<w:tcBorders><w:top w:val="none"/><w:left w:val="none"/><w:bottom w:val="none"/><w:right w:val="none"/></w:tcBorders>';
+                    }
+                    $tcPr .= '<w:vAlign w:val="top"/>';
+                    $tcPr .= '</w:tcPr>';
+
+                    $align = $isTh ? 'center' : 'left';
+                    if (strpos($cStyle, 'text-align:center') !== false || strpos($cStyle, 'text-align: center') !== false) $align = 'center';
+                    elseif (strpos($cStyle, 'text-align:right') !== false || strpos($cStyle, 'text-align: right') !== false) $align = 'right';
+
+                    $runs = $this->renderInlineToWordML($cell, ['b' => $isTh, 'sz' => ($isTh ? '20' : '19')]);
+                    if (empty(trim($runs))) {
+                        $runs = '<w:r><w:t></w:t></w:r>';
+                    }
+
+                    $pXml = '<w:p><w:pPr><w:jc w:val="' . $align . '"/><w:spacing w:after="40" w:line="240" w:lineRule="auto"/></w:pPr>' . $runs . '</w:p>';
+                    $rowsXml .= '<w:tc>' . $tcPr . $pXml . '</w:tc>';
+                }
+                $rowsXml .= '</w:tr>';
+            }
+
+            return '<w:tbl>' . $tblPr . $rowsXml . '</w:tbl><w:p><w:pPr><w:spacing w:after="120"/></w:pPr></w:p>';
+        }
+
+        if (in_array($tag, ['ul', 'ol'])) {
+            $xml = '';
+            $num = 1;
+            foreach ($node->childNodes as $li) {
+                if ($li->nodeType !== XML_ELEMENT_NODE || strtolower($li->nodeName) !== 'li') continue;
+                $bullet = ($tag === 'ol') ? ($num++ . '. ') : '• ';
+                $runs = $this->renderInlineToWordML($li, ['sz' => '22']);
+                $xml .= '<w:p><w:pPr><w:ind w:left="360"/><w:spacing w:after="60"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">' . $bullet . '</w:t></w:r>' . $runs . '</w:p>';
+            }
+            return $xml;
+        }
+
+        return '';
+    }
+
+    /**
+     * Render inline children (text, formatting tags) ke WordML runs.
+     */
+    private function renderInlineToWordML($node, $inherit = [])
+    {
+        $runs = '';
+        foreach ($node->childNodes as $child) {
+            if ($child->nodeType === XML_TEXT_NODE) {
+                $t = $child->textContent;
+                if ($t === '') continue;
+
+                $rPr = '<w:rPr>';
+                if (!empty($inherit['b'])) $rPr .= '<w:b/>';
+                if (!empty($inherit['i'])) $rPr .= '<w:i/>';
+                if (!empty($inherit['u'])) $rPr .= '<w:u w:val="single"/>';
+                if (!empty($inherit['sz'])) $rPr .= '<w:sz w:val="' . $inherit['sz'] . '"/>';
+                if (!empty($inherit['color'])) $rPr .= '<w:color w:val="' . $inherit['color'] . '"/>';
+                $rPr .= '</w:rPr>';
+
+                $runs .= '<w:r>' . $rPr . '<w:t xml:space="preserve">' . htmlspecialchars($t, ENT_XML1, 'UTF-8') . '</w:t></w:r>';
+            } elseif ($child->nodeType === XML_ELEMENT_NODE) {
+                $cTag = strtolower($child->nodeName);
+                $newInherit = $inherit;
+
+                if ($cTag === 'br') {
+                    $runs .= '<w:r><w:br/></w:r>';
+                    continue;
+                }
+                if ($cTag === 'strong' || $cTag === 'b') $newInherit['b'] = true;
+                if ($cTag === 'em' || $cTag === 'i') $newInherit['i'] = true;
+                if ($cTag === 'u') $newInherit['u'] = true;
+
+                $runs .= $this->renderInlineToWordML($child, $newInherit);
+            }
+        }
+        return $runs;
     }
 }

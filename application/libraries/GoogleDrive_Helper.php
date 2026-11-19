@@ -420,41 +420,57 @@ class GoogleDrive_Helper
             $metadata['parents'] = [$folderId];
         }
 
-        $boundary = 'foo_bar_boundary';
-        $delimiter = "\r\n--" . $boundary . "\r\n";
-        $closeDelimiter = "\r\n--" . $boundary . "--";
-
-        $fields = $delimiter
-            . 'Content-Type: application/json; charset=UTF-8' . "\r\n\r\n"
-            . json_encode($metadata)
-            . $delimiter
-            . 'Content-Type: ' . $mimeType . "\r\n\r\n"
-            . file_get_contents($filepath)
-            . $closeDelimiter;
-
-        $ch = curl_init('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true');
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_POST, true);
-        curl_setopt($ch, CURLOPT_POSTFIELDS, $fields);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, [
-            'Authorization: Bearer ' . $accessToken,
-            'Content-Type: multipart/related; boundary=' . $boundary,
-            'Content-Length: ' . strlen($fields)
-        ]);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 30);
-
-        $output = curl_exec($ch);
-        curl_close($ch);
-
-        if (!$output) {
-            return ['error' => 'Gagal terhubung ke Google Drive API.'];
+        $metadataJson = json_encode($metadata, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $fileBytes = is_readable($filepath) ? file_get_contents($filepath) : false;
+        if ($metadataJson === false || $fileBytes === false) {
+            return ['error' => 'Metadata atau file DOCX tidak valid.'];
         }
 
+        // Resumable upload: hindari multipart parser Google yang sering mengembalikan 400.
+        $endpoint = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true';
+        $ch = curl_init($endpoint);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => $metadataJson,
+            CURLOPT_HTTPHEADER => [
+                'Authorization: Bearer ' . $accessToken,
+                'Content-Type: application/json; charset=UTF-8',
+                'X-Upload-Content-Type: ' . $mimeType,
+                'X-Upload-Content-Length: ' . strlen($fileBytes)
+            ],
+            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_SSL_VERIFYHOST => false,
+            CURLOPT_TIMEOUT => 30
+        ]);
+        $sessionResponse = curl_exec($ch);
+        $sessionCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlError = curl_error($ch);
+        curl_close($ch);
+        $uploadUrl = '';
+        foreach (curl_getinfo($ch) as $key => $value) {
+            if (strtolower($key) === 'redirect_url') $uploadUrl = $value;
+        }
+        // cURL tidak expose response headers tanpa callback; ambil Location melalui header mode.
+        $ch = curl_init($endpoint);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_POST => true, CURLOPT_POSTFIELDS => $metadataJson, CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $accessToken, 'Content-Type: application/json; charset=UTF-8', 'X-Upload-Content-Type: ' . $mimeType, 'X-Upload-Content-Length: ' . strlen($fileBytes)], CURLOPT_SSL_VERIFYPEER => false, CURLOPT_SSL_VERIFYHOST => false, CURLOPT_TIMEOUT => 30]);
+        $raw = curl_exec($ch); $headerSize = curl_getinfo($ch, CURLINFO_HEADER_SIZE); $sessionCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE); $curlError = curl_error($ch); curl_close($ch);
+        $headers = substr($raw, 0, $headerSize); $sessionResponse = substr($raw, $headerSize);
+        if (!preg_match('/^Location:\s*(.+)$/mi', $headers, $match)) {
+            $detail = json_decode($sessionResponse, true); $message = $detail['error']['message'] ?? trim($sessionResponse) ?: ($curlError ?: 'Gagal membuat sesi upload Google Drive.');
+            log_message('error', 'Google Drive resumable init failed http=' . $sessionCode . ' message=' . $message);
+            return ['error' => $message, 'http_code' => $sessionCode];
+        }
+        $uploadUrl = trim($match[1]);
+        $ch = curl_init($uploadUrl);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CUSTOMREQUEST => 'PUT', CURLOPT_POSTFIELDS => $fileBytes, CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $accessToken, 'Content-Type: ' . $mimeType, 'Content-Length: ' . strlen($fileBytes), 'Content-Range: bytes 0-' . (strlen($fileBytes) - 1) . '/' . strlen($fileBytes)], CURLOPT_SSL_VERIFYPEER => false, CURLOPT_SSL_VERIFYHOST => false, CURLOPT_TIMEOUT => 60]);
+        $output = curl_exec($ch); $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE); $curlError = curl_error($ch); curl_close($ch);
+        if (!$output) return ['error' => 'Upload Google Drive gagal' . ($curlError ? ': ' . $curlError : '.'), 'http_code' => $httpCode];
         $res = json_decode($output, true);
         if (isset($res['error'])) {
-            return ['error' => $res['error']['message']];
+            $message = $res['error']['message'] ?? 'Google Drive API error';
+            log_message('error', 'Google Drive resumable upload failed http=' . $httpCode . ' body=' . substr($output, 0, 2000));
+            return ['error' => $message, 'http_code' => $httpCode];
         }
 
         // Set file permissions so anyone with the link can edit/view (and teacher account has direct editor access)
@@ -901,17 +917,25 @@ class GoogleDrive_Helper
     }
 
     /**
-     * Delete file from Google Drive
+     * Delete file from Google Drive (permanent delete, fallback to trash if 403)
      */
     public function deleteFile($fileId)
     {
+        if (empty($fileId)) return false;
+
+        // Extract ID if full Google Drive/Docs URL was passed
+        if (preg_match('/[-\w]{25,}/', $fileId, $matches)) {
+            $fileId = $matches[0];
+        }
+
         $accessToken = $this->getAccessToken();
         if (!$accessToken || !$fileId) return false;
 
+        // 1. Try permanent deletion
         $ch = curl_init("https://www.googleapis.com/drive/v3/files/{$fileId}?supportsAllDrives=true");
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'DELETE');
-        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Authorization: *** ' . $accessToken]);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Authorization: Bearer ' . $accessToken]);
         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
         curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
         curl_setopt($ch, CURLOPT_TIMEOUT, 15);
@@ -919,6 +943,30 @@ class GoogleDrive_Helper
         $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
 
-        return ($http_code === 200 || $http_code === 204);
+        if ($http_code === 200 || $http_code === 204 || $http_code === 404) {
+            return true;
+        }
+
+        // 2. Fallback: If 403 (insufficient permissions for permanent delete), move to trash
+        if ($http_code === 403) {
+            $ch = curl_init("https://www.googleapis.com/drive/v3/files/{$fileId}?supportsAllDrives=true");
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PATCH');
+            curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode(['trashed' => true]));
+            curl_setopt($ch, CURLOPT_HTTPHEADER, [
+                'Authorization: Bearer ' . $accessToken,
+                'Content-Type: application/json'
+            ]);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+            $trash_output = curl_exec($ch);
+            $trash_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+
+            return ($trash_code === 200 || $trash_code === 204);
+        }
+
+        return false;
     }
 }

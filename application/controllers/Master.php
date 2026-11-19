@@ -1094,4 +1094,106 @@ class Master extends MY_Controller
         readfile($file_path);
         exit;
     }
+
+    public function capaianPembelajaran()
+    {
+        ifPermissions('master_list');
+        $this->page_data['page']->title = 'Master Data';
+        $this->page_data['page']->titleUrl = 'master/capaianPembelajaran';
+        $this->page_data['page']->subtitle = 'Capaian Pembelajaran (CP)';
+        $this->page_data['page']->subtitleUrl = 'master/capaianPembelajaran';
+        $this->page_data['page']->icon = 'solar:book-bookmark-bold';
+
+        $filter = [];
+        $filter['kode_fase'] = $this->input->get('fase', true);
+        $filter['id_mapel'] = $this->input->get('mapel', true);
+        $filter['search'] = $this->input->get('q', true);
+
+        $this->page_data['filter'] = $filter;
+        $this->page_data['fase_list'] = $this->master_model->getFaseWithTingkat();
+        $this->page_data['mapel_list'] = $this->master_model->getMapel();
+        $this->page_data['tingkat_sekolah_list'] = $this->master_model->getTingkatSekolah();
+        $this->page_data['cp_list'] = $this->master_model->getMasterCpList($filter);
+
+        $this->load->view('master_cp/v_master_cp_list', $this->page_data);
+    }
+
+    public function faseTingkatSimpan()
+    {
+        ifPermissions('master_edit');
+        header('Content-Type: application/json');
+
+        $id_fase = $this->input->post('id_fase', true);
+        $tingkat_ids = $this->input->post('tingkat_ids', true);
+
+        if (!$id_fase) {
+            echo json_encode(['status' => 'error', 'message' => 'Fase tidak valid.']);
+            return;
+        }
+
+        if (!is_array($tingkat_ids)) {
+            $tingkat_ids = !empty($tingkat_ids) ? explode(',', $tingkat_ids) : [];
+        }
+
+        $this->master_model->updateFaseTingkat($id_fase, $tingkat_ids);
+        echo json_encode(['status' => 'success', 'message' => 'Pemetaan tingkat untuk fase berhasil disimpan.']);
+        return;
+    }
+
+    public function capaianPembelajaranDetail($id)
+    {
+        ifPermissions('master_list');
+        header('Content-Type: application/json');
+        $row = $this->master_model->getMasterCpDetail($id);
+        if (!$row) {
+            echo json_encode(['status' => 'error', 'message' => 'Data CP tidak ditemukan.']);
+            return;
+        }
+        echo json_encode(['status' => 'success', 'data' => $row]);
+        return;
+    }
+
+    public function capaianPembelajaranSimpan()
+    {
+        ifPermissions('master_edit');
+        header('Content-Type: application/json');
+
+        $id_cp = $this->input->post('id_cp', true);
+        $id_fase = (int)$this->input->post('id_fase', true);
+        $id_mapel = $this->input->post('id_mapel', true);
+        $nama_mapel = trim($this->input->post('nama_mapel', true));
+        $elemen = trim($this->input->post('elemen', true));
+        $deskripsi_cp = trim($this->input->post('deskripsi_cp', true));
+
+        if (empty($id_fase) || empty($nama_mapel) || empty($elemen) || empty($deskripsi_cp)) {
+            echo json_encode(['status' => 'error', 'message' => 'Fase, nama mapel, elemen, dan deskripsi CP wajib diisi.']);
+            return;
+        }
+
+        $fase_row = $this->db->get_where('master_fase', ['id_fase' => $id_fase])->row();
+        $kode_fase = $fase_row ? $fase_row->kode_fase : '';
+
+        $data = [
+            'id_fase' => $id_fase,
+            'kode_fase' => $kode_fase,
+            'id_mapel' => !empty($id_mapel) ? (int)$id_mapel : null,
+            'nama_mapel' => $nama_mapel,
+            'elemen' => $elemen,
+            'deskripsi_cp' => $deskripsi_cp,
+            'sumber_hukum' => 'KepKa BSKAP No. 046/H/KR/2025'
+        ];
+
+        $this->master_model->saveMasterCp($data, $id_cp);
+        echo json_encode(['status' => 'success', 'message' => 'Data Capaian Pembelajaran berhasil disimpan.']);
+        return;
+    }
+
+    public function capaianPembelajaranHapus($id)
+    {
+        ifPermissions('master_delete');
+        header('Content-Type: application/json');
+        $this->master_model->deleteMasterCp($id);
+        echo json_encode(['status' => 'success', 'message' => 'Data CP berhasil dihapus.']);
+        return;
+    }
 }

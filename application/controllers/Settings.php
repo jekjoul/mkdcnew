@@ -217,7 +217,37 @@ class Settings extends MY_Controller {
 		$this->settings_model->updateByKey('daftar_ulang_start_date', $start_date);
 		$this->settings_model->updateByKey('daftar_ulang_end_date', $end_date);
 
-		// Mode Perbaikan / Maintenance Sistem
+		$this->session->set_flashdata('alert-type', 'success');
+		$this->session->set_flashdata('alert', 'Pengaturan Fitur berhasil diperbarui.');
+
+		$this->activity_model->add("Feature Settings Updated by User: #".logged('id'));
+
+		redirect('settings/feature_settings');
+	}
+
+	/**
+	 * Halaman Pengaturan Khusus Mode Maintenance (Global & Per Fitur Sidebar)
+	 */
+	public function maintenance()
+	{
+		ifPermissions('general_settings');
+		$this->page_data['page']->subtitle = 'Mode Maintenance';
+		$this->page_data['page']->subtitleUrl = 'settings/maintenance';
+		$this->page_data['page']->submenu = 'maintenance';
+		$this->page_data['feature_list'] = get_sidebar_features_list();
+		$this->page_data['feature_maintenance'] = get_feature_maintenance_setting();
+		$this->load->view('settings/maintenance', $this->page_data);
+	}
+
+	/**
+	 * Simpan Pengaturan Mode Maintenance (Global & Batch Per Fitur)
+	 */
+	public function maintenanceUpdate()
+	{
+		ifPermissions('general_settings');
+		postAllowed();
+
+		// 1. Mode Perbaikan / Maintenance Sistem (Global)
 		if (post('maintenance_mode') !== null) {
 			$this->settings_model->updateByKey('maintenance_mode', post('maintenance_mode') == '1' ? '1' : '0');
 			$this->settings_model->updateByKey('maintenance_message', trim((string) post('maintenance_message')));
@@ -227,12 +257,65 @@ class Settings extends MY_Controller {
 			$this->settings_model->updateByKey('maintenance_until', $m_until);
 		}
 
+		// 2. Mode Pemeliharaan Per Fitur (Sidebar Menu)
+		if (post('feature_maintenance_submitted') !== null) {
+			$m_features = post('feature_maintenance');
+			$saved_features = [];
+			if (is_array($m_features)) {
+				foreach ($m_features as $k => $v) {
+					if ($v == '1' || $v === 'on') {
+						$saved_features[$k] = 1;
+					}
+				}
+			}
+			$this->settings_model->updateByKey('feature_maintenance', json_encode($saved_features));
+		}
+
 		$this->session->set_flashdata('alert-type', 'success');
-		$this->session->set_flashdata('alert', 'Pengaturan Fitur berhasil diperbarui.');
+		$this->session->set_flashdata('alert', 'Pengaturan Mode Maintenance berhasil disimpan.');
 
-		$this->activity_model->add("Feature Settings Updated by User: #".logged('id'));
+		$this->activity_model->add("Maintenance Settings Updated by User: #" . logged('id'));
 
-		redirect('settings/feature_settings');
+		redirect('settings/maintenance');
+	}
+
+	/**
+	 * AJAX endpoint toggle status pemeliharaan per fitur
+	 */
+	public function toggle_feature_maintenance()
+	{
+		ifPermissions('general_settings');
+		$feature_key = trim((string) ($this->input->post('feature_key') ?: $this->input->post('feature')));
+		$status = (int) $this->input->post('status'); // 1 = on (maintenance), 0 = off (normal)
+
+		if (empty($feature_key)) {
+			echo json_encode(['status' => 'error', 'message' => 'Kunci fitur tidak valid.']);
+			return;
+		}
+
+		$all_features = get_sidebar_features_list();
+		if (!isset($all_features[$feature_key])) {
+			echo json_encode(['status' => 'error', 'message' => 'Fitur tidak ditemukan dalam daftar menu.']);
+			return;
+		}
+
+		$current = get_feature_maintenance_setting();
+		if ($status === 1) {
+			$current[$feature_key] = 1;
+		} else {
+			unset($current[$feature_key]);
+		}
+
+		$this->settings_model->updateByKey('feature_maintenance', json_encode($current));
+		$this->activity_model->add("Pemeliharaan Fitur '{$all_features[$feature_key]['title']}' diubah menjadi " . ($status === 1 ? 'Aktif' : 'Non-Aktif') . " oleh #" . logged('id'));
+
+		echo json_encode([
+			'status'        => 'success',
+			'feature_key'   => $feature_key,
+			'feature_title' => $all_features[$feature_key]['title'],
+			'is_active'     => ($status === 1),
+			'message'       => 'Mode pemeliharaan untuk ' . $all_features[$feature_key]['title'] . ($status === 1 ? ' diaktifkan.' : ' dinonaktifkan.')
+		]);
 	}
 
 	/**

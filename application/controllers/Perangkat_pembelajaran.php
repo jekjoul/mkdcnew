@@ -98,6 +98,9 @@ class Perangkat_pembelajaran extends MY_Controller
     public function detail($id_pembelajaran_mapel)
     {
         $item = $this->perangkat_model->getPembelajaranMapel($id_pembelajaran_mapel);
+        if (is_array($item)) {
+            $item = (object) $item;
+        }
         if (!$item) {
             show_404();
         }
@@ -115,6 +118,12 @@ class Perangkat_pembelajaran extends MY_Controller
         
         $this->page_data['item'] = $item;
         $this->page_data['perangkat'] = $perangkat;
+        $this->page_data['perangkat_ganjil'] = $this->perangkat_model->getPerangkatByMapelSemester($id_pembelajaran_mapel, 'Ganjil');
+        $this->page_data['perangkat_genap'] = $this->perangkat_model->getPerangkatByMapelSemester($id_pembelajaran_mapel, 'Genap');
+        $this->page_data['fase_info'] = $this->perangkat_model->getFaseByTingkat($item->id_tingkat_sekolah);
+        log_message('error', 'CP INPUT id=626 tingkat=' . $item->id_tingkat_sekolah . ' id_mapel=' . $item->id_mapel . ' nama=[' . $item->nama_mapel . ']');
+        $this->page_data['master_cp_list'] = $this->perangkat_model->getCpListByTingkatMapel($item->id_tingkat_sekolah, $item->id_mapel, $item->nama_mapel);
+        log_message('error', 'CP OUTPUT count=' . count($this->page_data['master_cp_list']));
         $this->page_data['agenda'] = $agenda;
         $this->page_data['modul_ajar_list'] = $modul_ajar_list;
         $this->page_data['has_schedule_and_days'] = $has_schedule_and_days;
@@ -208,11 +217,12 @@ class Perangkat_pembelajaran extends MY_Controller
             }
         }
 
+        $semester_target = $this->input->post('semester_target');
         if (!empty($uploaded)) {
-            $this->perangkat_model->saveBerkas($id_pembelajaran_mapel, $uploaded);
+            $this->perangkat_model->saveBerkas($id_pembelajaran_mapel, $uploaded, $semester_target);
         }
         if (!empty($drive_ids)) {
-            $this->perangkat_model->saveDriveIds($id_pembelajaran_mapel, $drive_ids);
+            $this->perangkat_model->saveDriveIds($id_pembelajaran_mapel, $drive_ids, $semester_target);
         }
 
         $this->activity_model->add(logged('name') . ' Menyimpan Berkas Perangkat Pembelajaran untuk #' . $id_pembelajaran_mapel);
@@ -243,8 +253,14 @@ class Perangkat_pembelajaran extends MY_Controller
             show_404();
         }
 
+        $semester_target = $this->input->get('semester_target');
+        if (!empty($semester_target)) {
+            $perangkat = $this->perangkat_model->getPerangkatByMapelSemester($id_pembelajaran_mapel, $semester_target);
+        } else {
+            $perangkat = $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
+        }
+
         // Get Google Drive File ID and delete it
-        $perangkat = $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
         if ($perangkat) {
             $key_drive = $jenis . '_drive_file_id';
             if (!empty($perangkat->$key_drive)) {
@@ -253,7 +269,7 @@ class Perangkat_pembelajaran extends MY_Controller
             }
         }
 
-        $this->perangkat_model->deleteBerkasFile($id_pembelajaran_mapel, $fields[$jenis]);
+        $this->perangkat_model->deleteBerkasFile($id_pembelajaran_mapel, $fields[$jenis], $semester_target);
 
         $this->activity_model->add(logged('name') . ' Menghapus Berkas ' . $jenis . ' untuk #' . $id_pembelajaran_mapel);
         $this->session->set_flashdata('alert-type', 'success');
@@ -277,7 +293,12 @@ class Perangkat_pembelajaran extends MY_Controller
         }
 
         $field_name = $fields[$jenis];
-        $perangkat = $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
+        $semester_target = $this->input->get('semester_target');
+        if (!empty($semester_target)) {
+            $perangkat = $this->perangkat_model->getPerangkatByMapelSemester($id_pembelajaran_mapel, $semester_target);
+        } else {
+            $perangkat = $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
+        }
         if (!$perangkat || empty($perangkat->$field_name)) {
             show_404();
         }
@@ -379,6 +400,8 @@ class Perangkat_pembelajaran extends MY_Controller
         }
 
         $field = post('field');
+        log_message('error', '[AI-CPATP-TRACE] ENTER id=' . $id_pembelajaran_mapel . ' field=' . (string)$field . ' semester=' . (string)post('semester_target') . ' method=' . $this->input->method() . ' uri=' . $this->uri->uri_string());
+        log_message('error', '[AI-CPATP-TRACE] POST_KEYS=' . implode(',', array_keys($_POST)) . ' post_field=' . var_export($field, true));
         $valid_fields = [
             'file_prota' => ['name' => 'Program Tahunan (Prota)', 'ext' => 'docx', 'type' => 'word'],
             'file_cp_atp' => ['name' => 'Capaian Pembelajaran (CP) & Alur Tujuan Pembelajaran (ATP)', 'ext' => 'docx', 'type' => 'word'],
@@ -395,6 +418,7 @@ class Perangkat_pembelajaran extends MY_Controller
         ];
 
         if (!isset($valid_fields[$field])) {
+            log_message('error', '[AI-CPATP-TRACE] INVALID_FIELD field=' . var_export($field, true));
             $this->session->set_flashdata('alert-type', 'warning');
             $this->session->set_flashdata('alert', 'Jenis dokumen yang akan di-generate belum dipilih atau tidak valid. Silakan klik kembali tombol Generate via AI pada dokumen yang diinginkan.');
             redirect('perangkat_pembelajaran/detail/' . $id_pembelajaran_mapel);
@@ -402,11 +426,40 @@ class Perangkat_pembelajaran extends MY_Controller
         }
 
         // Validasi urutan berjenjang per kelompok dokumen (Tahunan & Semesteran)
-        $perangkat = $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
+        $semester_target = post('semester_target');
+        if (!empty($semester_target)) {
+            $perangkat = $this->perangkat_model->getPerangkatByMapelSemester($id_pembelajaran_mapel, $semester_target);
+        } else {
+            $perangkat = $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
+        }
         $field_info = $valid_fields[$field];
 
-        $seq_tahunan = ['file_prota', 'file_cp_atp', 'file_kktp'];
-        $seq_semesteran = ['file_promes', 'file_kisi_sts', 'file_soal_sts', 'file_kisi_sas', 'file_soal_sas', 'file_remedial'];
+        $seq_tahunan = ['file_prota', 'file_cp_atp'];
+        $seq_semesteran = ['file_promes', 'file_kktp', 'file_kisi_sts', 'file_soal_sts', 'file_kisi_sas', 'file_soal_sas', 'file_remedial'];
+
+        // Urutan global: Tahunan -> Ganjil -> Genap.
+        if (!empty($semester_target)) {
+            $tahunan = $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
+            foreach ($seq_tahunan as $required) {
+                if (!$tahunan || empty($tahunan->$required)) {
+                    $this->session->set_flashdata('alert-type', 'warning');
+                    $this->session->set_flashdata('alert', 'Selesaikan dokumen Tahunan terlebih dahulu sebelum membuat dokumen Semester.');
+                    redirect('perangkat_pembelajaran/detail/' . $id_pembelajaran_mapel);
+                    return;
+                }
+            }
+            if (strtolower($semester_target) === 'genap') {
+                $ganjil = $this->perangkat_model->getPerangkatByMapelSemester($id_pembelajaran_mapel, 'Ganjil');
+                foreach ($seq_semesteran as $required) {
+                    if (!$ganjil || empty($ganjil->$required)) {
+                        $this->session->set_flashdata('alert-type', 'warning');
+                        $this->session->set_flashdata('alert', 'Selesaikan seluruh dokumen Semester Ganjil terlebih dahulu sebelum membuat dokumen Genap.');
+                        redirect('perangkat_pembelajaran/detail/' . $id_pembelajaran_mapel);
+                        return;
+                    }
+                }
+            }
+        }
 
         $target_seq = in_array($field, $seq_tahunan) ? $seq_tahunan : (in_array($field, $seq_semesteran) ? $seq_semesteran : null);
         $current_idx = $target_seq ? array_search($field, $target_seq) : -1;
@@ -475,7 +528,7 @@ class Perangkat_pembelajaran extends MY_Controller
         // Construct context info
         $subject = $item->nama_mapel;
         $class_level = $item->nama_tingkat;
-        $semester = $item->semester;
+        $semester = !empty($semester_target) ? $semester_target : $item->semester;
         $kurikulum = isset($item->kurikulum) ? $item->kurikulum : 'Kurikulum Merdeka';
 
         $is_kisi = ($field === 'file_kisi_sts' || $field === 'file_kisi_sas');
@@ -693,20 +746,163 @@ class Perangkat_pembelajaran extends MY_Controller
                                     . "\nF. Alur Tujuan Pembelajaran"
                                     . "\nG. Contoh Urutan Pembelajaran (harus memuat tabel Program Semester yang memuat urutan per minggu, materi, kode aktivitas, dan asesmen)\n";
                 } elseif ($field === 'file_prota') {
-                    $word_layout = "landscape";
-                    $cp_instruction = "\nKHUSUS UNTUK PROGRAM TAHUNAN (PROTA), buat dokumen dengan format orientasi landscape yang memuat struktur standar Kurikulum Merdeka:"
-                                    . "\n1. Judul: PROGRAM TAHUNAN (PROTA)"
-                                    . "\n2. Identitas: Satuan Pendidikan, Mata Pelajaran, Fase/Kelas, Tahun Pelajaran"
-                                    . "\n3. Rasional & Capaian Pembelajaran Fase Terkait"
-                                    . "\n4. Tabel Distribusi Alokasi Waktu Tahunan: Kolom No, Elemen / Bab Materi Pokok, Alur Tujuan Pembelajaran (ATP), Alokasi Waktu (JP) Semester Ganjil, Alokasi Waktu (JP) Semester Genap, Keterangan"
-                                    . "\n5. Rekapitulasi Total Jam Pelajaran (JP) Efektif Tahunan & Jam Cadangan\n";
+                    $word_layout = "portrait";
+
+                    // Format Nama Guru & Identitas
+                    $guru_gd = (!empty($item->gelar_depan) && $item->gelar_depan !== '0') ? trim($item->gelar_depan) . ' ' : '';
+                    $guru_gb = (!empty($item->gelar_belakang) && $item->gelar_belakang !== '0') ? ', ' . trim($item->gelar_belakang) : '';
+                    $nama_guru = $guru_gd . (!empty($item->nama_ptk) ? $item->nama_ptk : 'Guru Pengampu') . $guru_gb;
+
+                    $id_guru = '';
+                    if (!empty($item->niy) && $item->niy !== '0') {
+                        $id_guru = 'NIY. ' . $item->niy;
+                    } elseif (!empty($item->nuptk) && $item->nuptk !== '0') {
+                        $id_guru = 'NUPTK. ' . $item->nuptk;
+                    } elseif (!empty($item->nip) && $item->nip !== '0') {
+                        $id_guru = 'NIP. ' . $item->nip;
+                    } else {
+                        $id_guru = 'NIY/NIP. -';
+                    }
+
+                    // Format Nama Kepala Sekolah & Identitas
+                    $ks_gd = (!empty($item->kepsek_gelar_depan) && $item->kepsek_gelar_depan !== '0') ? trim($item->kepsek_gelar_depan) . ' ' : '';
+                    $ks_gb = (!empty($item->kepsek_gelar_belakang) && $item->kepsek_gelar_belakang !== '0') ? ', ' . trim($item->kepsek_gelar_belakang) : '';
+                    $nama_kepsek = $ks_gd . (!empty($item->nama_kepsek) ? $item->nama_kepsek : 'Kepala Sekolah') . $ks_gb;
+
+                    $id_kepsek = '';
+                    if (!empty($item->kepsek_niy) && $item->kepsek_niy !== '0') {
+                        $id_kepsek = 'NIY. ' . $item->kepsek_niy;
+                    } elseif (!empty($item->kepsek_nuptk) && $item->kepsek_nuptk !== '0') {
+                        $id_kepsek = 'NUPTK. ' . $item->kepsek_nuptk;
+                    } elseif (!empty($item->kepsek_nip) && $item->kepsek_nip !== '0') {
+                        $id_kepsek = 'NIP. ' . $item->kepsek_nip;
+                    } else {
+                        $id_kepsek = 'NIY/NIP. -';
+                    }
+
+                    // Pemetaan Fase Kurikulum Merdeka
+                    $fase = $this->perangkat_model->getFaseKurikulumMerdeka($item);
+
+                    $kabupaten_clean = !empty($item->kabupaten) ? ucwords(strtolower(trim(str_replace(['KAB.', 'KABUPATEN', 'KOTA'], '', $item->kabupaten)))) : 'Tasikmalaya';
+                    $tahun_angkatan = explode('/', (string)$item->tahun_pelajaran)[0] ?? date('Y');
+
+                    // Ambil daftar modul ajar jika tersedia
+                    $modul_list = $this->perangkat_model->getModulAjarByMapel($id_pembelajaran_mapel);
+                    $modul_context = "";
+                    if (!empty($modul_list)) {
+                        $labels = [];
+                        foreach ($modul_list as $m) {
+                            if (!empty($m->label)) {
+                                $labels[] = trim(preg_replace('/^\d+[\.\-\)]\s*/', '', $m->label));
+                            }
+                        }
+                        if (!empty($labels)) {
+                            $modul_context = "\nACUAN BAB / MATERI POKOK TERDAFTAR DI SISTEM:\n- " . implode("\n- ", $labels) . "\n";
+                        }
+                    }
+
+                    // CP resmi harus berasal dari fase, tingkat, dan mapel dokumen ini.
+                    $cp_rows = $this->perangkat_model->getCpListByTingkatMapel(
+                        $item->id_tingkat_sekolah,
+                        $item->id_mapel,
+                        $item->nama_mapel
+                    );
+                    $cp_context = "\nACUAN CP RESMI DOKUMEN INI (WAJIB DIPAKAI, DILARANG MENGARANG CP):\n";
+                    if (!empty($cp_rows)) {
+                        foreach ($cp_rows as $cp_row) {
+                            $cp_element = trim((string)($cp_row->nama_elemen ?? $cp_row->elemen ?? ''));
+                            $cp_text = trim((string)($cp_row->deskripsi_cp ?? $cp_row->capaian_pembelajaran ?? ''));
+                            $cp_context .= '- Elemen: ' . $cp_element . ' | CP: ' . $cp_text . "\n";
+                        }
+                    } else {
+                        $cp_context .= '- CP resmi tidak ditemukan; jangan mengisi CP dengan data mapel lain.\n';
+                    }
+                    log_message('error', 'PROTA CP CONTEXT id=' . $id_pembelajaran_mapel . ' count=' . count($cp_rows));
+
+                    $prompt = "Tugas: Susun dokumen resmi PROGRAM TAHUNAN (PROTA) {$kurikulum} format HTML rapi siap pakai untuk 1 TAHUN AJARAN PENUH.\n\n"
+                            . "DATA RESMI PEMBELAJARAN:\n"
+                            . "- Satuan Pendidikan: {$item->nama_lembaga}\n"
+                            . "- Mata Pelajaran: {$subject}\n"
+                            . "- Fase / Kelas: {$fase} / Kelas {$class_level}\n"
+                            . "- Tahun Pelajaran: {$item->tahun_pelajaran}\n"
+                            . "- Guru Mata Pelajaran: {$nama_guru} ({$id_guru})\n"
+                            . "- Kepala Sekolah: {$nama_kepsek} ({$id_kepsek})\n"
+                            . "- Titimangsa: {$kabupaten_clean}, {$tahun_angkatan}\n"
+                            . $modul_context
+                            . $cp_context
+                            . "\nATURAN CP PROTA:\n"
+                            . "- Setiap baris Elemen / Bab wajib diturunkan dari CP resmi di atas.\n"
+                            . "- Kolom Capaian Pembelajaran wajib memuat CP resmi yang sesuai, bukan CP mapel lain.\n"
+                            . "- Jangan memasukkan elemen atau CP yang tidak tercantum pada acuan resmi.\n"
+                            . "\nSTRUKTUR DOKUMEN WAJIB (HANYA KODE HTML):\n"
+                            . "1. HEADER JUDUL:\n"
+                            . "   <h2 style=\"text-align:center; font-family:Arial,sans-serif; font-size:14pt; font-weight:bold; margin-bottom:2px; text-transform:uppercase;\">PROGRAM TAHUNAN (PROTA)</h2>\n"
+                            . "   <h3 style=\"text-align:center; font-family:Arial,sans-serif; font-size:12pt; font-weight:bold; margin-top:0; margin-bottom:18px; text-transform:uppercase; color:#1f4e78;\">MATA PELAJARAN {$subject} &mdash; {$fase} (KELAS {$class_level})</h3>\n\n"
+                            . "2. BAGIAN I: IDENTITAS PROGRAM TAHUNAN\n"
+                            . "   <h4 style=\"font-family:Arial,sans-serif; font-size:11pt; font-weight:bold; margin-bottom:6px;\">I. IDENTITAS PROGRAM TAHUNAN</h4>\n"
+                            . "   <table style=\"width:100%; border-collapse:collapse; font-family:Arial,sans-serif; font-size:10pt; margin-bottom:18px; border:none;\">\n"
+                            . "       <tr><td style=\"width:25%; padding:3px 0;\">Satuan Pendidikan</td><td style=\"width:1%; text-align:center; padding:3px 0;\">:</td><td style=\"width:74%; padding:3px 0; font-weight:600;\">{$item->nama_lembaga}</td></tr>\n"
+                            . "       <tr><td style=\"width:25%; padding:3px 0;\">Mata Pelajaran</td><td style=\"width:1%; text-align:center; padding:3px 0;\">:</td><td style=\"width:74%; padding:3px 0; font-weight:600;\">{$subject}</td></tr>\n"
+                            . "       <tr><td style=\"width:25%; padding:3px 0;\">Fase / Kelas</td><td style=\"width:1%; text-align:center; padding:3px 0;\">:</td><td style=\"width:74%; padding:3px 0;\">{$fase} / Kelas {$class_level}</td></tr>\n"
+                            . "       <tr><td style=\"width:25%; padding:3px 0;\">Tahun Pelajaran</td><td style=\"width:1%; text-align:center; padding:3px 0;\">:</td><td style=\"width:74%; padding:3px 0;\">{$item->tahun_pelajaran}</td></tr>\n"
+                            . "       <tr><td style=\"width:25%; padding:3px 0;\">Guru Mata Pelajaran</td><td style=\"width:1%; text-align:center; padding:3px 0;\">:</td><td style=\"width:74%; padding:3px 0; font-weight:600;\">{$nama_guru} ({$id_guru})</td></tr>\n"
+                            . "       <tr><td style=\"width:25%; padding:3px 0;\">Kepala Sekolah</td><td style=\"width:1%; text-align:center; padding:3px 0;\">:</td><td style=\"width:74%; padding:3px 0; font-weight:600;\">{$nama_kepsek} ({$id_kepsek})</td></tr>\n"
+                            . "   </table>\n\n"
+                            . "3. BAGIAN II: DISTRIBUSI ALOKASI WAKTU TAHUN PELAJARAN {$item->tahun_pelajaran}\n"
+                            . "   <h4 style=\"font-family:Arial,sans-serif; font-size:11pt; font-weight:bold; margin-bottom:6px;\">II. DISTRIBUSI ALOKASI WAKTU TAHUN PELAJARAN {$item->tahun_pelajaran}</h4>\n"
+                            . "   <table style=\"width:100%; border-collapse:collapse; font-family:Arial,sans-serif; font-size:9.5pt; margin-bottom:18px;\" border=\"1\">\n"
+                            . "       <thead>\n"
+                            . "           <tr style=\"background-color:#f2f4f7; font-weight:bold; text-align:center;\">\n"
+                            . "               <th style=\"padding:6px 2px; width:3%; border:1px solid #333;\">No</th>\n"
+                            . "               <th style=\"padding:6px 6px; width:30%; border:1px solid #333;\">Elemen / Bab</th>\n"
+                            . "               <th style=\"padding:6px 6px; width:50%; border:1px solid #333;\">Capaian Pembelajaran (CP) & Lingkup Materi</th>\n"
+                            . "               <th style=\"padding:6px 4px; width:9%; border:1px solid #333;\">Alokasi Waktu</th>\n"
+                            . "               <th style=\"padding:6px 4px; width:8%; border:1px solid #333;\">Semester</th>\n"
+                            . "           </tr>\n"
+                            . "       </thead>\n"
+                            . "       <tbody>\n"
+                            . "           <!-- Rinci pembagian materi untuk SATU TAHUN AJARAN PENUH (Semester Ganjil dan Semester Genap): -->\n"
+                            . "           <!-- Sub-header Ganjil: <tr style=\"background-color:#eef2f7; font-weight:bold;\"><td colspan=\"5\" style=\"padding:5px 8px;\">A. SEMESTER GANJIL</td></tr> -->\n"
+                            . "           <!-- Rinci bab/elemen resmi semester Ganjil: nomor urut (1, 2, dst), nama elemen/bab, CP & materi esensial, alokasi JP (misal 8 JP), semester 'Ganjil'. -->\n"
+                            . "           <!-- Cantumkan baris Asesmen Sumatif & Cadangan Ganjil: Penilaian Tengah Semester (STS) & Akhir Semester (SAS) Ganjil. -->\n"
+                            . "           <!-- Baris Total Ganjil: <tr style=\"font-weight:bold; background-color:#fafbfc;\"><td colspan=\"3\" style=\"text-align:right;\">Total Jam Semester Ganjil</td><td>... JP</td><td></td></tr> -->\n"
+                            . "           <!-- Sub-header Genap: <tr style=\"background-color:#eef2f7; font-weight:bold;\"><td colspan=\"5\" style=\"padding:5px 8px;\">B. SEMESTER GENAP</td></tr> -->\n"
+                            . "           <!-- Rinci bab/elemen resmi semester Genap: nomor urut lanjutan, nama elemen/bab, CP & materi esensial, alokasi JP (misal 8 JP), semester 'Genap'. -->\n"
+                            . "           <!-- Cantumkan baris Asesmen Sumatif & Cadangan Genap: Penilaian Tengah Semester (STS) & Sumatif Akhir Tahun (SAT) Genap. -->\n"
+                            . "           <!-- Baris Total Genap: <tr style=\"font-weight:bold; background-color:#fafbfc;\"><td colspan=\"3\" style=\"text-align:right;\">Total Jam Semester Genap</td><td>... JP</td><td></td></tr> -->\n"
+                            . "           <!-- Baris Total Akhir 1 Tahun: <tr style=\"font-weight:bold; background-color:#e2f0d9;\"><td colspan=\"3\" style=\"text-align:right;\">TOTAL ALOKASI WAKTU 1 TAHUN AJARAN</td><td>... JP</td><td>1 Tahun</td></tr> -->\n"
+                            . "       </tbody>\n"
+                            . "   </table>\n\n"
+                            . "4. LEMBAR PENGESAHAN (TANDA TANGAN):\n"
+                            . "   <table style=\"width:100%; border-collapse:collapse; font-family:Arial,sans-serif; font-size:10pt; margin-top:30px; border:none;\">\n"
+                            . "       <tr>\n"
+                            . "           <td style=\"width:60%; text-align:left; vertical-align:top; border:none; padding-right:15px;\">\n"
+                            . "               Mengetahui,<br>\n"
+                            . "               Kepala {$item->nama_lembaga}<br><br><br><br>\n"
+                            . "               <strong><u>{$nama_kepsek}</u></strong><br>\n"
+                            . "               {$id_kepsek}\n"
+                            . "           </td>\n"
+                            . "           <td style=\"width:40%; text-align:left; vertical-align:top; padding-left:15px; border:none;\">\n"
+                            . "               {$kabupaten_clean}, .............................. {$tahun_angkatan}<br>\n"
+                            . "               Guru Mata Pelajaran {$subject}<br><br><br><br>\n"
+                            . "               <strong><u>{$nama_guru}</u></strong><br>\n"
+                            . "               {$id_guru}\n"
+                            . "           </td>\n"
+                            . "       </tr>\n"
+                            . "   </table>\n\n"
+                            . "ATURAN TOKEN & TAMPILAN (HEMAT TOKEN & SANGAT RAPI):\n"
+                            . "- HANYA kirim kode HTML mentah (dimulai dari tag <h2> dan diakhiri dengan penutup </table> tanda tangan).\n"
+                            . "- DILARANG KERAS menyertakan markdown ```html, komentar pembuka/penutup, atau kalimat pengantar apapun.\n"
+                            . "- Gunakan istilah \"murid\" bukan \"peserta didik\".";
                 } elseif ($field === 'file_cp_atp') {
-                    $cp_instruction = "\nKHUSUS UNTUK CP, ATP, & ALOKASI WAKTU (1 DOKUMEN TERPADU), pastikan dokumen memuat struktur dan urutan judul persis seperti berikut:"
+                    $cp_instruction = "\nKHUSUS UNTUK DOKUMEN TERPADU CP, ATP, DAN ALOKASI WAKTU, buat dokumen lengkap untuk satu tahun ajaran. Struktur WAJIB:"
                                     . "\nA. Rasional dan Konteks Mata Pelajaran"
-                                    . "\nB. Capaian Pembelajaran Fase & Elemen Terkait (Tabel Elemen dan Deskripsi Capaian Pembelajaran)"
-                                    . "\nC. Tujuan Pembelajaran (TP) per Elemen dan Materi Pokok"
-                                    . "\nD. Alur Tujuan Pembelajaran (ATP) Lengkap dengan Alokasi Waktu (JP) per Semester (Ganjil & Genap) serta Profil Pelajar Pancasila"
-                                    . "\nE. Glosarium dan Sumber Pembelajaran Utama\n";
+                                    . "\nB. Capaian Pembelajaran Fase dan Elemen Terkait: tabel Elemen dan Deskripsi CP"
+                                    . "\nC. Tujuan Pembelajaran: tabel No, Elemen, CP, Materi, dan Rumusan TP"
+                                    . "\nD. Alur Tujuan Pembelajaran: tabel No, Elemen, TP, Materi, Kegiatan, Asesmen, dan Alokasi Waktu (JP)"
+                                    . "\nE. Distribusi Alokasi Waktu: tabel terpisah Semester Ganjil dan Semester Genap serta total JP"
+                                    . "\nF. Profil Pelajar Pancasila, Glosarium, dan Sumber Pembelajaran"
+                                    . "\nJangan mengembalikan teks kosong. Kirim HTML mentah lengkap, tanpa markdown code block.";
                 } elseif ($field === 'file_promes') {
                     $word_layout = "landscape";
                     $cp_instruction = "\nKHUSUS UNTUK PROGRAM SEMESTER (PROMES), buat dokumen format landscape yang memuat matriks distribusi mingguan:"
@@ -728,15 +924,17 @@ class Perangkat_pembelajaran extends MY_Controller
                                     . "\nD. Tindak Lanjut Hasil Asesmen Pembelajaran\n";
                 }
 
-                $prompt = "Anda adalah pakar kurikulum dan pendidik di Indonesia. "
-                        . "Buatlah draft dokumen resmi '{$field_info['name']}' yang mendalam dan komprehensif untuk mata pelajaran '{$subject}', "
-                        . "tingkat kelas '{$class_level}', semester '{$semester}', dengan acuan '{$kurikulum}'."
-                        . $prev_file_context
-                        . $cp_instruction
-                        . "\nDesainlah isian dokumen tersebut dengan format HTML terstruktur rapi menggunakan heading (h1, h2, h3), list (ul, ol), dan tabel yang menarik untuk dibaca. "
-                        . "Pastikan isinya sangat relevan dengan kurikulum dan kebutuhan sekolah formal di Indonesia saat ini. "
-                        . "PENTING: Di dalam seluruh isi dokumen, hindari penggunaan istilah/kata 'peserta didik', ganti/gunakan kata 'murid' sebagai gantinya. "
-                        . "Jangan gunakan pembungkus markdown code block (```html), kirimkan teks HTML mentah saja.";
+                if ($field !== 'file_prota') {
+                    $prompt = "Anda adalah pakar kurikulum dan pendidik di Indonesia. "
+                            . "Buatlah draft dokumen resmi '{$field_info['name']}' yang mendalam dan komprehensif untuk mata pelajaran '{$subject}', "
+                            . "tingkat kelas '{$class_level}', semester '{$semester}', dengan acuan '{$kurikulum}'."
+                            . $prev_file_context
+                            . $cp_instruction
+                            . "\nDesainlah isian dokumen tersebut dengan format HTML terstruktur rapi menggunakan heading (h1, h2, h3), list (ul, ol), dan tabel yang menarik untuk dibaca. "
+                            . "Pastikan isinya sangat relevan dengan kurikulum dan kebutuhan sekolah formal di Indonesia saat ini. "
+                            . "PENTING: Di dalam seluruh isi dokumen, hindari penggunaan istilah/kata 'peserta didik', ganti/gunakan kata 'murid' sebagai gantinya. "
+                            . "Jangan gunakan pembungkus markdown code block (```html), kirimkan teks HTML mentah saja.";
+                }
             }
         }
 
@@ -749,58 +947,19 @@ class Perangkat_pembelajaran extends MY_Controller
                      . "=== AKHIR INSTRUKSI TAMBAHAN ===";
         }
 
-        $api_key = setting('google_ai_api_key');
-        if (empty($api_key) || $api_key === '0') {
+        $this->load->library('GoogleAI_Helper');
+        log_message('error', '[AI-CPATP-TRACE] AI_REQUEST field=' . $field . ' prompt_bytes=' . strlen($prompt));
+        $ai_res = $this->googleai_helper->generateContentWithFallback($prompt);
+        log_message('error', '[AI-CPATP-TRACE] AI_RESPONSE field=' . $field . ' success=' . (!empty($ai_res['success']) ? '1' : '0') . ' text_bytes=' . strlen((string)($ai_res['text'] ?? '')) . ' error=' . (string)($ai_res['error'] ?? ''));
+
+        if (!$ai_res['success']) {
             $this->session->set_flashdata('alert-type', 'danger');
-            $this->session->set_flashdata('alert', 'API Key Google AI belum dikonfigurasi di Pengaturan API.');
+            $this->session->set_flashdata('alert', 'Gagal memproses Google AI (Gemini): ' . $ai_res['error']);
             redirect('perangkat_pembelajaran/detail/' . $id_pembelajaran_mapel);
             return;
         }
 
-        $model_name = setting('google_ai_model') ?: 'gemini-3.1-flash-lite';
-        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model_name}:generateContent?key=" . $api_key;
-        
-        $prompt = function_exists('mb_convert_encoding') ? mb_convert_encoding($prompt, 'UTF-8', 'UTF-8') : $prompt;
-        $payload = [
-            'contents' => [['parts' => [['text' => $prompt]]]]
-        ];
-
-        $json_flags = defined('JSON_INVALID_UTF8_SUBSTITUTE') ? JSON_INVALID_UTF8_SUBSTITUTE : 0;
-        $json_payload = json_encode($payload, $json_flags);
-
-        $ch = curl_init($url);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_POST, true);
-        curl_setopt($ch, CURLOPT_POSTFIELDS, $json_payload);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 90);
-
-        $output = curl_exec($ch);
-        $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $curl_err = curl_error($ch);
-        curl_close($ch);
-
-        if (!$output || $http_code !== 200) {
-            $err_detail = 'Gagal memproses Google AI (Gemini) untuk berkas perangkat.';
-            if ($output) {
-                $err_res = json_decode($output, true);
-                if (!empty($err_res['error']['message'])) {
-                    $err_detail .= ' Pesan Google AI: ' . $err_res['error']['message'];
-                }
-            } elseif ($curl_err) {
-                $err_detail .= ' cURL Error: ' . $curl_err;
-            }
-            $this->session->set_flashdata('alert-type', 'danger');
-            $this->session->set_flashdata('alert', $err_detail);
-            redirect('perangkat_pembelajaran/detail/' . $id_pembelajaran_mapel);
-            return;
-        }
-
-        $res = json_decode($output, true);
-        $html_content = isset($res['candidates'][0]['content']['parts'][0]['text']) ? $res['candidates'][0]['content']['parts'][0]['text'] : '';
-        $html_content = trim($html_content);
+        $html_content = trim($ai_res['text']);
         if (strpos($html_content, '```') === 0) {
             $html_content = preg_replace('/^```(?:html)?|```$/i', '', $html_content);
             $html_content = trim($html_content);
@@ -813,41 +972,73 @@ class Perangkat_pembelajaran extends MY_Controller
             return;
         }
 
+        // Sertakan Halaman Sampul (Cover Formal) jika diaktifkan (default: aktif)
+        $include_cover = $this->input->post('include_cover') !== null ? (int)$this->input->post('include_cover') : 1;
+
         // Build file
-        $file_name = $this->perangkat_model->generateDriveFileName($id_pembelajaran_mapel, $field, $field_info['ext']);
+        $ext = ($field === 'file_prota') ? 'docx' : $field_info['ext'];
+        $file_name = $this->perangkat_model->generateDriveFileName($id_pembelajaran_mapel, $field, $ext);
         $filepath = sys_get_temp_dir() . '/' . uniqid('mkdc_') . '_' . preg_replace('/[^a-zA-Z0-9_\-\.]/', '', $file_name);
 
-        // CodeIgniter wrapper HTML-to-Word with Landscape option support
-        $style_extra = "";
-        $word_xml_meta = "";
-        if ($word_layout === 'landscape') {
-            $style_extra = "@page { size: 29.7cm 21.0cm; margin: 1.5cm 1.5cm 1.5cm 1.5cm; mso-page-orientation: landscape; } "
-                         . "@page Section1 { size: 841.9pt 595.3pt; mso-page-orientation: landscape; margin: 36.0pt 36.0pt 36.0pt 36.0pt; mso-header-margin: 36.0pt; mso-footer-margin: 36.0pt; mso-paper-source: 0; } "
-                         . "div.Section1 { page: Section1; width: 100%; } "
-                         . "table { width: 100% !important; margin: 12px 0; border-collapse: collapse; }";
-            $word_xml_meta = "<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom><w:DoNotOptimizeForBrowser/></w:WordDocument></xml><![endif]-->";
+        $generated_as_docx = false;
+        if (($field === 'file_prota' || $field === 'file_cp_atp') && $include_cover === 1) {
+            $generated_as_docx = $this->perangkat_model->generateProtaDocx($item, $html_content, $filepath, $field);
         }
-        
-        $word_html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">'
-                   . '<head><meta charset="utf-8"><title>' . html_escape($field_info['name']) . '</title>'
-                   . $word_xml_meta
-                   . '<style>body { font-family: "Calibri", sans-serif; font-size: 11pt; line-height: 1.5; } h1 { font-size: 18pt; color: #1f4e78; } h2 { font-size: 14pt; color: #2e74b5; } h3 { font-size: 12pt; color: #5b9bd5; } table { border-collapse: collapse; width: 100%; margin: 12px 0; } th, td { border: 1px solid #a6a6a6; padding: 8px; text-align: left; } th { background-color: #f2f2f2; } ' . $style_extra . '</style></head>'
-                   . '<body><div class="Section1">' . $html_content . '</div></body></html>';
 
-        file_put_contents($filepath, $word_html);
+        if (!$generated_as_docx) {
+            if ($include_cover === 1) {
+                $cover_html = $this->perangkat_model->generateCoverHtml($item, $field_info['name'], $word_layout, $field);
+                $html_content = $cover_html . $html_content;
+            }
+
+            // CodeIgniter wrapper HTML-to-Word with Landscape option support
+            $style_extra = "";
+            $word_xml_meta = "";
+            if ($word_layout === 'landscape') {
+                $style_extra = "@page { size: 29.7cm 21.0cm; margin: 1.5cm 1.5cm 1.5cm 1.5cm; mso-page-orientation: landscape; } "
+                             . "@page Section1 { size: 841.9pt 595.3pt; mso-page-orientation: landscape; margin: 36.0pt 36.0pt 36.0pt 36.0pt; mso-header-margin: 36.0pt; mso-footer-margin: 36.0pt; mso-paper-source: 0; } "
+                             . "div.Section1 { page: Section1; width: 100%; } "
+                             . "table { width: 100% !important; margin: 12px 0; border-collapse: collapse; }";
+                $word_xml_meta = "<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom><w:DoNotOptimizeForBrowser/></w:WordDocument></xml><![endif]-->";
+            }
+            
+            $word_html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">'
+                       . '<head><meta charset="utf-8"><title>' . html_escape($field_info['name']) . '</title>'
+                       . $word_xml_meta
+                       . '<style>body { font-family: "Calibri", sans-serif; font-size: 11pt; line-height: 1.5; } h1 { font-size: 18pt; color: #1f4e78; } h2 { font-size: 14pt; color: #2e74b5; } h3 { font-size: 12pt; color: #5b9bd5; } table { border-collapse: collapse; width: 100%; margin: 12px 0; } th, td { border: 1px solid #a6a6a6; padding: 8px; text-align: left; } th { background-color: #f2f2f2; } ' . $style_extra . '</style></head>'
+                       . '<body><div class="Section1">' . $html_content . '</div></body></html>';
+
+            file_put_contents($filepath, $word_html);
+        }
+
+        log_message('error', '[AI-CPATP-TRACE] FILE_RESULT field=' . $field . ' generated_docx=' . ($generated_as_docx ? '1' : '0') . ' exists=' . (is_file($filepath) ? '1' : '0') . ' bytes=' . (is_file($filepath) ? filesize($filepath) : 0));
+        if (!is_file($filepath) || filesize($filepath) < 1000) {
+            log_message('error', 'AI GENERATE FILE EMPTY field=' . $field . ' path=' . $filepath);
+            $this->session->set_flashdata('alert-type', 'danger');
+            $this->session->set_flashdata('alert', 'Berkas CP, ATP & Alokasi Waktu gagal dibuat. File hasil AI kosong.');
+            redirect('perangkat_pembelajaran/detail/' . $id_pembelajaran_mapel);
+            return;
+        }
 
         // Upload to Drive
         $this->load->library('GoogleDrive_Helper');
+        log_message('debug', 'AI GENERATE READY field=' . $field . ' file=' . $file_name . ' bytes=' . filesize($filepath));
 
         // Hapus file lama di Google Drive jika ada penggantian berkas
         $key_drive_check = str_replace('file_', '', $field) . '_drive_file_id';
-        $curr_perangkat = $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
+        if (!empty($semester_target)) {
+            $curr_perangkat = $this->perangkat_model->getPerangkatByMapelSemester($id_pembelajaran_mapel, $semester_target);
+        } else {
+            $curr_perangkat = $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
+        }
         if ($curr_perangkat && !empty($curr_perangkat->$key_drive_check)) {
             $this->googledrive_helper->deleteFile($curr_perangkat->$key_drive_check);
         }
 
         $tahun_pelajaran = $this->perangkat_model->getTahunPelajaranByMapel($id_pembelajaran_mapel);
-        $drive_res = $this->googledrive_helper->uploadFile($filepath, $file_name, 'application/msword', true, $tahun_pelajaran);
+        $mime_type = $generated_as_docx ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'application/msword';
+        $drive_res = $this->googledrive_helper->uploadFile($filepath, $file_name, $mime_type, true, $tahun_pelajaran);
+        log_message('error', '[AI-CPATP-TRACE] DRIVE_RESULT field=' . $field . ' id=' . (string)($drive_res['id'] ?? '') . ' error=' . (string)($drive_res['error'] ?? '') . ' response_keys=' . implode(',', array_keys((array)$drive_res)));
 
         // Hapus berkas lokal setelah upload ke Google Drive
         if (is_file($filepath)) {
@@ -870,21 +1061,41 @@ class Perangkat_pembelajaran extends MY_Controller
             $drive_error = isset($drive_res['error']) ? $drive_res['error'] : 'Gagal terhubung ke Google Drive API.';
         }
 
-        $db_saved = $this->perangkat_model->saveBerkas($id_pembelajaran_mapel, $uploaded);
+        // Jangan simpan nama file jika upload Drive gagal; status harus atomik.
+        if ($drive_error) {
+            $db_saved = false;
+            $uploaded = [];
+            log_message('error', '[AI-CPATP-TRACE] DB_SKIP field=' . $field . ' reason=drive_upload_failed');
+        } else {
+            $db_saved = $this->perangkat_model->saveBerkas($id_pembelajaran_mapel, $uploaded, $semester_target);
+        }
+        if ($db_saved && isset($drive_res['id'])) {
+            $saved_row = !empty($semester_target)
+                ? $this->perangkat_model->getPerangkatByMapelSemester($id_pembelajaran_mapel, $semester_target)
+                : $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
+            $drive_col = str_replace('file_', '', $field) . '_drive_file_id';
+            $db_saved = $saved_row
+                && !empty($saved_row->$field)
+                && $saved_row->$field === $file_name
+                && !empty($saved_row->$drive_col)
+                && $saved_row->$drive_col === $drive_res['id'];
+            log_message('error', '[AI-CPATP-TRACE] DB_COLUMNS field=' . $field . ' file_col=' . (int)($saved_row && !empty($saved_row->$field)) . ' drive_col=' . (int)($saved_row && !empty($saved_row->$drive_col)));
+        }
+        log_message('error', '[AI-CPATP-TRACE] DB_RESULT field=' . $field . ' db_saved=' . ($db_saved ? '1' : '0') . ' payload=' . json_encode($uploaded) . ' db_error=' . json_encode($this->db->error()));
+        log_message('error', '[AI-CPATP-TRACE] DB_VERIFY field=' . $field . ' file=' . ($db_saved ? '1' : '0') . ' drive=' . (!empty($drive_res['id']) ? '1' : '0'));
+        log_message('debug', 'AI GENERATE SAVE field=' . $field . ' db_saved=' . ($db_saved ? '1' : '0') . ' target_semester=' . (string)$semester_target . ' payload=' . json_encode($uploaded));
 
-        if (!$db_saved) {
+        if ($drive_error) {
+            $this->session->set_flashdata('alert-type', 'danger');
+            $this->session->set_flashdata('alert', 'Gagal menyimpan berkas ke Google Drive. Error: ' . $drive_error);
+        } elseif (!$db_saved) {
             $db_error = $this->db->error();
             $db_err_msg = isset($db_error['message']) ? $db_error['message'] : 'Query SQL gagal dieksekusi.';
             $this->session->set_flashdata('alert-type', 'danger');
             $this->session->set_flashdata('alert', 'Gagal menyimpan data ke database SQL! Masalah: ' . $db_err_msg);
         } else {
-            if ($drive_error) {
-                $this->session->set_flashdata('alert-type', 'danger');
-                $this->session->set_flashdata('alert', 'Gagal menyimpan berkas ke Google Drive. Error: ' . $drive_error);
-            } else {
-                $this->session->set_flashdata('alert-type', 'success');
-                $this->session->set_flashdata('alert', $field_info['name'] . ' baru berhasil digenerate oleh AI dan disimpan langsung ke Google Drive.');
-            }
+            $this->session->set_flashdata('alert-type', 'success');
+            $this->session->set_flashdata('alert', $field_info['name'] . ' berhasil digenerate, disimpan ke database, dan tersedia di Google Drive.');
         }
         redirect('perangkat_pembelajaran/detail/' . $id_pembelajaran_mapel);
     }
@@ -1044,56 +1255,17 @@ class Perangkat_pembelajaran extends MY_Controller
                 . "PENTING: Di dalam seluruh isi dokumen, hindari penggunaan istilah/kata 'peserta didik' atau 'siswa', ganti/gunakan kata 'murid' sebagai gantinya. "
                 . "Jangan gunakan pembungkus markdown code block (```html), kirimkan teks HTML mentah saja.";
 
-        $api_key = setting('google_ai_api_key');
-        if (empty($api_key) || $api_key === '0') {
+        $this->load->library('GoogleAI_Helper');
+        $ai_res = $this->googleai_helper->generateContentWithFallback($prompt);
+
+        if (!$ai_res['success']) {
             $this->session->set_flashdata('alert-type', 'danger');
-            $this->session->set_flashdata('alert', 'API Key Google AI belum dikonfigurasi di Pengaturan API.');
-            redirect('perangkat_pembelajaran/detail/' . $id_pembelajaran_mapel . '?tab=modul');
-        }
-
-        $model_name = setting('google_ai_model') ?: 'gemini-3.1-flash-lite';
-        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model_name}:generateContent?key=" . $api_key;
-        $prompt = function_exists('mb_convert_encoding') ? mb_convert_encoding($prompt, 'UTF-8', 'UTF-8') : $prompt;
-        $payload = [
-            'contents' => [['parts' => [['text' => $prompt]]]]
-        ];
-
-        $json_flags = defined('JSON_INVALID_UTF8_SUBSTITUTE') ? JSON_INVALID_UTF8_SUBSTITUTE : 0;
-        $json_payload = json_encode($payload, $json_flags);
-
-        $ch = curl_init($url);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_POST, true);
-        curl_setopt($ch, CURLOPT_POSTFIELDS, $json_payload);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 90);
-
-        $output = curl_exec($ch);
-        $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $curl_err = curl_error($ch);
-        curl_close($ch);
-
-        if (!$output || $http_code !== 200) {
-            $err_detail = 'Gagal memproses Google AI (Gemini) untuk Modul Ajar.';
-            if ($output) {
-                $err_res = json_decode($output, true);
-                if (!empty($err_res['error']['message'])) {
-                    $err_detail .= ' Pesan Google AI: ' . $err_res['error']['message'];
-                }
-            } elseif ($curl_err) {
-                $err_detail .= ' cURL Error: ' . $curl_err;
-            }
-            $this->session->set_flashdata('alert-type', 'danger');
-            $this->session->set_flashdata('alert', $err_detail);
+            $this->session->set_flashdata('alert', 'Gagal memproses Google AI (Gemini) untuk Modul Ajar: ' . $ai_res['error']);
             redirect('perangkat_pembelajaran/detail/' . $id_pembelajaran_mapel . '?tab=modul');
             return;
         }
 
-        $res = json_decode($output, true);
-        $html_content = isset($res['candidates'][0]['content']['parts'][0]['text']) ? $res['candidates'][0]['content']['parts'][0]['text'] : '';
-        $html_content = trim($html_content);
+        $html_content = trim($ai_res['text']);
         if (strpos($html_content, '```') === 0) {
             $html_content = preg_replace('/^```(?:html)?|```$/i', '', $html_content);
             $html_content = trim($html_content);
@@ -1233,6 +1405,9 @@ class Perangkat_pembelajaran extends MY_Controller
             }
 
             $html_content = $ai_res['html'];
+            $cover_html = $this->perangkat_model->generateCoverHtml($item, 'MODUL AJAR: ' . $topic, 'portrait');
+            $html_content = $cover_html . $html_content;
+
             $clean_label = preg_replace('/[^a-zA-Z0-9_\-\s]/', '', $topic);
             $file_name = $this->perangkat_model->generateDriveFileName($id_pembelajaran_mapel, 'modul_ajar', 'docx', $topic);
             $filepath = sys_get_temp_dir() . '/' . uniqid('mkdc_') . '_' . preg_replace('/[^a-zA-Z0-9_\-\.]/', '', $file_name);
@@ -1489,9 +1664,9 @@ class Perangkat_pembelajaran extends MY_Controller
 
         $orig_name = $_FILES[$fieldName]['name'];
         $ext = strtolower(pathinfo($orig_name, PATHINFO_EXTENSION));
-        $allowed = ['docx', 'xlsx', 'pdf', 'doc', 'xls', 'ppt', 'pptx'];
+        $allowed = ['doc', 'docx'];
         if (!in_array($ext, $allowed, true)) {
-            return ['error' => "Format berkas .{$ext} tidak diizinkan. Harap unggah berkas DOCX, XLSX, atau PDF."];
+            return ['error' => "Format berkas .{$ext} tidak diizinkan. Hanya format berkas Word (.doc, .docx) yang diperbolehkan."];
         }
 
         $max_size = 15 * 1024 * 1024; // 15MB
@@ -1818,7 +1993,9 @@ class Perangkat_pembelajaran extends MY_Controller
         }
 
         $tahun_pelajaran = $this->perangkat_model->getTahunPelajaranByMapel($id_pembelajaran_mapel);
-        $drive_res = $this->googledrive_helper->createGoogleDocFromHtml($file_name, $ai_res['html'], $tahun_pelajaran);
+        $cover_html = $this->perangkat_model->generateCoverHtml($item, 'MODUL AJAR: ' . $modul->label, 'portrait');
+        $modul_html = $cover_html . $ai_res['html'];
+        $drive_res = $this->googledrive_helper->createGoogleDocFromHtml($file_name, $modul_html, $tahun_pelajaran);
         $drive_file_id = isset($drive_res['id']) ? $drive_res['id'] : null;
 
         if (!$drive_file_id) {

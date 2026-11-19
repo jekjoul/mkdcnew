@@ -5,13 +5,135 @@ class GoogleAI_Helper
 {
     protected $CI;
     protected $api_key;
-    protected $model = 'gemini-3.1-flash-lite';
+    protected $model = 'auto';
 
     public function __construct()
     {
         $this->CI =& get_instance();
         $this->api_key = setting('google_ai_api_key') ?: '';
-        $this->model = setting('google_ai_model') ?: 'gemini-3.1-flash-lite';
+        $this->model = setting('google_ai_model') ?: 'auto';
+    }
+
+    /**
+     * Daftar hierarki model Google Gemini terurut dari yang paling canggih / terbaru hingga tercepat / hemat
+     * Digunakan untuk Auto-Fallback bertingkat jika terjadi error quota (429), not found (404), atau overloaded (503).
+     */
+    public static function getModelHierarchy()
+    {
+        return [
+            'gemini-3-flash-preview',
+            'gemini-3.5-flash-lite',
+            'gemini-flash-lite-latest',
+            'gemini-3.6-flash',
+            'gemini-3.1-flash-lite',
+            'gemini-3.8-flash',
+            'gemini-3.7-flash',
+            'gemini-3.5-flash',
+            'gemini-flash-latest',
+            'gemini-pro-latest',
+            'gemini-3.1-pro-preview',
+            'gemini-4-argon'
+        ];
+    }
+
+    /**
+     * Eksekusi request ke Gemini API dengan Auto-Fallback bertingkat
+     * ponytail: Sequential fallback over HTTP endpoints. Upgrade to streaming buffer if real-time token rendering needed.
+     *
+     * @param string $prompt Konten instruksi prompt
+     * @param array $generationConfig Konfigurasi opsional (misal: ['responseMimeType' => 'application/json'])
+     * @param string|null $preferred_model Model spesifik pilihan user atau 'auto'
+     * @param int $timeout Timeout request per-model dalam detik
+     * @return array ['success' => bool, 'text' => string, 'model_used' => string, 'error' => string]
+     */
+    public function generateContentWithFallback($prompt, $generationConfig = [], $preferred_model = null, $timeout = 25)
+    {
+        if (empty($this->api_key) || $this->api_key === '0') {
+            return [
+                'success' => false,
+                'text' => '',
+                'model_used' => null,
+                'error' => 'API Key Google AI belum dikonfigurasikan di halaman Pengaturan API.'
+            ];
+        }
+
+        $pref = $preferred_model ?: $this->model;
+        $hierarchy = self::getModelHierarchy();
+
+        if (empty($pref) || $pref === 'auto') {
+            $models_to_try = $hierarchy;
+        } else {
+            $models_to_try = array_values(array_unique(array_merge([$pref], $hierarchy)));
+        }
+
+        $prompt_clean = function_exists('mb_convert_encoding') ? mb_convert_encoding($prompt, 'UTF-8', 'UTF-8') : $prompt;
+        $payload = [
+            'contents' => [
+                ['parts' => [['text' => $prompt_clean]]]
+            ]
+        ];
+
+        if (!empty($generationConfig)) {
+            $payload['generationConfig'] = $generationConfig;
+        }
+
+        $json_flags = defined('JSON_INVALID_UTF8_SUBSTITUTE') ? JSON_INVALID_UTF8_SUBSTITUTE : 0;
+        $json_payload = json_encode($payload, $json_flags);
+
+        $last_error = 'Tidak ada model Gemini yang merespons.';
+        $attempt_logs = [];
+
+        foreach ($models_to_try as $model) {
+            $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key=" . $this->api_key;
+
+            $ch = curl_init($url);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_POST, true);
+            curl_setopt($ch, CURLOPT_POSTFIELDS, $json_payload);
+            curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+            curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
+            curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
+
+            $output = curl_exec($ch);
+            $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $curl_err = curl_error($ch);
+            curl_close($ch);
+
+            if ($http_code === 200 && !empty($output)) {
+                $res = json_decode($output, true);
+                $text = isset($res['candidates'][0]['content']['parts'][0]['text']) ? $res['candidates'][0]['content']['parts'][0]['text'] : '';
+                if (!empty(trim($text))) {
+                    return [
+                        'success' => true,
+                        'text' => $text,
+                        'model_used' => $model,
+                        'error' => null
+                    ];
+                }
+            }
+
+            // Catat kegagalan dan fallback ke model berikutnya
+            $err_msg = "HTTP {$http_code}";
+            if (!empty($output)) {
+                $res_err = json_decode($output, true);
+                if (!empty($res_err['error']['message'])) {
+                    $err_msg .= ": " . $res_err['error']['message'];
+                }
+            } elseif ($curl_err) {
+                $err_msg .= ": {$curl_err}";
+            }
+            $attempt_logs[] = "{$model} ({$err_msg})";
+            $last_error = $err_msg;
+        }
+
+        return [
+            'success' => false,
+            'text' => '',
+            'model_used' => null,
+            'error' => 'Semua model Google AI gagal memproses: ' . implode(' -> ', array_slice($attempt_logs, 0, 4))
+        ];
     }
 
     /**
@@ -125,50 +247,12 @@ class GoogleAI_Helper
                 . "PENTING: Di dalam seluruh isi data materi dan kegiatan, hindari penggunaan istilah/kata 'peserta didik', ganti/gunakan kata 'murid' sebagai gantinya. "
                 . "Pastikan urutan materi logis, terbagi rata dan proporsional berlandaskan Modul Ajar / RPP Aktif.";
 
-        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$this->model}:generateContent?key=" . $this->api_key;
-
-        $payload = [
-            'contents' => [
-                [
-                    'parts' => [
-                        ['text' => $prompt]
-                    ]
-                ]
-            ],
-            'generationConfig' => [
-                'responseMimeType' => 'application/json'
-            ]
-        ];
-
-        $ch = curl_init($url);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_POST, true);
-        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
-        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
-        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 15);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 120);
-
-        $output = curl_exec($ch);
-        $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-
-        if (!$output) {
-            return ['error' => 'Gagal terhubung ke Google AI API (Gemini).'];
+        $ai_res = $this->generateContentWithFallback($prompt, ['responseMimeType' => 'application/json'], $this->model, 60);
+        if (!$ai_res['success']) {
+            return ['error' => $ai_res['error']];
         }
 
-        $res = json_decode($output, true);
-        if ($http_code !== 200) {
-            $msg = isset($res['error']['message']) ? $res['error']['message'] : 'Terjadi kesalahan otentikasi atau limitasi API Google AI.';
-            return ['error' => $msg];
-        }
-
-        if (empty($res['candidates'][0]['content']['parts'][0]['text'])) {
-            return ['error' => 'Google AI mengembalikan respon kosong atau tidak valid.'];
-        }
-
-        $raw_json = $res['candidates'][0]['content']['parts'][0]['text'];
+        $raw_json = $ai_res['text'];
         $clean_json = trim($raw_json);
         
         // Remove markdown block if AI returned it (even if inside the string)
@@ -277,49 +361,12 @@ class GoogleAI_Helper
                 . "\n}";
         }
 
-        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$this->model}:generateContent?key=" . $this->api_key;
-
-        $payload = [
-            'contents' => [
-                [
-                    'parts' => [
-                        ['text' => $userPrompt]
-                    ]
-                ]
-            ],
-            'generationConfig' => [
-                'responseMimeType' => 'application/json'
-            ]
-        ];
-
-        $ch = curl_init($url);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_POST, true);
-        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
-        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 45);
-
-        $output = curl_exec($ch);
-        $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-
-        if (!$output) {
-            return ['error' => 'Gagal terhubung ke Google AI API (Gemini).'];
+        $ai_res = $this->generateContentWithFallback($userPrompt, ['responseMimeType' => 'application/json'], $this->model, 45);
+        if (!$ai_res['success']) {
+            return ['error' => $ai_res['error']];
         }
 
-        $res = json_decode($output, true);
-        if ($http_code !== 200) {
-            $msg = isset($res['error']['message']) ? $res['error']['message'] : 'Terjadi kesalahan otentikasi atau limitasi API Google AI.';
-            return ['error' => $msg];
-        }
-
-        if (empty($res['candidates'][0]['content']['parts'][0]['text'])) {
-            return ['error' => 'Google AI mengembalikan respon kosong atau tidak valid.'];
-        }
-
-        $raw_json = $res['candidates'][0]['content']['parts'][0]['text'];
+        $raw_json = $ai_res['text'];
         $clean_json = trim($raw_json);
 
         // Remove markdown block if AI returned it (even if inside the string)
@@ -504,42 +551,12 @@ class GoogleAI_Helper
             . "\n  }"
             . "\n]";
 
-        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$this->model}:generateContent?key=" . $this->api_key;
-
-        $payload = [
-            'contents' => [
-                [
-                    'parts' => [
-                        ['text' => $prompt]
-                    ]
-                ]
-            ],
-            'generationConfig' => [
-                'responseMimeType' => 'application/json'
-            ]
-        ];
-
-        $ch = curl_init($url);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_POST, true);
-        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
-        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 60);
-
-        $output = curl_exec($ch);
-        $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-
-        if (!$output || $http_code !== 200) {
-            $res = json_decode($output, true);
-            $msg = isset($res['error']['message']) ? $res['error']['message'] : 'Gagal menghubungi Google AI API.';
-            return ['error' => $msg];
+        $ai_res = $this->generateContentWithFallback($prompt, ['responseMimeType' => 'application/json'], $this->model, 45);
+        if (!$ai_res['success']) {
+            return ['error' => $ai_res['error']];
         }
 
-        $res = json_decode($output, true);
-        $raw_text = isset($res['candidates'][0]['content']['parts'][0]['text']) ? $res['candidates'][0]['content']['parts'][0]['text'] : '';
+        $raw_text = $ai_res['text'];
         $clean_json = trim($raw_text);
 
         if (preg_match('/^```(?:json)?\s*(.*?)\s*```$/is', $clean_json, $matches)) {
@@ -609,32 +626,12 @@ class GoogleAI_Helper
                 . "PENTING: Di dalam seluruh isi dokumen, hindari penggunaan istilah/kata 'peserta didik' atau 'siswa', ganti/gunakan kata 'murid' sebagai gantinya. "
                 . "Jangan gunakan pembungkus markdown code block (```html), kirimkan teks HTML mentah saja.";
 
-        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$this->model}:generateContent?key=" . $this->api_key;
-        $payload = [
-            'contents' => [['parts' => [['text' => $prompt]]]]
-        ];
-
-        $ch = curl_init($url);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_POST, true);
-        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
-        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 90);
-
-        $output = curl_exec($ch);
-        $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-
-        if (!$output || $http_code !== 200) {
-            $res = json_decode($output, true);
-            $msg = isset($res['error']['message']) ? $res['error']['message'] : 'Gagal menghubungi Google AI API.';
-            return ['error' => $msg];
+        $ai_res = $this->generateContentWithFallback($prompt, [], $this->model, 60);
+        if (!$ai_res['success']) {
+            return ['error' => $ai_res['error']];
         }
 
-        $res = json_decode($output, true);
-        $html_content = isset($res['candidates'][0]['content']['parts'][0]['text']) ? $res['candidates'][0]['content']['parts'][0]['text'] : '';
+        $html_content = $ai_res['text'];
         $html_content = trim($html_content);
         if (strpos($html_content, '```') === 0) {
             $html_content = preg_replace('/^```(?:html)?|```$/i', '', $html_content);
@@ -717,32 +714,12 @@ class GoogleAI_Helper
             . "  </div>\n"
             . "</div>";
 
-        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$this->model}:generateContent?key=" . $this->api_key;
-        $payload = [
-            'contents' => [['parts' => [['text' => $prompt]]]]
-        ];
-
-        $ch = curl_init($url);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_POST, true);
-        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
-        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 90);
-
-        $output = curl_exec($ch);
-        $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-
-        if (!$output || $http_code !== 200) {
-            $res = json_decode($output, true);
-            $msg = isset($res['error']['message']) ? $res['error']['message'] : 'Gagal menghubungi Google AI API.';
-            return ['error' => $msg];
+        $ai_res = $this->generateContentWithFallback($prompt, [], $this->model, 60);
+        if (!$ai_res['success']) {
+            return ['error' => $ai_res['error']];
         }
 
-        $res = json_decode($output, true);
-        $html_content = isset($res['candidates'][0]['content']['parts'][0]['text']) ? $res['candidates'][0]['content']['parts'][0]['text'] : '';
+        $html_content = $ai_res['text'];
         $html_content = trim($html_content);
         if (strpos($html_content, '```') === 0) {
             $html_content = preg_replace('/^```(?:html)?|```$/i', '', $html_content);

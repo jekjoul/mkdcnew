@@ -114,6 +114,7 @@
                         <a href="javascript:void(0)">
                             <span class="menu-icon-box"><iconify-icon icon="solar:notebook-linear"></iconify-icon></span>
                             <span>Agenda &amp; Jurnal</span>
+                            <?php echo sidebar_maintenance_badge('guru_agenda'); ?>
                         </a>
                         <ul class="sidebar-submenu">
                             <li>
@@ -149,6 +150,7 @@
                         <a href="javascript:void(0)">
                             <span class="menu-icon-box"><iconify-icon icon="solar:clipboard-list-linear"></iconify-icon></span>
                             <span>Nilai Siswa</span>
+                            <?php echo sidebar_maintenance_badge('guru_nilai'); ?>
                         </a>
                         <ul class="sidebar-submenu">
                             <li>
@@ -172,6 +174,7 @@
                         <a href="<?php echo url('guru/jadwal') ?>">
                             <span class="menu-icon-box"><iconify-icon icon="akar-icons:schedule"></iconify-icon></span>
                             <span>Jadwal Saya</span>
+                            <?php echo sidebar_maintenance_badge('guru_jadwal'); ?>
                         </a>
                     </li>
                 <?php endif; ?>
@@ -181,6 +184,7 @@
                         <a href="<?php echo url('guru/siswa') ?>">
                             <span class="menu-icon-box"><iconify-icon icon="solar:users-group-two-rounded-linear"></iconify-icon></span>
                             <span>Data Siswa</span>
+                            <?php echo sidebar_maintenance_badge('guru_siswa'); ?>
                         </a>
                     </li>
                 <?php endif; ?>
@@ -190,6 +194,7 @@
                         <a href="<?php echo url('guru/perangkat') ?>">
                             <span class="menu-icon-box"><iconify-icon icon="solar:document-add-linear"></iconify-icon></span>
                             <span>Perangkat Pembelajaran</span>
+                            <?php echo sidebar_maintenance_badge('perangkat_pembelajaran'); ?>
                         </a>
                     </li>
                 <?php endif; ?>
@@ -199,6 +204,7 @@
                         <a href="javascript:void(0)">
                             <span class="menu-icon-box"><iconify-icon icon="solar:wallet-money-bold"></iconify-icon></span>
                             <span>Penghasilan Saya</span>
+                            <?php echo sidebar_maintenance_badge('guru_gaji'); ?>
                         </a>
                         <ul class="sidebar-submenu">
                             <li>
@@ -221,6 +227,7 @@
                     <a href="<?php echo url('kedisiplinan/tambah') ?>" class="text-danger">
                         <span class="menu-icon-box"><iconify-icon icon="solar:shield-warning-bold"></iconify-icon></span>
                         <span class="text-danger fw-semibold">Laporkan Kenakalan</span>
+                        <?php echo sidebar_maintenance_badge('kedisiplinan'); ?>
                     </a>
                 </li>
 
@@ -230,6 +237,7 @@
                         <a href="javascript:void(0)">
                             <span class="menu-icon-box"><iconify-icon icon="solar:diploma-verified-bold"></iconify-icon></span>
                             <span>Rapor Tengah Semester</span>
+                            <?php echo sidebar_maintenance_badge('walikelas'); ?>
                         </a>
                         <ul class="sidebar-submenu">
                             <li>
@@ -257,6 +265,7 @@
                         <a href="javascript:void(0)">
                             <span class="menu-icon-box"><iconify-icon icon="solar:square-academic-cap-2-bold-duotone"></iconify-icon></span>
                             <span>Kepala Sekolah</span>
+                            <?php echo sidebar_maintenance_badge('kepala_sekolah'); ?>
                         </a>
                         <ul class="sidebar-submenu">
                             <?php if (hasPermissions('menu_kepala_sekolah')): ?>
@@ -334,6 +343,7 @@
                         <a href="javascript:void(0)">
                             <span class="menu-icon-box"><iconify-icon icon="icon-park-outline:user-business"></iconify-icon></span>
                             <span>Kepegawaian (PTK)</span>
+                            <?php echo sidebar_maintenance_badge('kepegawaian'); ?>
                         </a>
                         <ul class="sidebar-submenu">
                             <?php if (hasPermissions('menu_data_ptk')): ?>
@@ -402,6 +412,7 @@
                         <a href="javascript:void(0)">
                             <span class="menu-icon-box"><iconify-icon icon="solar:users-group-two-rounded-linear"></iconify-icon></span>
                             <span>Kesiswaan</span>
+                            <?php echo sidebar_maintenance_badge('kesiswaan'); ?>
                         </a>
                         <ul class="sidebar-submenu">
                             <?php if (is_daftar_ulang_aktif()): ?>
@@ -549,6 +560,7 @@
                         <a href="javascript:void(0)">
                             <span class="menu-icon-box"><iconify-icon icon="solar:shield-warning-linear"></iconify-icon></span>
                             <span>Kedisiplinan &amp; BK</span>
+                            <?php echo sidebar_maintenance_badge('kedisiplinan'); ?>
                         </a>
                         <ul class="sidebar-submenu">
                             <?php if (hasPermissions('menu_kedisiplinan')): ?>
@@ -577,6 +589,7 @@
                         <a href="javascript:void(0)">
                             <span class="menu-icon-box"><iconify-icon icon="solar:book-bookmark-linear"></iconify-icon></span>
                             <span>Pembelajaran</span>
+                            <?php echo sidebar_maintenance_badge('pembelajaran'); ?>
                         </a>
                         <ul class="sidebar-submenu">
                             <?php if (hasPermissions('pembelajaran_list')): ?>
@@ -593,6 +606,7 @@
                                     <a href="<?php echo url('jadwal_pelajaran') ?>">
                                         <i class="ri-circle-fill circle-icon"></i>
                                         Jadwal Pelajaran
+                                        <?php echo sidebar_maintenance_badge('guru_jadwal'); ?>
                                     </a>
                                 </li>
                             <?php endif; ?>
@@ -602,6 +616,7 @@
                                     <a href="<?php echo url('perangkat_pembelajaran') ?>">
                                         <i class="ri-circle-fill circle-icon"></i>
                                         Perangkat Pembelajaran
+                                        <?php echo sidebar_maintenance_badge('perangkat_pembelajaran'); ?>
                                     </a>
                                 </li>
                             <?php endif; ?>
@@ -612,6 +627,7 @@
                                     <a href="javascript:void(0)">
                                         <i class="ri-circle-fill circle-icon"></i>
                                         <span>Agenda Guru</span>
+                                        <?php echo sidebar_maintenance_badge('guru_agenda'); ?>
                                     </a>
                                     <ul class="sidebar-submenu">
                                         <li>
@@ -692,6 +708,7 @@
                         <a href="javascript:void(0)">
                             <span class="menu-icon-box"><iconify-icon icon="solar:clipboard-list-linear"></iconify-icon></span>
                             <span>Nilai Siswa</span>
+                            <?php echo sidebar_maintenance_badge('nilai_siswa'); ?>
                         </a>
                         <ul class="sidebar-submenu">
                             <li>
@@ -752,6 +769,7 @@
                         <a href="<?php echo url('kepanitiaan') ?>">
                             <span class="menu-icon-box"><iconify-icon icon="solar:users-group-two-rounded-linear"></iconify-icon></span>
                             <span>Kepanitiaan</span>
+                            <?php echo sidebar_maintenance_badge('kepanitiaan'); ?>
                         </a>
                     </li>
                 <?php endif; ?>
@@ -762,12 +780,14 @@
                         <a href="javascript:void(0)">
                             <span class="menu-icon-box"><iconify-icon icon="solar:user-speak-linear"></iconify-icon></span>
                             <span>Presensi</span>
+                            <?php echo sidebar_maintenance_badge('presensi'); ?>
                         </a>
                         <ul class="sidebar-submenu">
                             <li>
                                 <a href="<?php echo url('presensi/guru') ?>">
                                     <i class="ri-circle-fill circle-icon"></i>
                                     Presensi PTK
+                                    <?php echo sidebar_maintenance_badge('absensi_guru'); ?>
                                 </a>
                             </li>
                             <li>
@@ -804,6 +824,7 @@
                         <a href="javascript:void(0)">
                             <span class="menu-icon-box"><iconify-icon icon="solar:letter-linear"></iconify-icon></span>
                             <span>Persuratan</span>
+                            <?php echo sidebar_maintenance_badge('persuratan'); ?>
                         </a>
                         <ul class="sidebar-submenu">
                             <li>
@@ -816,12 +837,14 @@
                                 <a href="<?php echo url('surat/keluar') ?>">
                                     <i class="ri-circle-fill circle-icon"></i>
                                     Surat Keluar
+                                    <?php echo sidebar_maintenance_badge('surat_keluar'); ?>
                                 </a>
                             </li>
                             <li>
                                 <a href="<?php echo url('surat/masuk') ?>">
                                     <i class="ri-circle-fill circle-icon"></i>
                                     Surat Masuk
+                                    <?php echo sidebar_maintenance_badge('surat_masuk'); ?>
                                 </a>
                             </li>
                             <li>
@@ -859,6 +882,7 @@
                             <a href="javascript:void(0)">
                                 <span class="menu-icon-box"><iconify-icon icon="solar:printer-linear"></iconify-icon></span>
                                 <span>Pencetakan</span>
+                                <?php echo sidebar_maintenance_badge('pencetakan'); ?>
                             </a>
                             <ul class="sidebar-submenu">
                                 <li>
@@ -878,6 +902,7 @@
                         <a href="javascript:void(0)">
                             <span class="menu-icon-box"><iconify-icon icon="solar:wallet-money-bold"></iconify-icon></span>
                             <span>Penggajian Guru & TAS</span>
+                            <?php echo sidebar_maintenance_badge('penggajian'); ?>
                         </a>
                         <ul class="sidebar-submenu">
                             <?php if (hasPermissions('penggajian_list')): ?>
@@ -942,6 +967,7 @@
                     <a href="javascript:void(0)">
                         <span class="menu-icon-box"><iconify-icon icon="solar:square-academic-cap-2-bold-duotone"></iconify-icon></span>
                         <span>Kepesantrenan</span>
+                        <?php echo sidebar_maintenance_badge('kepesantrenan'); ?>
                     </a>
                     <ul class="sidebar-submenu">
                         <!-- Sub Menu 1: Rombel (Daftar Nama Rombel Ponpes Aktif) -->
@@ -994,6 +1020,7 @@
                         <a href="javascript:void(0)">
                             <span class="menu-icon-box"><iconify-icon icon="solar:buildings-2-linear"></iconify-icon></span>
                             <span>Sarpras</span>
+                            <?php echo sidebar_maintenance_badge('sarpras'); ?>
                         </a>
                         <ul class="sidebar-submenu">
                             <li>
@@ -1030,24 +1057,21 @@
                         <a href="javascript:void(0)">
                             <span class="menu-icon-box"><iconify-icon icon="solar:archive-linear"></iconify-icon></span>
                             <span>Alumni</span>
+                            <?php echo sidebar_maintenance_badge('alumni'); ?>
                         </a>
                         <ul class="sidebar-submenu">
-                            <?php if (hasPermissions('menu_alumni')): ?>
-                                <li>
-                                    <a href="<?php echo url('alumni') ?>">
-                                        <i class="ri-circle-fill circle-icon"></i>
-                                        Data Alumni
-                                    </a>
-                                </li>
-                            <?php endif; ?>
-                            <?php if (hasPermissions('menu_buku_induk_siswa')): ?>
-                                <li>
-                                    <a href="<?php echo url('buku_induk_siswa') ?>">
-                                        <i class="ri-circle-fill circle-icon"></i>
-                                        Buku Induk Siswa
-                                    </a>
-                                </li>
-                            <?php endif; ?>
+                            <li>
+                                <a href="<?php echo url('alumni') ?>">
+                                    <i class="ri-circle-fill circle-icon"></i>
+                                    Data Alumni
+                                </a>
+                            </li>
+                            <li>
+                                <a href="<?php echo url('buku_induk_siswa') ?>">
+                                    <i class="ri-circle-fill circle-icon"></i>
+                                    Buku Induk Siswa
+                                </a>
+                            </li>
                         </ul>
                     </li>
                 <?php endif; ?>
@@ -1058,6 +1082,7 @@
                         <a href="javascript:void(0)">
                             <span class="menu-icon-box"><iconify-icon icon="material-symbols:database"></iconify-icon></span>
                             <span>Master Data</span>
+                            <?php echo sidebar_maintenance_badge('master_data'); ?>
                         </a>
                         <ul class="sidebar-submenu">
                             <?php if (hasPermissions('menu_master_lembaga') || hasPermissions('menu_lembaga') || hasPermissions('lembaga_list')): ?>
@@ -1089,6 +1114,12 @@
                                     <a href="<?php echo url('master/mapel') ?>">
                                         <i class="ri-circle-fill circle-icon"></i>
                                         Master Mata Pelajaran
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="<?php echo url('master/capaianPembelajaran') ?>">
+                                        <i class="ri-circle-fill circle-icon"></i>
+                                        Master Capaian Pembelajaran (CP)
                                     </a>
                                 </li>
                             <?php endif; ?>

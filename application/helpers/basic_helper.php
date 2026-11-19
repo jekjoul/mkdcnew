@@ -2986,3 +2986,285 @@ if (!function_exists('push_notif_wali_pembelajaran')) {
 		return _ci_notifikasi_model()->push_to_wali_kelas_by_pembelajaran($id_pembelajaran, $data);
 	}
 }
+
+/**
+ * Daftar fitur / menu sidebar untuk kontrol mode pemeliharaan (maintenance)
+ */
+if (!function_exists('get_sidebar_features_list')) {
+	function get_sidebar_features_list()
+	{
+		return [
+			// Portal Guru
+			'guru_agenda' => [
+				'title'       => 'Agenda & Jurnal Guru',
+				'group'       => 'Portal Saya (Guru)',
+				'icon'        => 'solar:notebook-linear',
+				'controllers' => ['jurnal_guru'],
+				'actions'     => ['guru' => ['agenda', 'rekap_absensi_agenda', 'pengaturan_agenda']],
+				'url'         => 'guru/agenda'
+			],
+			'guru_nilai' => [
+				'title'       => 'Nilai Siswa (Guru)',
+				'group'       => 'Portal Saya (Guru)',
+				'icon'        => 'solar:clipboard-list-linear',
+				'controllers' => [],
+				'actions'     => ['guru' => ['nilai', 'asesmen_formatif']],
+				'url'         => 'guru/nilai'
+			],
+			'guru_jadwal' => [
+				'title'       => 'Jadwal Mengajar Saya',
+				'group'       => 'Portal Saya (Guru)',
+				'icon'        => 'akar-icons:schedule',
+				'controllers' => [],
+				'actions'     => ['guru' => ['jadwal']],
+				'url'         => 'guru/jadwal'
+			],
+			'guru_siswa' => [
+				'title'       => 'Data Siswa (Guru)',
+				'group'       => 'Portal Saya (Guru)',
+				'icon'        => 'solar:users-group-two-rounded-linear',
+				'controllers' => [],
+				'actions'     => ['guru' => ['siswa']],
+				'url'         => 'guru/siswa'
+			],
+			'perangkat_pembelajaran' => [
+				'title'       => 'Perangkat Pembelajaran',
+				'group'       => 'Portal Saya (Guru)',
+				'icon'        => 'solar:document-add-linear',
+				'controllers' => ['perangkat_pembelajaran'],
+				'actions'     => ['guru' => ['perangkat', 'perangkat_detail', 'simpan_berkas', 'hapus_berkas', 'unduh_berkas']],
+				'url'         => 'guru/perangkat'
+			],
+			'guru_gaji' => [
+				'title'       => 'Penghasilan Saya (Gaji Guru)',
+				'group'       => 'Portal Saya (Guru)',
+				'icon'        => 'solar:wallet-money-bold',
+				'controllers' => ['gaji_saya'],
+				'actions'     => ['guru' => ['gaji']],
+				'url'         => 'gaji_saya'
+			],
+
+			// Menu Khusus
+			'walikelas' => [
+				'title'       => 'Menu Wali Kelas (Rapor PTS)',
+				'group'       => 'Menu Khusus',
+				'icon'        => 'solar:diploma-verified-bold',
+				'controllers' => ['walikelas', 'rapor_pts'],
+				'actions'     => ['guru' => ['rapor_wali_kelas', 'persentase_rapor_pts']],
+				'url'         => 'guru/rapor_wali_kelas'
+			],
+			'kepala_sekolah' => [
+				'title'       => 'Menu Kepala Sekolah',
+				'group'       => 'Menu Khusus',
+				'icon'        => 'solar:square-academic-cap-2-bold-duotone',
+				'controllers' => ['kepala_sekolah'],
+				'actions'     => [],
+				'url'         => 'kepala_sekolah'
+			],
+
+			// Tugas Tambahan / Modul Utama
+			'kepegawaian' => [
+				'title'       => 'Kepegawaian (PTK)',
+				'group'       => 'Tugas Tambahan / Modul Utama',
+				'icon'        => 'icon-park-outline:user-business',
+				'controllers' => ['ptk', 'tugas_tambahan_ptk', 'export_ptk', 'edit_inline_ptk', 'generate_niy', 'sync_dapodik_ptk'],
+				'actions'     => [],
+				'url'         => 'ptk/ptk'
+			],
+			'kesiswaan' => [
+				'title'       => 'Kesiswaan',
+				'group'       => 'Tugas Tambahan / Modul Utama',
+				'icon'        => 'solar:users-group-two-rounded-linear',
+				'controllers' => ['siswa', 'export_siswa', 'edit_inline_siswa', 'generate_nipd', 'buku_induk_siswa', 'calon_siswa'],
+				'actions'     => [],
+				'url'         => 'siswa/all'
+			],
+			'kedisiplinan' => [
+				'title'       => 'Kedisiplinan & BK',
+				'group'       => 'Tugas Tambahan / Modul Utama',
+				'icon'        => 'solar:shield-warning-bold',
+				'controllers' => ['kedisiplinan', 'konseling', 'bk'],
+				'actions'     => [],
+				'url'         => 'kedisiplinan'
+			],
+			'pembelajaran' => [
+				'title'       => 'Pembelajaran & Kurikulum',
+				'group'       => 'Tugas Tambahan / Modul Utama',
+				'icon'        => 'solar:notebook-linear',
+				'controllers' => ['pembelajaran', 'jadwal_pelajaran', 'kalender_pendidikan', 'kokurikuler', 'ekstrakurikuler', 'kelas_jauh', 'tahun_pelajaran', 'tutup_semester', 'agenda_pembelajaran'],
+				'actions'     => [],
+				'url'         => 'pembelajaran'
+			],
+			'nilai_siswa' => [
+				'title'       => 'Nilai Siswa (Admin/TAS)',
+				'group'       => 'Tugas Tambahan / Modul Utama',
+				'icon'        => 'solar:clipboard-list-linear',
+				'controllers' => ['nilai_siswa', 'rapor'],
+				'actions'     => [],
+				'url'         => 'nilai_siswa'
+			],
+			'kepanitiaan' => [
+				'title'       => 'Kepanitiaan',
+				'group'       => 'Tugas Tambahan / Modul Utama',
+				'icon'        => 'solar:users-group-rounded-bold',
+				'controllers' => ['kepanitiaan'],
+				'actions'     => [],
+				'url'         => 'kepanitiaan'
+			],
+			'presensi' => [
+				'title'       => 'Presensi / Absensi',
+				'group'       => 'Tugas Tambahan / Modul Utama',
+				'icon'        => 'solar:calendar-date-bold',
+				'controllers' => ['presensi', 'fingerprint_bridge'],
+				'actions'     => [],
+				'url'         => 'presensi'
+			],
+			'persuratan' => [
+				'title'       => 'Persuratan',
+				'group'       => 'Tugas Tambahan / Modul Utama',
+				'icon'        => 'solar:letter-bold',
+				'controllers' => ['surat'],
+				'actions'     => [],
+				'url'         => 'surat/surat_masuk'
+			],
+			'pencetakan' => [
+				'title'       => 'Pencetakan Dokumen',
+				'group'       => 'Tugas Tambahan / Modul Utama',
+				'icon'        => 'solar:printer-bold',
+				'controllers' => ['pencetakan'],
+				'actions'     => [],
+				'url'         => 'pencetakan'
+			],
+			'penggajian' => [
+				'title'       => 'Penggajian Guru & TAS',
+				'group'       => 'Tugas Tambahan / Modul Utama',
+				'icon'        => 'solar:wallet-money-bold',
+				'controllers' => ['penggajian'],
+				'actions'     => [],
+				'url'         => 'penggajian'
+			],
+			'kepesantrenan' => [
+				'title'       => 'Kepesantrenan',
+				'group'       => 'Tugas Tambahan / Modul Utama',
+				'icon'        => 'solar:moon-stars-bold',
+				'controllers' => ['kepesantrenan'],
+				'actions'     => [],
+				'url'         => 'kepesantrenan'
+			],
+			'sarpras' => [
+				'title'       => 'Sarpras',
+				'group'       => 'Tugas Tambahan / Modul Utama',
+				'icon'        => 'solar:box-minimalistic-bold',
+				'controllers' => ['sarpras'],
+				'actions'     => [],
+				'url'         => 'sarpras'
+			],
+			'alumni' => [
+				'title'       => 'Alumni',
+				'group'       => 'Tugas Tambahan / Modul Utama',
+				'icon'        => 'solar:user-speak-rounded-bold',
+				'controllers' => ['alumni'],
+				'actions'     => [],
+				'url'         => 'alumni'
+			],
+			'master_data' => [
+				'title'       => 'Master Data',
+				'group'       => 'Tugas Tambahan / Modul Utama',
+				'icon'        => 'solar:database-bold',
+				'controllers' => ['master', 'lembaga', 'mapel', 'master_tugas_tambahan'],
+				'actions'     => [],
+				'url'         => 'master'
+			],
+		];
+	}
+}
+
+if (!function_exists('get_feature_maintenance_setting')) {
+	function get_feature_maintenance_setting()
+	{
+		$raw = setting('feature_maintenance');
+		if (empty($raw)) {
+			return [];
+		}
+		if (is_array($raw)) {
+			return $raw;
+		}
+		$decoded = json_decode($raw, true);
+		return is_array($decoded) ? $decoded : [];
+	}
+}
+
+if (!function_exists('is_feature_maintenance_active')) {
+	function is_feature_maintenance_active($key)
+	{
+		$features = get_feature_maintenance_setting();
+		return !empty($features[$key]);
+	}
+}
+
+if (!function_exists('is_feature_in_maintenance')) {
+	function is_feature_in_maintenance($key)
+	{
+		return is_feature_maintenance_active($key);
+	}
+}
+
+if (!function_exists('check_current_feature_maintenance')) {
+	function check_current_feature_maintenance($class = null, $method = null)
+	{
+		$CI =& get_instance();
+		if ($class === null) {
+			$class = strtolower((string) $CI->router->fetch_class());
+		} else {
+			$class = strtolower((string) $class);
+		}
+		if ($method === null) {
+			$method = strtolower((string) $CI->router->fetch_method());
+		} else {
+			$method = strtolower((string) $method);
+		}
+
+		$all_features = get_sidebar_features_list();
+		$maint_setting = get_feature_maintenance_setting();
+
+		if (empty($maint_setting)) {
+			return false;
+		}
+
+		foreach ($all_features as $key => $feat) {
+			if (empty($maint_setting[$key])) {
+				continue;
+			}
+
+			// Check controllers
+			if (!empty($feat['controllers']) && in_array($class, $feat['controllers'], true)) {
+				return ['key' => $key, 'title' => $feat['title']];
+			}
+
+			// Check actions (e.g. for shared controller like 'guru')
+			if (!empty($feat['actions']) && isset($feat['actions'][$class])) {
+				foreach ($feat['actions'][$class] as $prefix) {
+					if ($method === $prefix || strpos($method, $prefix) === 0) {
+						return ['key' => $key, 'title' => $feat['title']];
+					}
+				}
+			}
+		}
+
+		return false;
+	}
+}
+
+if (!function_exists('sidebar_maintenance_badge')) {
+	function sidebar_maintenance_badge($key)
+	{
+		if (!is_feature_maintenance_active($key)) {
+			return '';
+		}
+		if (is_admin_user()) {
+			return '<span class="badge bg-warning-50 text-warning-700 border border-warning-300 rounded-pill ms-auto me-2 px-6 py-2" style="font-size: 9px; line-height: 1;" title="Sedang ditutup untuk umum (Maintenance)">Maint</span>';
+		} else {
+			return '<span class="badge bg-warning-600 text-white rounded-pill ms-auto me-2 px-6 py-2" style="font-size: 9px; line-height: 1;">Perbaikan</span>';
+		}
+	}
+}

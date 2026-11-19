@@ -589,7 +589,7 @@ elseif ($seg1 === 'guru') {
                         ?>
                         <div class="d-none d-sm-block d-flex align-items-center gap-2 me-12">
                             <?php if (setting('maintenance_mode') == '1'): ?>
-                                <a href="<?php echo url('settings/feature_settings'); ?>" class="badge bg-warning-600 text-white radius-8 px-12 py-8 d-inline-flex align-items-center gap-1 text-decoration-none shadow-sm me-8" title="Mode Perbaikan Sedang Aktif. Klik untuk mengelola.">
+                                <a href="<?php echo url('settings/maintenance'); ?>" class="badge bg-warning-600 text-white radius-8 px-12 py-8 d-inline-flex align-items-center gap-1 text-decoration-none shadow-sm me-8" title="Mode Perbaikan Sedang Aktif. Klik untuk mengelola.">
                                     <iconify-icon icon="solar:wrench-bold" class="text-sm"></iconify-icon>
                                     <span class="text-xs fw-semibold">Mode Perbaikan Aktif</span>
                                 </a>

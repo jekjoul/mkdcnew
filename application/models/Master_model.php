@@ -167,4 +167,96 @@ class Master_model extends MY_Model
 
         return '(Berkas berformat .' . strtoupper($ext) . '. Pratinjau teks langsung tidak tersedia untuk tipe berkas ini. Silakan unduh berkas untuk membaca selengkapnya).';
     }
+
+    public function getMasterFase()
+    {
+        $this->db->order_by('urutan', 'ASC');
+        return $this->db->get('master_fase')->result();
+    }
+
+    public function getFaseWithTingkat()
+    {
+        $this->db->select('mf.*, GROUP_CONCAT(mts.nama_tingkat ORDER BY mts.tingkat_angka SEPARATOR ", ") AS daftar_tingkat, GROUP_CONCAT(mts.id_tingkat_sekolah ORDER BY mts.tingkat_angka SEPARATOR ",") AS tingkat_ids');
+        $this->db->from('master_fase mf');
+        $this->db->join('master_fase_tingkat mft', 'mft.id_fase = mf.id_fase', 'left');
+        $this->db->join('master_tingkat_sekolah mts', 'mts.id_tingkat_sekolah = mft.id_tingkat_sekolah', 'left');
+        $this->db->group_by('mf.id_fase');
+        $this->db->order_by('mf.urutan', 'ASC');
+        return $this->db->get()->result();
+    }
+
+    public function updateFaseTingkat($id_fase, $tingkat_ids = [])
+    {
+        $this->db->where('id_fase', (int)$id_fase);
+        $this->db->delete('master_fase_tingkat');
+
+        if (!empty($tingkat_ids)) {
+            $batch = [];
+            foreach ($tingkat_ids as $id_tingkat) {
+                if (!empty($id_tingkat)) {
+                    $batch[] = [
+                        'id_fase' => (int)$id_fase,
+                        'id_tingkat_sekolah' => (int)$id_tingkat
+                    ];
+                }
+            }
+            if (!empty($batch)) {
+                $this->db->insert_batch('master_fase_tingkat', $batch);
+            }
+        }
+        return true;
+    }
+
+    public function getMasterCpList($filter = [])
+    {
+        $this->db->select('mc.*, mf.nama_fase, mf.jenjang, m.nama_mapel AS mapel_sistem');
+        $this->db->from('master_cp mc');
+        $this->db->join('master_fase mf', 'mf.id_fase = mc.id_fase', 'left');
+        $this->db->join('mapel m', 'm.id_mapel = mc.id_mapel', 'left');
+
+        if (!empty($filter['kode_fase'])) {
+            $this->db->where('mc.kode_fase', $filter['kode_fase']);
+        }
+        if (!empty($filter['id_mapel'])) {
+            $this->db->where('mc.id_mapel', (int)$filter['id_mapel']);
+        }
+        if (!empty($filter['search'])) {
+            $this->db->group_start();
+            $this->db->like('mc.nama_mapel', $filter['search']);
+            $this->db->or_like('mc.elemen', $filter['search']);
+            $this->db->or_like('mc.deskripsi_cp', $filter['search']);
+            $this->db->group_end();
+        }
+
+        $this->db->order_by('mc.id_fase', 'ASC');
+        $this->db->order_by('mc.nama_mapel', 'ASC');
+        $this->db->order_by('mc.id_cp', 'ASC');
+        return $this->db->get()->result();
+    }
+
+    public function getMasterCpDetail($id_cp)
+    {
+        $this->db->select('mc.*, mf.nama_fase, mf.jenjang, m.nama_mapel AS mapel_sistem');
+        $this->db->from('master_cp mc');
+        $this->db->join('master_fase mf', 'mf.id_fase = mc.id_fase', 'left');
+        $this->db->join('mapel m', 'm.id_mapel = mc.id_mapel', 'left');
+        $this->db->where('mc.id_cp', (int)$id_cp);
+        return $this->db->get()->row();
+    }
+
+    public function saveMasterCp($data, $id_cp = null)
+    {
+        if ($id_cp) {
+            $this->db->where('id_cp', (int)$id_cp);
+            return $this->db->update('master_cp', $data);
+        } else {
+            return $this->db->insert('master_cp', $data);
+        }
+    }
+
+    public function deleteMasterCp($id_cp)
+    {
+        $this->db->where('id_cp', (int)$id_cp);
+        return $this->db->delete('master_cp');
+    }
 }
