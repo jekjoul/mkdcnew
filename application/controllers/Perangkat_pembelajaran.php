@@ -978,7 +978,8 @@ class Perangkat_pembelajaran extends MY_Controller
         // Build file
         $ext = ($field === 'file_prota') ? 'docx' : $field_info['ext'];
         $file_name = $this->perangkat_model->generateDriveFileName($id_pembelajaran_mapel, $field, $ext);
-        $filepath = sys_get_temp_dir() . '/' . uniqid('mkdc_') . '_' . preg_replace('/[^a-zA-Z0-9_\-\.]/', '', $file_name);
+        $tmp_dir = (is_dir(sys_get_temp_dir()) && is_writable(sys_get_temp_dir())) ? rtrim(sys_get_temp_dir(), '/\\') : rtrim(APPPATH . 'cache', '/\\');
+        $filepath = $tmp_dir . '/' . uniqid('mkdc_') . '_' . preg_replace('/[^a-zA-Z0-9_\-\.]/', '', $file_name);
 
         $generated_as_docx = false;
         if (($field === 'file_prota' || $field === 'file_cp_atp') && $include_cover === 1) {

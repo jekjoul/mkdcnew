@@ -2407,37 +2407,58 @@ class Perangkat_pembelajaran_model extends MY_Model
     public function generateProtaDocx($item, $html_content, $output_docx_path, $field = 'file_prota')
     {
         $template_path = FCPATH . 'assets/templates/prota_cover_template.docx';
+        $cache_template_path = rtrim(APPPATH . 'cache', '/\\') . '/prota_cover_template.docx';
 
-        // Unduh template otomatis dari Google Docs resmi jika belum tersedia di server
-        if (!file_exists($template_path)) {
-            $tpl_dir = dirname($template_path);
-            if (!is_dir($tpl_dir)) {
-                @mkdir($tpl_dir, 0755, true);
-            }
-            $export_url = 'https://docs.google.com/document/d/1KuBLdGhCJKQzkWeZqpBvoVsCzfssaU6jGYKDTyMpSVc/export?format=docx';
-            $ch = curl_init($export_url);
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
-            curl_setopt($ch, CURLOPT_TIMEOUT, 30);
-            $tpl_data = curl_exec($ch);
-            $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
-
-            if ($http_code === 200 && !empty($tpl_data) && strlen($tpl_data) > 5000) {
-                @file_put_contents($template_path, $tpl_data);
+        if (!is_file($template_path) || filesize($template_path) < 5000) {
+            if (is_file($cache_template_path) && filesize($cache_template_path) > 5000) {
+                $template_path = $cache_template_path;
             } else {
-                return false;
+                // Unduh template otomatis dari Google Docs resmi jika belum tersedia di server
+                $tpl_dir = dirname($template_path);
+                if (!is_dir($tpl_dir)) {
+                    @mkdir($tpl_dir, 0755, true);
+                }
+                $export_url = 'https://docs.google.com/document/d/1KuBLdGhCJKQzkWeZqpBvoVsCzfssaU6jGYKDTyMpSVc/export?format=docx';
+                $ch = curl_init($export_url);
+                curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+                curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+                curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+                curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+                curl_setopt($ch, CURLOPT_TIMEOUT, 30);
+                $tpl_data = curl_exec($ch);
+                $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                curl_close($ch);
+
+                if ($http_code === 200 && !empty($tpl_data) && strlen($tpl_data) > 5000) {
+                    if (@file_put_contents($template_path, $tpl_data) === false) {
+                        // Fallback ke direktori cache / tmp jika assets/templates tidak writable di production
+                        if (@file_put_contents($cache_template_path, $tpl_data) !== false) {
+                            $template_path = $cache_template_path;
+                        } else {
+                            $tmp_tpl = rtrim(sys_get_temp_dir(), '/\\') . '/prota_cover_template.docx';
+                            if (@file_put_contents($tmp_tpl, $tpl_data) !== false) {
+                                $template_path = $tmp_tpl;
+                            } else {
+                                log_message('error', '[COVER-DOCX] Gagal menyimpan template cover ke assets/templates, cache, maupun tmp.');
+                                return false;
+                            }
+                        }
+                    }
+                } else {
+                    log_message('error', '[COVER-DOCX] Template tidak ditemukan dan unduh Google Docs gagal http=' . $http_code);
+                    return false;
+                }
             }
         }
 
         if (!class_exists('ZipArchive')) {
+            log_message('error', '[COVER-DOCX] Ekstensi PHP ZipArchive (php-zip) belum aktif di server.');
             return false;
         }
 
         $zip = new ZipArchive();
         if ($zip->open($template_path) !== true) {
+            log_message('error', '[COVER-DOCX] Gagal membuka template DOCX: ' . $template_path);
             return false;
         }
 
@@ -2445,6 +2466,7 @@ class Perangkat_pembelajaran_model extends MY_Model
         $zip->close();
 
         if (empty($doc_xml)) {
+            log_message('error', '[COVER-DOCX] word/document.xml kosong pada template: ' . $template_path);
             return false;
         }
 
@@ -2518,15 +2540,22 @@ class Perangkat_pembelajaran_model extends MY_Model
 
         // 4. Tulis hasil ke berkas output DOCX
         if (!@copy($template_path, $output_docx_path)) {
+            log_message('error', '[COVER-DOCX] Gagal menyalin template ke output path: ' . $output_docx_path);
             return false;
         }
+        @chmod($output_docx_path, 0666);
 
         $out_zip = new ZipArchive();
         if ($out_zip->open($output_docx_path) !== true) {
+            log_message('error', '[COVER-DOCX] Gagal membuka output DOCX untuk penulisan: ' . $output_docx_path);
             return false;
         }
         $out_zip->addFromString('word/document.xml', $doc_xml);
-        $out_zip->close();
+        $closed = $out_zip->close();
+        if (!$closed) {
+            log_message('error', '[COVER-DOCX] Gagal menyimpan perubahan ZipArchive pada: ' . $output_docx_path);
+            return false;
+        }
 
         return file_exists($output_docx_path) && filesize($output_docx_path) > 1000;
     }
