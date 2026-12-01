@@ -2487,7 +2487,8 @@ class Perangkat_pembelajaran_model extends MY_Model
 
         // 2. Konversi isi dokumen (HTML) menjadi OpenXML WordML
         if ($field === 'file_cp_atp') {
-            $doc_xml = preg_replace('/PROGRAM\s+TAHUNAN/u', 'CP, ATP & ALOKASI WAKTU TERPADU', $doc_xml, 1);
+            // Wajib XML-escaped (&amp;) agar word/document.xml tetap valid saat diunggah ke Google Drive
+            $doc_xml = preg_replace('/PROGRAM\s+TAHUNAN/u', htmlspecialchars('CP, ATP & ALOKASI WAKTU TERPADU', ENT_XML1, 'UTF-8'), $doc_xml, 1);
             $doc_xml = preg_replace('/\(PROTA\)/u', '', $doc_xml, 1);
         }
         $page2_wordml = '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' . $this->convertHtmlToWordML($html_content);
@@ -2499,6 +2500,21 @@ class Perangkat_pembelajaran_model extends MY_Model
         } else {
             $doc_xml = str_replace('</w:body>', $page2_wordml . '</w:body>', $doc_xml);
         }
+
+        // Validasi XML sebelum menulis ke arsip DOCX agar tidak ditolak Google Drive (HTTP 400)
+        $xml_check = new DOMDocument();
+        libxml_use_internal_errors(true);
+        $xml_valid = $xml_check->loadXML($doc_xml);
+        if (!$xml_valid) {
+            $xml_errs = [];
+            foreach (libxml_get_errors() as $err) {
+                $xml_errs[] = trim($err->message) . ' (line ' . $err->line . ')';
+            }
+            libxml_clear_errors();
+            log_message('error', 'generateProtaDocx invalid XML field=' . $field . ' errors=' . implode('; ', array_slice($xml_errs, 0, 5)));
+            return false;
+        }
+        libxml_clear_errors();
 
         // 4. Tulis hasil ke berkas output DOCX
         if (!@copy($template_path, $output_docx_path)) {
@@ -2546,12 +2562,20 @@ class Perangkat_pembelajaran_model extends MY_Model
     private function renderWordMLNode($node)
     {
         if ($node->nodeType === XML_TEXT_NODE) {
-            $text = trim($node->textContent);
+            $text = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', trim($node->textContent));
             if ($text === '') return '';
             return '<w:p><w:pPr><w:spacing w:after="100"/></w:pPr><w:r><w:t xml:space="preserve">' . htmlspecialchars($text, ENT_XML1, 'UTF-8') . '</w:t></w:r></w:p>';
         }
 
         $tag = strtolower($node->nodeName);
+
+        if (in_array($tag, ['section', 'article', 'main', 'body', 'header', 'footer'])) {
+            $inner = '';
+            foreach ($node->childNodes as $child) {
+                $inner .= $this->renderWordMLNode($child);
+            }
+            return $inner;
+        }
 
         if (in_array($tag, ['h1', 'h2', 'h3', 'h4'])) {
             $align = 'center';
@@ -2572,6 +2596,22 @@ class Perangkat_pembelajaran_model extends MY_Model
         }
 
         if (in_array($tag, ['p', 'div'])) {
+            if ($tag === 'div') {
+                $hasBlockChild = false;
+                foreach ($node->childNodes as $ch) {
+                    if ($ch->nodeType === XML_ELEMENT_NODE && in_array(strtolower($ch->nodeName), ['h1', 'h2', 'h3', 'h4', 'p', 'div', 'table', 'ul', 'ol', 'section', 'article', 'main'])) {
+                        $hasBlockChild = true;
+                        break;
+                    }
+                }
+                if ($hasBlockChild) {
+                    $inner = '';
+                    foreach ($node->childNodes as $ch) {
+                        $inner .= $this->renderWordMLNode($ch);
+                    }
+                    return $inner;
+                }
+            }
             $align = 'left';
             $style = $node->hasAttributes() && $node->getAttribute('style') ? $node->getAttribute('style') : '';
             if (strpos($style, 'text-align:center') !== false || strpos($style, 'text-align: center') !== false) $align = 'center';
@@ -2608,7 +2648,6 @@ class Perangkat_pembelajaran_model extends MY_Model
 
             $rowsXml = '';
             foreach ($node->getElementsByTagName('tr') as $tr) {
-                $rowsXml .= '<w:tr>';
                 $rowCells = [];
                 foreach ($tr->childNodes as $child) {
                     if ($child->nodeType === XML_ELEMENT_NODE) {
@@ -2619,6 +2658,10 @@ class Perangkat_pembelajaran_model extends MY_Model
                     }
                 }
                 $numCols = count($rowCells);
+                if ($numCols === 0) {
+                    continue;
+                }
+                $rowsXml .= '<w:tr>';
                 $isIdentitasRow = ($numCols === 3 && trim($rowCells[1]->textContent) === ':');
                 $isTandaTanganRow = ($numCols === 2 && !$hasBorders);
 
@@ -2707,6 +2750,9 @@ class Perangkat_pembelajaran_model extends MY_Model
                 $rowsXml .= '</w:tr>';
             }
 
+            if ($rowsXml === '') {
+                return '';
+            }
             return '<w:tbl>' . $tblPr . $rowsXml . '</w:tbl><w:p><w:pPr><w:spacing w:after="120"/></w:pPr></w:p>';
         }
 
@@ -2733,7 +2779,7 @@ class Perangkat_pembelajaran_model extends MY_Model
         $runs = '';
         foreach ($node->childNodes as $child) {
             if ($child->nodeType === XML_TEXT_NODE) {
-                $t = $child->textContent;
+                $t = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $child->textContent);
                 if ($t === '') continue;
 
                 $rPr = '<w:rPr>';

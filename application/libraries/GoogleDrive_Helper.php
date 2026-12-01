@@ -431,6 +431,7 @@ class GoogleDrive_Helper
         $ch = curl_init($endpoint);
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_HEADER => true,
             CURLOPT_POST => true,
             CURLOPT_POSTFIELDS => $metadataJson,
             CURLOPT_HTTPHEADER => [
@@ -443,17 +444,6 @@ class GoogleDrive_Helper
             CURLOPT_SSL_VERIFYHOST => false,
             CURLOPT_TIMEOUT => 30
         ]);
-        $sessionResponse = curl_exec($ch);
-        $sessionCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $curlError = curl_error($ch);
-        curl_close($ch);
-        $uploadUrl = '';
-        foreach (curl_getinfo($ch) as $key => $value) {
-            if (strtolower($key) === 'redirect_url') $uploadUrl = $value;
-        }
-        // cURL tidak expose response headers tanpa callback; ambil Location melalui header mode.
-        $ch = curl_init($endpoint);
-        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_POST => true, CURLOPT_POSTFIELDS => $metadataJson, CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $accessToken, 'Content-Type: application/json; charset=UTF-8', 'X-Upload-Content-Type: ' . $mimeType, 'X-Upload-Content-Length: ' . strlen($fileBytes)], CURLOPT_SSL_VERIFYPEER => false, CURLOPT_SSL_VERIFYHOST => false, CURLOPT_TIMEOUT => 30]);
         $raw = curl_exec($ch); $headerSize = curl_getinfo($ch, CURLINFO_HEADER_SIZE); $sessionCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE); $curlError = curl_error($ch); curl_close($ch);
         $headers = substr($raw, 0, $headerSize); $sessionResponse = substr($raw, $headerSize);
         if (!preg_match('/^Location:\s*(.+)$/mi', $headers, $match)) {
