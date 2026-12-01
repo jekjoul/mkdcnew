@@ -2657,7 +2657,115 @@ class Perangkat_pembelajaran_model extends MY_Model
             $borderAttr = $node->hasAttributes() && $node->getAttribute('border') ? $node->getAttribute('border') : '';
             $hasBorders = ($borderAttr !== '0' && strpos($style, 'border: none') === false && strpos($style, 'border:none') === false);
 
-            $tblPr = '<w:tblPr><w:tblW w:w="5000" w:type="pct"/>';
+            // Lebar area cetak A4 template (11906 - 1440 - 1440 = 9026 dxa)
+            $tableTotalDxa = 9026;
+
+            // Kumpulkan semua baris & sel terlebih dahulu agar tblGrid dapat dibangun akurat untuk Google Docs & Word
+            $parsedRows = [];
+            $maxCols = 0;
+            $isIdentitasTable = false;
+            $isTandaTanganTable = false;
+            $isDistribusiProtaTable = false;
+
+            foreach ($node->getElementsByTagName('tr') as $tr) {
+                $rowCells = [];
+                $logicalCols = 0;
+                foreach ($tr->childNodes as $child) {
+                    if ($child->nodeType === XML_ELEMENT_NODE) {
+                        $n = strtolower($child->nodeName);
+                        if ($n === 'td' || $n === 'th') {
+                            $cs = ($child->hasAttributes() && $child->getAttribute('colspan')) ? max(1, (int)$child->getAttribute('colspan')) : 1;
+                            $rowCells[] = ['node' => $child, 'colspan' => $cs];
+                            $logicalCols += $cs;
+                        }
+                    }
+                }
+                if (empty($rowCells)) {
+                    continue;
+                }
+                if ($logicalCols > $maxCols) {
+                    $maxCols = $logicalCols;
+                }
+                if (count($rowCells) === 3 && trim($rowCells[1]['node']->textContent) === ':') {
+                    $isIdentitasTable = true;
+                }
+                if (count($rowCells) === 2 && !$hasBorders) {
+                    $isTandaTanganTable = true;
+                }
+                if (count($rowCells) === 5 && $hasBorders) {
+                    $h0 = strtolower(trim($rowCells[0]['node']->textContent));
+                    $h4 = strtolower(trim($rowCells[4]['node']->textContent));
+                    if ($h0 === 'no' && strpos($h4, 'semester') !== false) {
+                        $isDistribusiProtaTable = true;
+                    }
+                }
+                $parsedRows[] = $rowCells;
+            }
+
+            if (empty($parsedRows) || $maxCols <= 0) {
+                return '';
+            }
+
+            // Jika tabel ber-border 5 kolom tanpa header eksplisit cocok, tetap terapkan proporsi Distribusi Alokasi Waktu
+            if ($maxCols === 5 && $hasBorders && !$isDistribusiProtaTable) {
+                $isDistribusiProtaTable = true;
+            }
+
+            // Tentukan grid kolom presisi dalam dxa (Google Docs mematuhi tblGrid + tblLayout fixed + dxa)
+            $gridCols = [];
+            if ($isIdentitasTable && $maxCols === 3) {
+                // Identitas: Kolom 1 (21%), Kolom 2 titik dua (2%, rata kanan), Kolom 3 isi (77%)
+                $gridCols = [1895, 180, 6951];
+            } elseif ($isTandaTanganTable && $maxCols === 2) {
+                // Tanda Tangan: Kolom Kepala Sekolah diperbesar (64%), Guru (36%)
+                $gridCols = [5777, 3249];
+            } elseif ($isDistribusiProtaTable && $maxCols === 5) {
+                // Distribusi Alokasi Waktu: No (4% = pas 3 karakter), Elemen (31%), CP (51%), Alokasi Waktu (7%), Semester (7%)
+                $gridCols = [361, 2798, 4603, 632, 632];
+            } else {
+                // Deteksi lebar % dari baris pertama yang penuh, atau bagi rata
+                $pcts = [];
+                foreach ($parsedRows as $rCells) {
+                    if (count($rCells) === $maxCols) {
+                        foreach ($rCells as $idx => $rc) {
+                            $cNode = $rc['node'];
+                            $csStyle = $cNode->hasAttributes() && $cNode->getAttribute('style') ? $cNode->getAttribute('style') : '';
+                            $wPct = 0;
+                            if ($cNode->hasAttributes() && $cNode->getAttribute('width') && strpos($cNode->getAttribute('width'), '%') !== false) {
+                                $wPct = (float)str_replace('%', '', $cNode->getAttribute('width'));
+                            } elseif (preg_match('/width\s*:\s*(\d+(?:\.\d+)?)\s*%/i', $csStyle, $wm)) {
+                                $wPct = (float)$wm[1];
+                            }
+                            if ($wPct > 0) {
+                                $pcts[$idx] = $wPct;
+                            }
+                        }
+                        break;
+                    }
+                }
+                if (count($pcts) === $maxCols && array_sum($pcts) > 0) {
+                    $sumPct = array_sum($pcts);
+                    $acc = 0;
+                    for ($c = 0; $c < $maxCols; $c++) {
+                        if ($c === $maxCols - 1) {
+                            $gridCols[$c] = max(200, $tableTotalDxa - $acc);
+                        } else {
+                            $w = (int)round(($pcts[$c] / $sumPct) * $tableTotalDxa);
+                            $gridCols[$c] = max(200, $w);
+                            $acc += $gridCols[$c];
+                        }
+                    }
+                } else {
+                    $perCol = (int)floor($tableTotalDxa / $maxCols);
+                    for ($c = 0; $c < $maxCols; $c++) {
+                        $gridCols[$c] = ($c === $maxCols - 1) ? ($tableTotalDxa - ($perCol * ($maxCols - 1))) : $perCol;
+                    }
+                }
+            }
+
+            $tblPr = '<w:tblPr>'
+                   . '<w:tblW w:w="' . $tableTotalDxa . '" w:type="dxa"/>'
+                   . '<w:tblLayout w:type="fixed"/>';
             if ($hasBorders) {
                 $tblPr .= '<w:tblBorders>'
                         . '<w:top w:val="single" w:sz="4" w:space="0" w:color="A6A6A6"/>'
@@ -2666,101 +2774,78 @@ class Perangkat_pembelajaran_model extends MY_Model
                         . '<w:right w:val="single" w:sz="4" w:space="0" w:color="A6A6A6"/>'
                         . '<w:insideH w:val="single" w:sz="4" w:space="0" w:color="CCCCCC"/>'
                         . '<w:insideV w:val="single" w:sz="4" w:space="0" w:color="CCCCCC"/>'
-                        . '</w:tblBorders>';
+                        . '</w:tblBorders>'
+                        . '<w:tblCellMar>'
+                        . '<w:top w:w="50" w:type="dxa"/><w:left w:w="70" w:type="dxa"/>'
+                        . '<w:bottom w:w="50" w:type="dxa"/><w:right w:w="70" w:type="dxa"/>'
+                        . '</w:tblCellMar>';
             } else {
                 $tblPr .= '<w:tblBorders>'
                         . '<w:top w:val="none"/><w:left w:val="none"/><w:bottom w:val="none"/><w:right w:val="none"/>'
                         . '<w:insideH w:val="none"/><w:insideV w:val="none"/>'
-                        . '</w:tblBorders>';
+                        . '</w:tblBorders>'
+                        . '<w:tblCellMar>'
+                        . '<w:top w:w="30" w:type="dxa"/><w:left w:w="0" w:type="dxa"/>'
+                        . '<w:bottom w:w="30" w:type="dxa"/><w:right w:w="0" w:type="dxa"/>'
+                        . '</w:tblCellMar>';
             }
             $tblPr .= '</w:tblPr>';
 
-            $rowsXml = '';
-            foreach ($node->getElementsByTagName('tr') as $tr) {
-                $rowCells = [];
-                foreach ($tr->childNodes as $child) {
-                    if ($child->nodeType === XML_ELEMENT_NODE) {
-                        $n = strtolower($child->nodeName);
-                        if ($n === 'td' || $n === 'th') {
-                            $rowCells[] = $child;
-                        }
-                    }
-                }
-                $numCols = count($rowCells);
-                if ($numCols === 0) {
-                    continue;
-                }
-                $rowsXml .= '<w:tr>';
-                $isIdentitasRow = ($numCols === 3 && trim($rowCells[1]->textContent) === ':');
-                $isTandaTanganRow = ($numCols === 2 && !$hasBorders);
+            $tblGrid = '<w:tblGrid>';
+            foreach ($gridCols as $gcW) {
+                $tblGrid .= '<w:gridCol w:w="' . (int)$gcW . '"/>';
+            }
+            $tblGrid .= '</w:tblGrid>';
 
-                foreach ($rowCells as $cellIdx => $cell) {
+            $rowsXml = '';
+            foreach ($parsedRows as $rowCells) {
+                $numCols = count($rowCells);
+                $isIdentitasRow = ($isIdentitasTable && $numCols === 3);
+                $rowsXml .= '<w:tr>';
+                $colCursor = 0;
+
+                foreach ($rowCells as $cellIdx => $rc) {
+                    $cell = $rc['node'];
+                    $colspanVal = $rc['colspan'];
                     $cTag = strtolower($cell->nodeName);
                     $cStyle = $cell->hasAttributes() && $cell->getAttribute('style') ? $cell->getAttribute('style') : '';
                     $isTh = ($cTag === 'th');
 
-                    // Deteksi lebar kolom (pct)
-                    $widthPct = 0;
-                    if ($cell->hasAttributes() && $cell->getAttribute('width')) {
-                        $wAttr = trim($cell->getAttribute('width'));
-                        if (strpos($wAttr, '%') !== false) {
-                            $widthPct = (float)str_replace('%', '', $wAttr);
+                    // Hitung lebar dxa persis berdasarkan grid kolom yang di-span
+                    $tcDxa = 0;
+                    for ($k = 0; $k < $colspanVal; $k++) {
+                        if (isset($gridCols[$colCursor + $k])) {
+                            $tcDxa += $gridCols[$colCursor + $k];
                         }
                     }
-                    if (!$widthPct && preg_match('/width\s*:\s*(\d+(?:\.\d+)?)\s*%/i', $cStyle, $wMatch)) {
-                        $widthPct = (float)$wMatch[1];
+                    if ($tcDxa <= 0) {
+                        $tcDxa = (int)round($tableTotalDxa / max(1, $numCols));
                     }
 
-                    // Penyesuaian khusus identitas (kolom titik dua sangat ramping agar isi konten tidak mepet)
-                    if ($isIdentitasRow) {
-                        if ($cellIdx === 0 && (!$widthPct || $widthPct > 30)) $widthPct = 25;
-                        elseif ($cellIdx === 1) $widthPct = 1; // Ramping sekali (1%)
-                        elseif ($cellIdx === 2 && (!$widthPct || $widthPct < 60)) $widthPct = 74;
-                    } elseif ($isTandaTanganRow) {
-                        // Penyesuaian tanda tangan: kepala sekolah diperlebar (60%), guru (40%)
-                        if ($cellIdx === 0 && (!$widthPct || $widthPct < 55)) $widthPct = 60;
-                        elseif ($cellIdx === 1 && (!$widthPct || $widthPct > 45)) $widthPct = 40;
-                    } elseif ($numCols === 5) {
-                        // Tabel Distribusi Alokasi Waktu: Kolom No diperkecil (3%), Elemen diperbesar (30%), CP diperbesar (50%), Alokasi (9%), Semester (8%)
-                        $default5 = [0 => 3, 1 => 30, 2 => 50, 3 => 9, 4 => 8];
-                        if (isset($default5[$cellIdx])) {
-                            if (!$widthPct || ($cellIdx === 0 && $widthPct > 4) || ($cellIdx === 1 && $widthPct < 30) || ($cellIdx === 2 && $widthPct < 50)) {
-                                $widthPct = $default5[$cellIdx];
-                            }
-                        }
-                    }
-
-                    // Dukungan colspan (gridSpan)
-                    $colspanVal = 1;
-                    if ($cell->hasAttributes() && $cell->getAttribute('colspan')) {
-                        $colspanVal = (int)$cell->getAttribute('colspan');
-                    }
-
+                    // Susun elemen <w:tcPr> sesuai urutan standar OOXML (tcW, gridSpan, tcBorders, shd, tcMar, vAlign)
                     $tcPr = '<w:tcPr>';
+                    $tcPr .= '<w:tcW w:w="' . $tcDxa . '" w:type="dxa"/>';
                     if ($colspanVal > 1) {
                         $tcPr .= '<w:gridSpan w:val="' . $colspanVal . '"/>';
-                        if ($colspanVal >= 5) {
-                            $widthPct = 100;
-                        } elseif ($colspanVal === 3 && $numCols <= 3) {
-                            $widthPct = 83; // 3% + 30% + 50%
-                        }
-                    }
-
-                    if ($widthPct > 0) {
-                        $tcWVal = (int)round($widthPct * 50); // 100% = 5000 pct
-                        $tcPr .= '<w:tcW w:w="' . $tcWVal . '" w:type="pct"/>';
-                    }
-
-                    // Hapus padding/margin horizontal kolom titik dua agar sangat rapat & ramping
-                    if ($isIdentitasRow && $cellIdx === 1) {
-                        $tcPr .= '<w:tcMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tcMar>';
-                    }
-                    if ($isTh || strpos($cStyle, 'background') !== false) {
-                        $tcPr .= '<w:shd w:val="clear" w:color="auto" w:fill="F2F4F7"/>';
                     }
                     if (!$hasBorders || strpos($cStyle, 'border: none') !== false || strpos($cStyle, 'border:none') !== false) {
                         $tcPr .= '<w:tcBorders><w:top w:val="none"/><w:left w:val="none"/><w:bottom w:val="none"/><w:right w:val="none"/></w:tcBorders>';
                     }
+                    if ($isTh || strpos($cStyle, 'background') !== false) {
+                        $tcPr .= '<w:shd w:val="clear" w:color="auto" w:fill="F2F4F7"/>';
+                    }
+
+                    // Margin sel presisi untuk kolom ramping
+                    if ($isIdentitasRow && $cellIdx === 1) {
+                        $tcPr .= '<w:tcMar><w:left w:w="0" w:type="dxa"/><w:right w:w="40" w:type="dxa"/></w:tcMar>';
+                    } elseif ($isIdentitasRow && $cellIdx === 2) {
+                        $tcPr .= '<w:tcMar><w:left w:w="60" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tcMar>';
+                    } elseif ($isDistribusiProtaTable && $colspanVal === 1 && $colCursor === 0) {
+                        $tcPr .= '<w:tcMar><w:left w:w="20" w:type="dxa"/><w:right w:w="20" w:type="dxa"/></w:tcMar>';
+                    } elseif ($isDistribusiProtaTable && $colspanVal === 1 && ($colCursor === 3 || $colCursor === 4)) {
+                        $tcPr .= '<w:tcMar><w:left w:w="30" w:type="dxa"/><w:right w:w="30" w:type="dxa"/></w:tcMar>';
+                    }
+
                     $tcPr .= '<w:vAlign w:val="top"/>';
                     $tcPr .= '</w:tcPr>';
 
@@ -2768,13 +2853,22 @@ class Perangkat_pembelajaran_model extends MY_Model
                     if (strpos($cStyle, 'text-align:center') !== false || strpos($cStyle, 'text-align: center') !== false) $align = 'center';
                     elseif (strpos($cStyle, 'text-align:right') !== false || strpos($cStyle, 'text-align: right') !== false) $align = 'right';
 
-                    $runs = $this->renderInlineToWordML($cell, ['b' => $isTh, 'sz' => ($isTh ? '20' : '19')]);
+                    // Paksa teks titik dua di Identitas rata kanan, serta No/Alokasi/Semester di Distribusi rata tengah
+                    if ($isIdentitasRow && $cellIdx === 1) {
+                        $align = 'right';
+                    } elseif ($isDistribusiProtaTable && $colspanVal === 1 && ($colCursor === 0 || $colCursor === 3 || $colCursor === 4)) {
+                        $align = 'center';
+                    }
+
+                    $fontSz = $isTh ? ($isDistribusiProtaTable ? '18' : '20') : '19';
+                    $runs = $this->renderInlineToWordML($cell, ['b' => $isTh, 'sz' => $fontSz]);
                     if (empty(trim($runs))) {
                         $runs = '<w:r><w:t></w:t></w:r>';
                     }
 
                     $pXml = '<w:p><w:pPr><w:jc w:val="' . $align . '"/><w:spacing w:after="40" w:line="240" w:lineRule="auto"/></w:pPr>' . $runs . '</w:p>';
                     $rowsXml .= '<w:tc>' . $tcPr . $pXml . '</w:tc>';
+                    $colCursor += $colspanVal;
                 }
                 $rowsXml .= '</w:tr>';
             }
@@ -2782,7 +2876,7 @@ class Perangkat_pembelajaran_model extends MY_Model
             if ($rowsXml === '') {
                 return '';
             }
-            return '<w:tbl>' . $tblPr . $rowsXml . '</w:tbl><w:p><w:pPr><w:spacing w:after="120"/></w:pPr></w:p>';
+            return '<w:tbl>' . $tblPr . $tblGrid . $rowsXml . '</w:tbl><w:p><w:pPr><w:spacing w:after="120"/></w:pPr></w:p>';
         }
 
         if (in_array($tag, ['ul', 'ol'])) {
