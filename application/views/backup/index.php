@@ -788,10 +788,20 @@ $(document).ready(function() {
                 clearInterval(dbPollTimer);
                 dbModal.hide();
 
+                var detail = err || '';
+                if (xhr && xhr.responseJSON && xhr.responseJSON.message) {
+                    detail = xhr.responseJSON.message;
+                } else if (xhr && xhr.status) {
+                    var snippet = (xhr.responseText || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().substring(0, 180);
+                    detail = 'HTTP ' + xhr.status + (detail ? ' ' + detail : '') + (snippet ? ' — ' + snippet : '');
+                } else if (!detail) {
+                    detail = 'Koneksi terputus / timeout server';
+                }
+
                 Swal.fire({
                     icon: 'error',
                     title: 'Terjadi Kesalahan',
-                    text: 'Gagal memproses backup database: ' + (err || 'Koneksi terputus'),
+                    text: 'Gagal memproses backup database: ' + detail,
                     confirmButtonColor: '#dc2626'
                 });
             }
@@ -1041,10 +1051,20 @@ $(document).ready(function() {
                 clearInterval(pollTimer);
                 compressModal.hide();
 
+                var detail = err || '';
+                if (xhr && xhr.responseJSON && xhr.responseJSON.message) {
+                    detail = xhr.responseJSON.message;
+                } else if (xhr && xhr.status) {
+                    var snippet = (xhr.responseText || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().substring(0, 180);
+                    detail = 'HTTP ' + xhr.status + (detail ? ' ' + detail : '') + (snippet ? ' — ' + snippet : '');
+                } else if (!detail) {
+                    detail = 'Koneksi terputus / timeout server';
+                }
+
                 Swal.fire({
                     icon: 'error',
                     title: 'Terjadi Kesalahan',
-                    text: 'Gagal memproses backup uploads: ' + (err || 'Koneksi terputus'),
+                    text: 'Gagal memproses backup uploads: ' + detail,
                     confirmButtonColor: '#dc2626'
                 });
             }
@@ -1188,6 +1208,9 @@ $(document).ready(function() {
         });
     });
 
+    var currentChunkUploadId = null;
+    var isChunkUploadCanceled = false;
+
     function startUploadRestore(file) {
         var modalEl = document.getElementById('modalUploadProgress');
         var progressModal = new bootstrap.Modal(modalEl);
@@ -1200,118 +1223,150 @@ $(document).ready(function() {
         $('#uploadMetricBytes').text('0 B / ' + formatBytes(file.size));
         $('#uploadMetricSpeed').text('0 KB/s');
         $('#uploadMetricEta').text('Menghitung...');
-        $('#uploadStatusDetail').html('Proses pengunggahan sedang berlangsung. Mohon jangan menutup atau memuat ulang jendela browser ini.');
+        $('#uploadStatusDetail').html('Proses pengunggahan bertahap (chunked upload) sedang berlangsung agar aman dari batas ukuran upload server. Mohon jangan menutup halaman ini.');
         $('#uploadModalFooter').show();
         $('#btnCancelUpload').prop('disabled', false).show();
 
         progressModal.show();
 
-        var formData = new FormData();
-        formData.append('restore_uploads_file', file);
-        formData.append('ajax', '1');
-        <?php if ($this->config->item('csrf_protection')): ?>
-        formData.append('<?php echo $this->security->get_csrf_token_name(); ?>', '<?php echo $this->security->get_csrf_hash(); ?>');
-        <?php endif; ?>
+        // Potong berkas menjadi 1.5 MB per chunk agar lolos batas upload_max_filesize / post_max_size server
+        var chunkSize = 1572864;
+        var totalChunks = Math.max(1, Math.ceil(file.size / chunkSize));
+        currentChunkUploadId = 'up_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+        isChunkUploadCanceled = false;
 
-        activeUploadXhr = new XMLHttpRequest();
         uploadStartTime = Date.now();
         lastLoadedBytes = 0;
         lastSpeedCalcTime = Date.now();
 
-        // Pantau transmisi data
-        activeUploadXhr.upload.addEventListener('progress', function(e) {
-            if (e.lengthComputable) {
-                var percent = Math.min(100, Math.round((e.loaded / e.total) * 100));
-                $('#uploadProgressBar').css('width', percent + '%').text(percent + '%').attr('aria-valuenow', percent);
-                $('#uploadPercentBadge').text(percent + '%');
-                $('#uploadMetricBytes').text(formatBytes(e.loaded) + ' / ' + formatBytes(e.total));
+        var csrfName = <?php echo $this->config->item('csrf_protection') ? json_encode($this->security->get_csrf_token_name()) : 'null'; ?>;
+        var csrfHash = <?php echo $this->config->item('csrf_protection') ? json_encode($this->security->get_csrf_hash()) : 'null'; ?>;
 
-                // Hitung kecepatan transfer dan estimasi sisa waktu
-                var now = Date.now();
-                var timeDiff = (now - lastSpeedCalcTime) / 1000;
-                if (timeDiff >= 0.5 || percent === 100) {
-                    var bytesDiff = e.loaded - lastLoadedBytes;
-                    var speed = timeDiff > 0 ? (bytesDiff / timeDiff) : 0;
-                    $('#uploadMetricSpeed').text(formatBytes(speed) + '/s');
+        function uploadChunk(chunkIndex) {
+            if (isChunkUploadCanceled) return;
 
-                    if (speed > 0) {
-                        var remainingBytes = e.total - e.loaded;
-                        var etaSeconds = remainingBytes / speed;
-                        $('#uploadMetricEta').text(formatTime(etaSeconds));
+            var start = chunkIndex * chunkSize;
+            var end = Math.min(file.size, start + chunkSize);
+            var blob = file.slice(start, end);
+
+            var formData = new FormData();
+            formData.append('upload_id', currentChunkUploadId);
+            formData.append('chunk_index', chunkIndex);
+            formData.append('total_chunks', totalChunks);
+            formData.append('filename', file.name);
+            formData.append('chunk', blob, file.name);
+            if (csrfName && csrfHash) {
+                formData.append(csrfName, csrfHash);
+            }
+
+            activeUploadXhr = new XMLHttpRequest();
+
+            activeUploadXhr.upload.addEventListener('progress', function(e) {
+                if (e.lengthComputable) {
+                    var totalLoaded = Math.min(file.size, start + e.loaded);
+                    var percent = file.size > 0 ? Math.min(100, Math.round((totalLoaded / file.size) * 100)) : 100;
+                    $('#uploadProgressBar').css('width', percent + '%').text(percent + '%').attr('aria-valuenow', percent);
+                    $('#uploadPercentBadge').text(percent + '%');
+                    $('#uploadMetricBytes').text(formatBytes(totalLoaded) + ' / ' + formatBytes(file.size));
+
+                    var now = Date.now();
+                    var timeDiff = (now - lastSpeedCalcTime) / 1000;
+                    if (timeDiff >= 0.4 || percent === 100) {
+                        var bytesDiff = totalLoaded - lastLoadedBytes;
+                        var speed = timeDiff > 0 ? Math.max(0, bytesDiff / timeDiff) : 0;
+                        if (speed > 0) {
+                            $('#uploadMetricSpeed').text(formatBytes(speed) + '/s');
+                            var remainingBytes = Math.max(0, file.size - totalLoaded);
+                            $('#uploadMetricEta').text(formatTime(remainingBytes / speed));
+                        }
+                        lastLoadedBytes = totalLoaded;
+                        lastSpeedCalcTime = now;
                     }
 
-                    lastLoadedBytes = e.loaded;
-                    lastSpeedCalcTime = now;
+                    if (chunkIndex === totalChunks - 1 && percent >= 100) {
+                        $('#uploadStatusText').text('Ekstraksi Berkas Cadangan...');
+                        $('#uploadStatusDetail').html('<span class="spinner-border spinner-border-sm me-1 text-primary" role="status"></span> <strong>Pengunggahan selesai 100%!</strong> Server saat ini sedang mengekstrak arsip ZIP dan menimpa berkas pada direktori <code>/uploads</code>. Mohon tetap menunggu hingga selesai...');
+                        $('#uploadMetricEta').text('Mengekstrak...');
+                        $('#uploadModalFooter').hide();
+                    }
+                }
+            });
+
+            activeUploadXhr.addEventListener('load', function() {
+                if (isChunkUploadCanceled) return;
+                var response = null;
+                try {
+                    response = JSON.parse(activeUploadXhr.responseText);
+                } catch (err) {
+                    response = null;
                 }
 
-                if (percent >= 100) {
-                    $('#uploadStatusText').text('Ekstraksi Berkas Cadangan...');
-                    $('#uploadStatusDetail').html('<span class="spinner-border spinner-border-sm me-1 text-primary" role="status"></span> <strong>Pengunggahan selesai 100%!</strong> Server saat ini sedang mengekstrak arsip ZIP dan menimpa berkas pada direktori <code>/uploads</code>. Mohon tetap menunggu hingga selesai...');
-                    $('#uploadMetricEta').text('Mengekstrak...');
-                    $('#uploadModalFooter').hide(); // Sembunyikan tombol batalkan saat proses ekstraksi server
+                if (response && response.csrf_name && response.csrf_hash) {
+                    csrfName = response.csrf_name;
+                    csrfHash = response.csrf_hash;
                 }
-            }
-        });
 
-        // Respons selesai dari server
-        activeUploadXhr.addEventListener('load', function() {
-            var response = null;
-            try {
-                response = JSON.parse(activeUploadXhr.responseText);
-            } catch (err) {
-                response = null;
-            }
+                if (activeUploadXhr.status >= 200 && activeUploadXhr.status < 300 && response && response.status === true) {
+                    if (chunkIndex < totalChunks - 1) {
+                        uploadChunk(chunkIndex + 1);
+                    } else {
+                        progressModal.hide();
+                        activeUploadXhr = null;
+                        currentChunkUploadId = null;
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Pemulihan Berhasil!',
+                            html: 'Seluruh aset uploads berhasil dipulihkan dari arsip <b>' + file.name + '</b>.<br><br><span class="text-success fw-bold">' + (response.message || '') + '</span>',
+                            confirmButtonColor: '#16a34a',
+                            confirmButtonText: 'Selesai'
+                        }).then(() => {
+                            window.location.reload();
+                        });
+                    }
+                } else {
+                    progressModal.hide();
+                    var snippet = (activeUploadXhr.responseText || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().substring(0, 180);
+                    var errDetail = response && response.message
+                        ? response.message
+                        : 'Terjadi kegagalan saat server memproses pemulihan arsip uploads (HTTP ' + activeUploadXhr.status + (snippet ? ' — ' + snippet : '') + ').';
+                    activeUploadXhr = null;
+                    currentChunkUploadId = null;
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Pemulihan Gagal',
+                        html: errDetail,
+                        confirmButtonColor: '#dc2626'
+                    });
+                }
+            });
 
-            progressModal.hide();
-
-            if (activeUploadXhr.status >= 200 && activeUploadXhr.status < 300 && response && response.status === true) {
-                Swal.fire({
-                    icon: 'success',
-                    title: 'Pemulihan Berhasil!',
-                    html: 'Seluruh aset uploads berhasil dipulihkan dari arsip <b>' + file.name + '</b>.<br><br><span class="text-success fw-bold">' + (response.message || '') + '</span>',
-                    confirmButtonColor: '#16a34a',
-                    confirmButtonText: 'Selesai'
-                }).then(() => {
-                    window.location.reload();
-                });
-            } else {
-                var errDetail = response && response.message ? response.message : 'Terjadi kegagalan saat server memproses pemulihan arsip uploads (Kode HTTP: ' + activeUploadXhr.status + ').';
+            activeUploadXhr.addEventListener('error', function() {
+                if (isChunkUploadCanceled) return;
+                progressModal.hide();
+                activeUploadXhr = null;
                 Swal.fire({
                     icon: 'error',
-                    title: 'Pemulihan Gagal',
-                    html: errDetail,
-                    confirmButtonColor: '#dc2626'
+                    title: 'Gangguan Jaringan',
+                    text: 'Terjadi kegagalan koneksi jaringan saat mengunggah potongan berkas ke server.'
                 });
-            }
-            activeUploadXhr = null;
-        });
-
-        // Tangani jika terjadi error koneksi
-        activeUploadXhr.addEventListener('error', function() {
-            progressModal.hide();
-            Swal.fire({
-                icon: 'error',
-                title: 'Gangguan Jaringan',
-                text: 'Terjadi kegagalan koneksi jaringan saat mengunggah berkas ke server.'
             });
-            activeUploadXhr = null;
-        });
 
-        // Tangani jika dibatalkan
-        activeUploadXhr.addEventListener('abort', function() {
-            progressModal.hide();
-            Swal.fire({
-                icon: 'info',
-                title: 'Pengunggahan Dibatalkan',
-                text: 'Proses pengunggahan berkas cadangan telah dibatalkan.'
+            activeUploadXhr.addEventListener('abort', function() {
+                progressModal.hide();
+                activeUploadXhr = null;
+                Swal.fire({
+                    icon: 'info',
+                    title: 'Pengunggahan Dibatalkan',
+                    text: 'Proses pengunggahan berkas cadangan telah dibatalkan.'
+                });
             });
-            activeUploadXhr = null;
-        });
 
-        // Eksekusi request AJAX
-        activeUploadXhr.open('POST', '<?php echo url("backup/restore_uploads"); ?>', true);
-        activeUploadXhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
-        activeUploadXhr.send(formData);
+            activeUploadXhr.open('POST', '<?php echo url("backup/restore_uploads_chunk"); ?>', true);
+            activeUploadXhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+            activeUploadXhr.send(formData);
+        }
+
+        uploadChunk(0);
     }
 
     // Handler Tombol Batalkan Upload
@@ -1327,8 +1382,24 @@ $(document).ready(function() {
                 confirmButtonText: 'Ya, Batalkan',
                 cancelButtonText: 'Lanjutkan Upload'
             }).then((res) => {
-                if (res.isConfirmed && activeUploadXhr) {
-                    activeUploadXhr.abort();
+                if (res.isConfirmed) {
+                    isChunkUploadCanceled = true;
+                    if (activeUploadXhr) {
+                        activeUploadXhr.abort();
+                    }
+                    if (currentChunkUploadId) {
+                        var cancelFd = new FormData();
+                        cancelFd.append('upload_id', currentChunkUploadId);
+                        cancelFd.append('action', 'cancel');
+                        navigator.sendBeacon ? navigator.sendBeacon('<?php echo url("backup/restore_uploads_chunk"); ?>', cancelFd) : $.ajax({
+                            url: '<?php echo url("backup/restore_uploads_chunk"); ?>',
+                            type: 'POST',
+                            data: cancelFd,
+                            processData: false,
+                            contentType: false
+                        });
+                        currentChunkUploadId = null;
+                    }
                 }
             });
         }

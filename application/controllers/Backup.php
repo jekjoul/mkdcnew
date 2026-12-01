@@ -237,15 +237,28 @@ class Backup extends MY_Controller {
 				'zip_filepath'     => $zip_filepath
 			]);
 
-			$zip = new ZipArchive();
-			if ($zip->open($zip_filepath, ZipArchive::CREATE | ZipArchive::OVERWRITE) === TRUE) {
-				$zip->addFile($sql_filepath, $sql_filename);
-				$zip->close();
+			$zipped = false;
+			if (class_exists('ZipArchive')) {
+				$zip = new ZipArchive();
+				if ($zip->open($zip_filepath, ZipArchive::CREATE | ZipArchive::OVERWRITE) === TRUE) {
+					$zip->addFile($sql_filepath, $sql_filename);
+					$zipped = ($zip->close() === TRUE && file_exists($zip_filepath) && filesize($zip_filepath) > 0);
+				}
+			} elseif (function_exists('exec')) {
+				// Fallback ke binary zip CLI di Linux jika ekstensi php-zip belum aktif
+				$out = [];
+				$ret = -1;
+				@exec('zip -j ' . escapeshellarg($zip_filepath) . ' ' . escapeshellarg($sql_filepath) . ' 2>&1', $out, $ret);
+				$zipped = ($ret === 0 && file_exists($zip_filepath) && filesize($zip_filepath) > 0);
+			}
 
+			if ($zipped) {
 				// Hapus file sql mentah setelah berhasil di-zip
 				@unlink($sql_filepath);
 				$final_filename = $zip_filename;
 				$final_filepath = $zip_filepath;
+			} else {
+				log_message('error', '[BACKUP-DB] ZipArchive tidak tersedia/gagal, menyimpan sebagai .sql: ' . $sql_filename);
 			}
 		}
 
@@ -561,42 +574,69 @@ class Backup extends MY_Controller {
 			}
 		}
 
-		// Fallback ke PHP ZipArchive jika tar.exe tidak tersedia atau gagal
-		if (!$success) {
-			$zip = new ZipArchive();
-			if ($zip->open($zip_filepath, ZipArchive::CREATE | ZipArchive::OVERWRITE) === TRUE) {
-				$processed = 0;
-				$last_update = microtime(true);
-				foreach ($file_list as $filePath) {
-					$relativePath = 'uploads/' . substr($filePath, strlen($uploads_path) + 1);
-					$zip->addFile($filePath, $relativePath);
-					$processed++;
-
-					$now = microtime(true);
-					if ($now - $last_update >= 0.2) {
-						$percent = $total_files > 0 ? min(55, round(6 + ($processed / $total_files) * 49)) : 25;
-						$this->_write_compress_progress($progress_file, [
-							'status'          => 'compressing',
-							'percent'         => $percent,
-							'processed_files' => $processed,
-							'total_files'     => $total_files,
-							'current_file'    => basename($filePath)
-						]);
-						$last_update = $now;
-					}
-				}
-
+		// Di Linux production: coba binary zip CLI dulu jika tersedia (lebih cepat & tidak butuh php-zip)
+		if (!$success && strtoupper(substr(PHP_OS, 0, 3)) !== 'WIN' && function_exists('exec')) {
+			$zip_bin = trim((string)@shell_exec('command -v zip 2>/dev/null'));
+			if (!empty($zip_bin)) {
 				$this->_write_compress_progress($progress_file, [
 					'status'          => 'finalizing',
-					'percent'         => 70,
+					'percent'         => 50,
 					'processed_files' => $total_files,
 					'total_files'     => $total_files,
-					'current_file'    => 'Menulis dan memampatkan arsip ZIP ke penyimpanan disk...'
+					'current_file'    => 'Mengompresi folder uploads via zip CLI...'
 				]);
-
-				$zip->close();
-				if (file_exists($zip_filepath) && filesize($zip_filepath) > 0) {
+				$cmd = 'cd ' . escapeshellarg(rtrim(FCPATH, '/\\')) . ' && ' . escapeshellcmd($zip_bin) . ' -rq ' . escapeshellarg($zip_filepath) . ' uploads 2>&1';
+				$out = [];
+				$ret = -1;
+				@exec($cmd, $out, $ret);
+				if ($ret === 0 && file_exists($zip_filepath) && filesize($zip_filepath) > 0) {
 					$success = true;
+				}
+			}
+		}
+
+		// Fallback ke PHP ZipArchive jika tar.exe / zip CLI tidak tersedia atau gagal
+		$zip_missing_error = false;
+		if (!$success) {
+			if (!class_exists('ZipArchive')) {
+				$zip_missing_error = true;
+				log_message('error', '[BACKUP-UPLOADS] Ekstensi PHP ZipArchive (php-zip) belum aktif di server dan binary zip CLI tidak tersedia.');
+			} else {
+				$zip = new ZipArchive();
+				if ($zip->open($zip_filepath, ZipArchive::CREATE | ZipArchive::OVERWRITE) === TRUE) {
+					$processed = 0;
+					$last_update = microtime(true);
+					foreach ($file_list as $filePath) {
+						$relativePath = 'uploads/' . substr($filePath, strlen($uploads_path) + 1);
+						$zip->addFile($filePath, $relativePath);
+						$processed++;
+
+						$now = microtime(true);
+						if ($now - $last_update >= 0.2) {
+							$percent = $total_files > 0 ? min(55, round(6 + ($processed / $total_files) * 49)) : 25;
+							$this->_write_compress_progress($progress_file, [
+								'status'          => 'compressing',
+								'percent'         => $percent,
+								'processed_files' => $processed,
+								'total_files'     => $total_files,
+								'current_file'    => basename($filePath)
+							]);
+							$last_update = $now;
+						}
+					}
+
+					$this->_write_compress_progress($progress_file, [
+						'status'          => 'finalizing',
+						'percent'         => 70,
+						'processed_files' => $total_files,
+						'total_files'     => $total_files,
+						'current_file'    => 'Menulis dan memampatkan arsip ZIP ke penyimpanan disk...'
+					]);
+
+					$zip->close();
+					if (file_exists($zip_filepath) && filesize($zip_filepath) > 0) {
+						$success = true;
+					}
 				}
 			}
 		}
@@ -605,15 +645,18 @@ class Backup extends MY_Controller {
 			if ($progress_file && file_exists($progress_file)) {
 				@unlink($progress_file);
 			}
+			$err_msg = $zip_missing_error
+				? 'Ekstensi PHP ZipArchive (php-zip) belum aktif di server production. Silakan aktifkan ekstensi zip pada PHP server (cPanel / VPS) agar kompresi ZIP dan template DOCX berfungsi.'
+				: 'Gagal membuat arsip zip untuk folder uploads. Pastikan direktori /backups writable dan disk server mencukupi.';
 			if ($is_ajax) {
 				$this->output->set_content_type('application/json')->set_output(json_encode([
 					'status'  => false,
-					'message' => 'Gagal membuat arsip zip untuk folder uploads.'
+					'message' => $err_msg
 				]));
 				return;
 			}
 			$this->session->set_flashdata('alert-type', 'danger');
-			$this->session->set_flashdata('alert', 'Gagal memproses arsip file uploads.');
+			$this->session->set_flashdata('alert', $err_msg);
 			redirect('backup');
 			return;
 		}
@@ -693,6 +736,12 @@ class Backup extends MY_Controller {
 		$cleanup_needed = false;
 
 		if ($ext === 'zip') {
+			if (!class_exists('ZipArchive')) {
+				$this->session->set_flashdata('alert-type', 'danger');
+				$this->session->set_flashdata('alert', 'Ekstensi PHP ZipArchive (php-zip) belum aktif di server. Unggah berkas .sql langsung atau aktifkan ekstensi zip di server.');
+				redirect('backup');
+				return;
+			}
 			$zip = new ZipArchive();
 			if ($zip->open($uploaded_file['tmp_name']) === TRUE) {
 				// Cari file .sql di dalam zip
@@ -760,7 +809,10 @@ class Backup extends MY_Controller {
 
 		if (!isset($_FILES['restore_uploads_file']) || $_FILES['restore_uploads_file']['error'] !== UPLOAD_ERR_OK) {
 			$error_msg = 'Harap pilih berkas cadangan uploads (.zip) yang valid untuk di-restore.';
-			if (isset($_FILES['restore_uploads_file']['error'])) {
+			$content_len = isset($_SERVER['CONTENT_LENGTH']) ? (int)$_SERVER['CONTENT_LENGTH'] : 0;
+			if (!isset($_FILES['restore_uploads_file']) && $content_len > 0) {
+				$error_msg = 'Ukuran berkas (' . $this->_format_bytes($content_len) . ') melebihi batas server (post_max_size: ' . ini_get('post_max_size') . ', upload_max_filesize: ' . ini_get('upload_max_filesize') . ').';
+			} elseif (isset($_FILES['restore_uploads_file']['error'])) {
 				if ($_FILES['restore_uploads_file']['error'] === UPLOAD_ERR_INI_SIZE || $_FILES['restore_uploads_file']['error'] === UPLOAD_ERR_FORM_SIZE) {
 					$error_msg = 'Ukuran berkas melebihi batas unggah server (' . ini_get('upload_max_filesize') . ').';
 				} elseif ($_FILES['restore_uploads_file']['error'] === UPLOAD_ERR_NO_FILE) {
@@ -847,6 +899,131 @@ class Backup extends MY_Controller {
 	}
 
 	/**
+	 * Restore Uploads via Chunked Upload (menghindari batas post_max_size / upload_max_filesize / Cloudflare)
+	 */
+	public function restore_uploads_chunk()
+	{
+		@set_time_limit(0);
+		@ini_set('memory_limit', '2048M');
+		@ini_set('max_execution_time', '3600');
+		@ini_set('max_input_time', '3600');
+
+		$upload_id    = preg_replace('/[^a-zA-Z0-9_\-]/', '', (string)$this->input->post('upload_id'));
+		$action       = (string)$this->input->post('action');
+		$chunk_index  = (int)$this->input->post('chunk_index');
+		$total_chunks = (int)$this->input->post('total_chunks');
+		$filename     = basename((string)$this->input->post('filename'));
+
+		if (empty($upload_id)) {
+			$this->output->set_content_type('application/json')->set_output(json_encode([
+				'status'  => false,
+				'message' => 'ID unggahan chunk tidak valid.'
+			]));
+			return;
+		}
+
+		$part_path = $this->backup_dir . 'tmp_restore_uploads_' . $upload_id . '.part';
+
+		if ($action === 'cancel') {
+			if (file_exists($part_path)) {
+				@unlink($part_path);
+			}
+			$this->output->set_content_type('application/json')->set_output(json_encode([
+				'status'  => true,
+				'message' => 'Unggahan dibatalkan dan berkas sementara dibersihkan.'
+			]));
+			return;
+		}
+
+		$ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+		if ($ext !== 'zip') {
+			$this->output->set_content_type('application/json')->set_output(json_encode([
+				'status'  => false,
+				'message' => 'Format berkas tidak didukung! Pemulihan aset uploads hanya mendukung arsip berekstensi .zip.'
+			]));
+			return;
+		}
+
+		if ($total_chunks <= 0 || $chunk_index < 0 || $chunk_index >= $total_chunks) {
+			$this->output->set_content_type('application/json')->set_output(json_encode([
+				'status'  => false,
+				'message' => 'Indeks potongan berkas (chunk) tidak valid.'
+			]));
+			return;
+		}
+
+		if (!isset($_FILES['chunk']) || $_FILES['chunk']['error'] !== UPLOAD_ERR_OK) {
+			$err_code = isset($_FILES['chunk']['error']) ? $_FILES['chunk']['error'] : 'MISSING';
+			$this->output->set_content_type('application/json')->set_output(json_encode([
+				'status'  => false,
+				'message' => 'Gagal menerima potongan berkas ke-' . ($chunk_index + 1) . ' (kode: ' . $err_code . ').'
+			]));
+			return;
+		}
+
+		$mode = ($chunk_index === 0) ? 'wb' : 'ab';
+		$out = @fopen($part_path, $mode);
+		$in  = @fopen($_FILES['chunk']['tmp_name'], 'rb');
+		if (!$out || !$in) {
+			if ($out) fclose($out);
+			if ($in) fclose($in);
+			$this->output->set_content_type('application/json')->set_output(json_encode([
+				'status'  => false,
+				'message' => 'Gagal menulis berkas sementara di direktori /backups. Periksa izin penulisan server.'
+			]));
+			return;
+		}
+
+		stream_copy_to_stream($in, $out);
+		fclose($in);
+		fclose($out);
+
+		$csrf_payload = [];
+		if ($this->config->item('csrf_protection')) {
+			$csrf_payload['csrf_name'] = $this->security->get_csrf_token_name();
+			$csrf_payload['csrf_hash'] = $this->security->get_csrf_hash();
+		}
+
+		// Jika belum chunk terakhir, konfirmasi lanjut ke chunk berikutnya
+		if ($chunk_index < $total_chunks - 1) {
+			$this->output->set_content_type('application/json')->set_output(json_encode(array_merge([
+				'status'      => true,
+				'completed'   => false,
+				'chunk_index' => $chunk_index
+			], $csrf_payload)));
+			return;
+		}
+
+		// Chunk terakhir selesai: ekstrak arsip ZIP ke /uploads
+		$result = $this->_execute_zip_restore_uploads($part_path);
+		if (file_exists($part_path)) {
+			@unlink($part_path);
+		}
+
+		if ($result['status']) {
+			$this->activity_model->add(logged('name') . ' merestore berkas uploads dari unggahan: ' . $filename . ' (' . $result['count'] . ' berkas dipulihkan)', logged('id'));
+			$success_msg = 'Aset uploads berhasil dipulihkan dari berkas <strong>' . htmlspecialchars($filename) . '</strong>. ' . $result['message'];
+			$this->session->set_flashdata('alert-type', 'success');
+			$this->session->set_flashdata('alert', $success_msg);
+
+			$this->output->set_content_type('application/json')->set_output(json_encode(array_merge([
+				'status'    => true,
+				'completed' => true,
+				'message'   => $result['message'],
+				'count'     => $result['count'],
+				'filename'  => $filename
+			], $csrf_payload)));
+			return;
+		}
+
+		$this->output->set_content_type('application/json')->set_output(json_encode(array_merge([
+			'status'    => false,
+			'completed' => true,
+			'message'   => 'Gagal merestore aset uploads: ' . htmlspecialchars($result['message'])
+		], $csrf_payload)));
+	}
+
+	/**
 	 * Restore Database dari berkas lokal yang tersimpan di server
 	 */
 	public function restore_local($filename = '')
@@ -876,6 +1053,12 @@ class Backup extends MY_Controller {
 		$cleanup_needed = false;
 
 		if ($ext === 'zip') {
+			if (!class_exists('ZipArchive')) {
+				$this->session->set_flashdata('alert-type', 'danger');
+				$this->session->set_flashdata('alert', 'Ekstensi PHP ZipArchive (php-zip) belum aktif di server. Unggah berkas .sql langsung atau aktifkan ekstensi zip di server.');
+				redirect('backup');
+				return;
+			}
 			$zip = new ZipArchive();
 			if ($zip->open($filepath) === TRUE) {
 				$sql_internal_name = null;
@@ -1114,22 +1297,42 @@ class Backup extends MY_Controller {
 	 */
 	private function _dump_db_php($output_path, $progress_file = null, $is_zip = false)
 	{
-		$mysqli = new mysqli(
-			$this->db->hostname,
+		if (function_exists('mysqli_report')) {
+			@mysqli_report(MYSQLI_REPORT_OFF);
+		}
+
+		$host = (string)$this->db->hostname;
+		$port = $this->db->port ? (int)$this->db->port : 3306;
+		if (strpos($host, ':') !== false && strpos($host, '/') === false) {
+			list($host_part, $port_part) = explode(':', $host, 2);
+			$host = $host_part;
+			if (is_numeric($port_part)) {
+				$port = (int)$port_part;
+			}
+		}
+
+		$mysqli = @new mysqli(
+			$host,
 			$this->db->username,
 			$this->db->password,
 			$this->db->database,
-			$this->db->port ? (int)$this->db->port : 3306
+			$port
 		);
 
 		if ($mysqli->connect_error) {
+			log_message('error', '[BACKUP-DB] Koneksi mysqli gagal: ' . $mysqli->connect_error);
 			return false;
 		}
 		$mysqli->set_charset('utf8mb4');
 
 		$tables = [];
-		$res = $mysqli->query("SHOW TABLES");
+		$res = $mysqli->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'");
 		if (!$res) {
+			$res = $mysqli->query("SHOW TABLES");
+		}
+		if (!$res) {
+			log_message('error', '[BACKUP-DB] SHOW TABLES gagal: ' . $mysqli->error);
+			$mysqli->close();
 			return false;
 		}
 
@@ -1205,7 +1408,9 @@ class Backup extends MY_Controller {
 			$create_res = $mysqli->query("SHOW CREATE TABLE `$table`");
 			if ($create_res) {
 				$create_row = $create_res->fetch_assoc();
-				fwrite($fp, $create_row['Create Table'] . ";\n\n");
+				if (isset($create_row['Create Table'])) {
+					fwrite($fp, $create_row['Create Table'] . ";\n\n");
+				}
 			}
 
 			// Dump data dalam batch
@@ -1214,6 +1419,9 @@ class Backup extends MY_Controller {
 				$batch_size = 500;
 				for ($i = 0; $i < $total_rows; $i += $batch_size) {
 					$data_res = $mysqli->query("SELECT * FROM `$table` LIMIT $i, $batch_size");
+					if (!$data_res) {
+						continue;
+					}
 					$rows_values = [];
 					while ($row_data = $data_res->fetch_row()) {
 						$escaped = [];
@@ -1340,6 +1548,57 @@ class Backup extends MY_Controller {
 	{
 		if (!file_exists($zip_filepath) || filesize($zip_filepath) === 0) {
 			return ['status' => false, 'message' => 'Berkas arsip ZIP kosong atau tidak terbaca.', 'count' => 0];
+		}
+
+		if (!class_exists('ZipArchive')) {
+			// Fallback ke unzip CLI di Linux jika ekstensi php-zip belum aktif
+			if (strtoupper(substr(PHP_OS, 0, 3)) !== 'WIN' && function_exists('exec')) {
+				$unzip_bin = trim((string)@shell_exec('command -v unzip 2>/dev/null'));
+				if (!empty($unzip_bin)) {
+					$tmp_extract = $this->backup_dir . 'tmp_unzip_' . uniqid() . DIRECTORY_SEPARATOR;
+					@mkdir($tmp_extract, 0755, true);
+					$out = [];
+					$ret = -1;
+					@exec(escapeshellcmd($unzip_bin) . ' -oq ' . escapeshellarg($zip_filepath) . ' -d ' . escapeshellarg($tmp_extract) . ' 2>&1', $out, $ret);
+					if ($ret === 0 && is_dir($tmp_extract)) {
+						$src_base = is_dir($tmp_extract . 'uploads') ? ($tmp_extract . 'uploads') : rtrim($tmp_extract, '/\\');
+						$uploads_base = rtrim(FCPATH, '/\\') . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR;
+						if (!is_dir($uploads_base)) {
+							@mkdir($uploads_base, 0755, true);
+						}
+						$copied = 0;
+						$it = new RecursiveIteratorIterator(
+							new RecursiveDirectoryIterator($src_base, RecursiveDirectoryIterator::SKIP_DOTS),
+							RecursiveIteratorIterator::SELF_FIRST
+						);
+						foreach ($it as $item) {
+							$rel = ltrim(substr($item->getPathname(), strlen($src_base)), '/\\');
+							$dest = $uploads_base . $rel;
+							if ($item->isDir()) {
+								if (!is_dir($dest)) @mkdir($dest, 0755, true);
+							} else {
+								$dest_dir = dirname($dest);
+								if (!is_dir($dest_dir)) @mkdir($dest_dir, 0755, true);
+								if (@copy($item->getPathname(), $dest)) $copied++;
+							}
+						}
+						$clean_it = new RecursiveIteratorIterator(
+							new RecursiveDirectoryIterator($tmp_extract, RecursiveDirectoryIterator::SKIP_DOTS),
+							RecursiveIteratorIterator::CHILD_FIRST
+						);
+						foreach ($clean_it as $ci) {
+							if ($ci->isDir()) @rmdir($ci->getPathname()); else @unlink($ci->getPathname());
+						}
+						@rmdir($tmp_extract);
+						return [
+							'status'  => true,
+							'message' => 'Berhasil memulihkan ' . number_format($copied, 0, ',', '.') . ' berkas ke direktori uploads.',
+							'count'   => $copied
+						];
+					}
+				}
+			}
+			return ['status' => false, 'message' => 'Ekstensi PHP ZipArchive (php-zip) belum aktif di server.', 'count' => 0];
 		}
 
 		$zip = new ZipArchive();
