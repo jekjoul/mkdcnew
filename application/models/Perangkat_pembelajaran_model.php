@@ -5,6 +5,8 @@ class Perangkat_pembelajaran_model extends MY_Model
 {
     private $perangkat_table = 'perangkat_pembelajaran';
     private $agenda_table = 'agenda_pembelajaran';
+    private $wordml_field = 'file_prota';
+    private $wordml_in_section_f = false;
 
     public function ensureTables()
     {
@@ -2512,8 +2514,29 @@ class Perangkat_pembelajaran_model extends MY_Model
             // Wajib XML-escaped (&amp;) agar word/document.xml tetap valid saat diunggah ke Google Drive
             $doc_xml = preg_replace('/PROGRAM\s+TAHUNAN/u', htmlspecialchars('CP, ATP & ALOKASI WAKTU TERPADU', ENT_XML1, 'UTF-8'), $doc_xml, 1);
             $doc_xml = preg_replace('/\(PROTA\)/u', '', $doc_xml, 1);
+
+            // Naikkan posisi Nama Guru & NIY pada cover 1 baris dengan menghapus 1 paragraf spasi kosong tepat di atas Nama Guru
+            $cover_dom = new DOMDocument();
+            libxml_use_internal_errors(true);
+            if ($cover_dom->loadXML($doc_xml)) {
+                $xpath = new DOMXPath($cover_dom);
+                $xpath->registerNamespace('w', 'http://schemas.openxmlformats.org/wordprocessingml/2006/main');
+                $body_ps = $xpath->query('//w:body/w:p');
+                for ($pi = 1; $pi < $body_ps->length; $pi++) {
+                    $curr_p = $body_ps->item($pi);
+                    if (trim($curr_p->textContent) === trim($nama_guru)) {
+                        $prev_p = $body_ps->item($pi - 1);
+                        if ($prev_p && trim($prev_p->textContent) === '' && strpos($cover_dom->saveXML($prev_p), '<w:drawing') === false) {
+                            $prev_p->parentNode->removeChild($prev_p);
+                            $doc_xml = $cover_dom->saveXML();
+                        }
+                        break;
+                    }
+                }
+            }
+            libxml_clear_errors();
         }
-        $page2_wordml = '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' . $this->convertHtmlToWordML($html_content);
+        $page2_wordml = '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' . $this->convertHtmlToWordML($html_content, $field);
 
         // 3. Sisipkan konten halaman 2 sebelum penutup section body (<w:sectPr)
         $sect_pos = strrpos($doc_xml, '<w:sectPr');
@@ -2566,9 +2589,12 @@ class Perangkat_pembelajaran_model extends MY_Model
      * @param string $html
      * @return string
      */
-    public function convertHtmlToWordML($html)
+    public function convertHtmlToWordML($html, $field = 'file_prota')
     {
         if (empty(trim($html))) return '';
+
+        $this->wordml_field = $field;
+        $this->wordml_in_section_f = false;
 
         $dom = new DOMDocument();
         libxml_use_internal_errors(true);
@@ -2590,10 +2616,13 @@ class Perangkat_pembelajaran_model extends MY_Model
      */
     private function renderWordMLNode($node)
     {
+        $isCpAtp = ($this->wordml_field === 'file_cp_atp');
+
         if ($node->nodeType === XML_TEXT_NODE) {
             $text = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', trim($node->textContent));
             if ($text === '') return '';
-            return '<w:p><w:pPr><w:spacing w:after="100"/></w:pPr><w:r><w:t xml:space="preserve">' . htmlspecialchars($text, ENT_XML1, 'UTF-8') . '</w:t></w:r></w:p>';
+            $jcXml = $isCpAtp ? '<w:jc w:val="both"/><w:spacing w:after="120" w:line="260" w:lineRule="auto"/>' : '<w:spacing w:after="100"/>';
+            return '<w:p><w:pPr>' . $jcXml . '</w:pPr><w:r><w:t xml:space="preserve">' . htmlspecialchars($text, ENT_XML1, 'UTF-8') . '</w:t></w:r></w:p>';
         }
 
         $tag = strtolower($node->nodeName);
@@ -2607,7 +2636,7 @@ class Perangkat_pembelajaran_model extends MY_Model
         }
 
         if (in_array($tag, ['h1', 'h2', 'h3', 'h4'])) {
-            $align = 'center';
+            $align = $isCpAtp ? 'left' : 'center';
             $sz = '28';
             $color = '10403B';
             if ($tag === 'h1') { $sz = '32'; }
@@ -2616,12 +2645,22 @@ class Perangkat_pembelajaran_model extends MY_Model
             elseif ($tag === 'h4') { $sz = '22'; $color = '333333'; $align = 'left'; }
 
             $style = $node->hasAttributes() && $node->getAttribute('style') ? $node->getAttribute('style') : '';
-            if (strpos($style, 'text-align: left') !== false) $align = 'left';
-            if (strpos($style, 'text-align: center') !== false) $align = 'center';
-            if (strpos($style, 'text-align: right') !== false) $align = 'right';
+            if (preg_match('/text-align\s*:\s*left/i', $style)) $align = 'left';
+            elseif (preg_match('/text-align\s*:\s*center/i', $style)) $align = $isCpAtp ? 'left' : 'center';
+            elseif (preg_match('/text-align\s*:\s*right/i', $style)) $align = 'right';
 
+            if ($isCpAtp) {
+                $hText = trim($node->textContent);
+                if (preg_match('/^F\.\s*/i', $hText) || stripos($hText, 'profil pelajar') !== false || stripos($hText, 'glosarium') !== false || stripos($hText, 'sumber pembelajaran') !== false) {
+                    $this->wordml_in_section_f = true;
+                } elseif (preg_match('/^[A-E]\.\s*/i', $hText)) {
+                    $this->wordml_in_section_f = false;
+                }
+            }
+
+            $spacingXml = $isCpAtp ? '<w:spacing w:before="280" w:after="140"/>' : '<w:spacing w:before="200" w:after="120"/>';
             $runs = $this->renderInlineToWordML($node, ['b' => true, 'sz' => $sz, 'color' => $color]);
-            return '<w:p><w:pPr><w:jc w:val="' . $align . '"/><w:spacing w:before="200" w:after="120"/></w:pPr>' . $runs . '</w:p>';
+            return '<w:p><w:pPr><w:jc w:val="' . $align . '"/>' . $spacingXml . '</w:pPr>' . $runs . '</w:p>';
         }
 
         if (in_array($tag, ['p', 'div'])) {
@@ -2641,15 +2680,17 @@ class Perangkat_pembelajaran_model extends MY_Model
                     return $inner;
                 }
             }
-            $align = 'left';
+            $align = $isCpAtp ? 'both' : 'left';
             $style = $node->hasAttributes() && $node->getAttribute('style') ? $node->getAttribute('style') : '';
-            if (strpos($style, 'text-align:center') !== false || strpos($style, 'text-align: center') !== false) $align = 'center';
-            elseif (strpos($style, 'text-align:right') !== false || strpos($style, 'text-align: right') !== false) $align = 'right';
-            elseif (strpos($style, 'text-align:justify') !== false || strpos($style, 'text-align: justify') !== false) $align = 'both';
+            if (preg_match('/text-align\s*:\s*center/i', $style)) $align = 'center';
+            elseif (preg_match('/text-align\s*:\s*right/i', $style)) $align = 'right';
+            elseif (preg_match('/text-align\s*:\s*justify/i', $style)) $align = 'both';
+            elseif (preg_match('/text-align\s*:\s*left/i', $style)) $align = $isCpAtp ? 'both' : 'left';
 
             $runs = $this->renderInlineToWordML($node, ['sz' => '22', 'color' => '222222']);
             if (empty(trim($runs))) return '';
-            return '<w:p><w:pPr><w:jc w:val="' . $align . '"/><w:spacing w:after="100" w:line="240" w:lineRule="auto"/></w:pPr>' . $runs . '</w:p>';
+            $pSpacing = $isCpAtp ? '<w:spacing w:after="120" w:line="260" w:lineRule="auto"/>' : '<w:spacing w:after="100" w:line="240" w:lineRule="auto"/>';
+            return '<w:p><w:pPr><w:jc w:val="' . $align . '"/>' . $pSpacing . '</w:pPr>' . $runs . '</w:p>';
         }
 
         if ($tag === 'table') {
@@ -2706,13 +2747,23 @@ class Perangkat_pembelajaran_model extends MY_Model
                 return '';
             }
 
-            // Jika tabel ber-border 5 kolom tanpa header eksplisit cocok, tetap terapkan proporsi Distribusi Alokasi Waktu
-            if ($maxCols === 5 && $hasBorders && !$isDistribusiProtaTable) {
+            // Fallback tabel 5 kolom PROTA hanya jika memang sedang merender file_prota
+            if ($this->wordml_field === 'file_prota' && $maxCols === 5 && $hasBorders && !$isDistribusiProtaTable) {
                 $isDistribusiProtaTable = true;
             }
 
-            // Tentukan grid kolom presisi dalam dxa (Google Docs mematuhi tblGrid + tblLayout fixed + dxa)
+            // Baca teks header baris pertama jika jumlah kolom cocok
+            $headerTexts = [];
+            if (count($parsedRows[0]) === $maxCols) {
+                foreach ($parsedRows[0] as $rc) {
+                    $headerTexts[] = strtolower(trim(preg_replace('/\s+/', ' ', $rc['node']->textContent)));
+                }
+            }
+
+            $centeredCols = [];
+            $tightCols = [];
             $gridCols = [];
+
             if ($isIdentitasTable && $maxCols === 3) {
                 // Identitas: Kolom 1 (21%), Kolom 2 titik dua (2%, rata kanan), Kolom 3 isi (77%)
                 $gridCols = [1895, 180, 6951];
@@ -2720,45 +2771,140 @@ class Perangkat_pembelajaran_model extends MY_Model
                 // Tanda Tangan: Kolom Kepala Sekolah diperbesar (64%), Guru (36%)
                 $gridCols = [5777, 3249];
             } elseif ($isDistribusiProtaTable && $maxCols === 5) {
-                // Distribusi Alokasi Waktu: No (4% = pas 3 karakter), Elemen (31%), CP (51%), Alokasi Waktu (7%), Semester (7%)
+                // Distribusi Alokasi Waktu PROTA: No (4%), Elemen (31%), CP (51%), Alokasi Waktu (7%), Semester (7%)
                 $gridCols = [361, 2798, 4603, 632, 632];
+                $centeredCols = [0, 3, 4];
+                $tightCols = [0 => 20, 3 => 30, 4 => 30];
             } else {
-                // Deteksi lebar % dari baris pertama yang penuh, atau bagi rata
-                $pcts = [];
-                foreach ($parsedRows as $rCells) {
-                    if (count($rCells) === $maxCols) {
-                        foreach ($rCells as $idx => $rc) {
-                            $cNode = $rc['node'];
-                            $csStyle = $cNode->hasAttributes() && $cNode->getAttribute('style') ? $cNode->getAttribute('style') : '';
-                            $wPct = 0;
-                            if ($cNode->hasAttributes() && $cNode->getAttribute('width') && strpos($cNode->getAttribute('width'), '%') !== false) {
-                                $wPct = (float)str_replace('%', '', $cNode->getAttribute('width'));
-                            } elseif (preg_match('/width\s*:\s*(\d+(?:\.\d+)?)\s*%/i', $csStyle, $wm)) {
-                                $wPct = (float)$wm[1];
-                            }
-                            if ($wPct > 0) {
-                                $pcts[$idx] = $wPct;
+                $matchedSpecialCpAtp = false;
+
+                if (!empty($headerTexts) && $hasBorders) {
+                    $joinedHeaders = implode(' ', $headerTexts);
+                    $hasElemen = (strpos($joinedHeaders, 'elemen') !== false);
+                    $hasTujuan = (strpos($joinedHeaders, 'tujuan') !== false || strpos($joinedHeaders, 'rumusan') !== false || preg_match('/\btp\b/', $joinedHeaders));
+                    $hasKegiatanOrAsesmen = (strpos($joinedHeaders, 'kegiatan') !== false || strpos($joinedHeaders, 'asesmen') !== false);
+                    $hasCapaian = (strpos($joinedHeaders, 'capaian') !== false || strpos($joinedHeaders, 'deskripsi') !== false);
+                    $hasNo = ($headerTexts[0] === 'no' || $headerTexts[0] === 'no.');
+                    $hasAlokasi = (strpos($joinedHeaders, 'alokasi') !== false || preg_match('/\bjp\b/', $joinedHeaders) || strpos($joinedHeaders, 'waktu') !== false);
+
+                    // Bagian B: CP Fase & Elemen Terkait (2 atau 3 kolom)
+                    if ($hasElemen && $hasCapaian && !$hasTujuan && !$hasKegiatanOrAsesmen && ($maxCols === 2 || $maxCols === 3)) {
+                        if ($maxCols === 2) {
+                            $gridCols = [2166, 6860]; // 24% | 76%
+                        } else {
+                            $gridCols = [361, 1986, 6679]; // 4% | 22% | 74%
+                            $centeredCols = [0];
+                            $tightCols = [0 => 20];
+                        }
+                        $matchedSpecialCpAtp = true;
+                    }
+                    // Bagian C: Tujuan Pembelajaran (No kecil, Elemen tetap, Lingkup Materi diperbesar sedikit, Rumusan TP diperbesar)
+                    elseif ($hasElemen && $hasTujuan && !$hasKegiatanOrAsesmen && ($maxCols === 4 || $maxCols === 5)) {
+                        if ($maxCols === 5) {
+                            $gridCols = [361, 1354, 2076, 1986, 3249]; // 4% | 15% | 23% | 22% | 36%
+                        } else {
+                            $gridCols = [361, 1625, 2708, 4332]; // 4% | 18% | 30% | 48%
+                        }
+                        $centeredCols = [0];
+                        $tightCols = [0 => 20];
+                        $matchedSpecialCpAtp = true;
+                    }
+                    // Bagian D (ATP) & Bagian E (Distribusi Alokasi Waktu) serta tabel ber-header No / Alokasi / JP
+                    elseif ($hasNo || $hasAlokasi) {
+                        $fixedWidths = [];
+                        $flexWeights = [];
+                        $fixedSum = 0;
+
+                        foreach ($headerTexts as $idx => $ht) {
+                            if ($ht === 'no' || $ht === 'no.') {
+                                $fixedWidths[$idx] = 361; // 4% (pas 3 karakter)
+                                $centeredCols[] = $idx;
+                                $tightCols[$idx] = 20;
+                                $fixedSum += 361;
+                            } elseif (strpos($ht, 'alokasi') !== false || preg_match('/\bjp\b/', $ht) || strpos($ht, 'waktu') !== false) {
+                                $fixedWidths[$idx] = 722; // 8% (Alokasi Waktu / JP)
+                                $centeredCols[] = $idx;
+                                $tightCols[$idx] = 25;
+                                $fixedSum += 722;
+                            } elseif (strpos($ht, 'semester') !== false) {
+                                $fixedWidths[$idx] = 722; // 8%
+                                $centeredCols[] = $idx;
+                                $tightCols[$idx] = 25;
+                                $fixedSum += 722;
+                            } else {
+                                if (strpos($ht, 'rumusan') !== false || strpos($ht, 'tujuan') !== false || preg_match('/\btp\b/', $ht) || strpos($ht, 'kegiatan') !== false || strpos($ht, 'deskripsi') !== false || strpos($ht, 'capaian') !== false) {
+                                    $flexWeights[$idx] = 1.35;
+                                } elseif (strpos($ht, 'materi') !== false || strpos($ht, 'lingkup') !== false || strpos($ht, 'asesmen') !== false || strpos($ht, 'bab') !== false || strpos($ht, 'pokok') !== false) {
+                                    $flexWeights[$idx] = 1.05;
+                                } elseif (strpos($ht, 'elemen') !== false || strpos($ht, 'keterangan') !== false) {
+                                    $flexWeights[$idx] = 0.85;
+                                } else {
+                                    $flexWeights[$idx] = 1.0;
+                                }
                             }
                         }
-                        break;
+
+                        $remainingDxa = max(400, $tableTotalDxa - $fixedSum);
+                        $weightSum = array_sum($flexWeights);
+                        $flexIndices = array_keys($flexWeights);
+                        $lastFlexIdx = !empty($flexIndices) ? end($flexIndices) : null;
+                        $flexAcc = 0;
+
+                        for ($c = 0; $c < $maxCols; $c++) {
+                            if (isset($fixedWidths[$c])) {
+                                $gridCols[$c] = $fixedWidths[$c];
+                            } else {
+                                if ($c === $lastFlexIdx) {
+                                    $gridCols[$c] = max(300, $remainingDxa - $flexAcc);
+                                } else {
+                                    $w = ($weightSum > 0) ? (int)round(($flexWeights[$c] / $weightSum) * $remainingDxa) : (int)floor($remainingDxa / max(1, count($flexIndices)));
+                                    $gridCols[$c] = max(300, $w);
+                                    $flexAcc += $gridCols[$c];
+                                }
+                            }
+                        }
+                        $matchedSpecialCpAtp = true;
                     }
                 }
-                if (count($pcts) === $maxCols && array_sum($pcts) > 0) {
-                    $sumPct = array_sum($pcts);
-                    $acc = 0;
-                    for ($c = 0; $c < $maxCols; $c++) {
-                        if ($c === $maxCols - 1) {
-                            $gridCols[$c] = max(200, $tableTotalDxa - $acc);
-                        } else {
-                            $w = (int)round(($pcts[$c] / $sumPct) * $tableTotalDxa);
-                            $gridCols[$c] = max(200, $w);
-                            $acc += $gridCols[$c];
+
+                if (!$matchedSpecialCpAtp) {
+                    // Deteksi lebar % dari baris pertama yang penuh, atau bagi rata
+                    $pcts = [];
+                    foreach ($parsedRows as $rCells) {
+                        if (count($rCells) === $maxCols) {
+                            foreach ($rCells as $idx => $rc) {
+                                $cNode = $rc['node'];
+                                $csStyle = $cNode->hasAttributes() && $cNode->getAttribute('style') ? $cNode->getAttribute('style') : '';
+                                $wPct = 0;
+                                if ($cNode->hasAttributes() && $cNode->getAttribute('width') && strpos($cNode->getAttribute('width'), '%') !== false) {
+                                    $wPct = (float)str_replace('%', '', $cNode->getAttribute('width'));
+                                } elseif (preg_match('/width\s*:\s*(\d+(?:\.\d+)?)\s*%/i', $csStyle, $wm)) {
+                                    $wPct = (float)$wm[1];
+                                }
+                                if ($wPct > 0) {
+                                    $pcts[$idx] = $wPct;
+                                }
+                            }
+                            break;
                         }
                     }
-                } else {
-                    $perCol = (int)floor($tableTotalDxa / $maxCols);
-                    for ($c = 0; $c < $maxCols; $c++) {
-                        $gridCols[$c] = ($c === $maxCols - 1) ? ($tableTotalDxa - ($perCol * ($maxCols - 1))) : $perCol;
+                    if (count($pcts) === $maxCols && array_sum($pcts) > 0) {
+                        $sumPct = array_sum($pcts);
+                        $acc = 0;
+                        for ($c = 0; $c < $maxCols; $c++) {
+                            if ($c === $maxCols - 1) {
+                                $gridCols[$c] = max(200, $tableTotalDxa - $acc);
+                            } else {
+                                $w = (int)round(($pcts[$c] / $sumPct) * $tableTotalDxa);
+                                $gridCols[$c] = max(200, $w);
+                                $acc += $gridCols[$c];
+                            }
+                        }
+                    } else {
+                        $perCol = (int)floor($tableTotalDxa / $maxCols);
+                        for ($c = 0; $c < $maxCols; $c++) {
+                            $gridCols[$c] = ($c === $maxCols - 1) ? ($tableTotalDxa - ($perCol * ($maxCols - 1))) : $perCol;
+                        }
                     }
                 }
             }
@@ -2780,13 +2926,14 @@ class Perangkat_pembelajaran_model extends MY_Model
                         . '<w:bottom w:w="50" w:type="dxa"/><w:right w:w="70" w:type="dxa"/>'
                         . '</w:tblCellMar>';
             } else {
+                $marTB = ($isIdentitasTable && $isCpAtp) ? '55' : '30';
                 $tblPr .= '<w:tblBorders>'
                         . '<w:top w:val="none"/><w:left w:val="none"/><w:bottom w:val="none"/><w:right w:val="none"/>'
                         . '<w:insideH w:val="none"/><w:insideV w:val="none"/>'
                         . '</w:tblBorders>'
                         . '<w:tblCellMar>'
-                        . '<w:top w:w="30" w:type="dxa"/><w:left w:w="0" w:type="dxa"/>'
-                        . '<w:bottom w:w="30" w:type="dxa"/><w:right w:w="0" w:type="dxa"/>'
+                        . '<w:top w:w="' . $marTB . '" w:type="dxa"/><w:left w:w="0" w:type="dxa"/>'
+                        . '<w:bottom w:w="' . $marTB . '" w:type="dxa"/><w:right w:w="0" w:type="dxa"/>'
                         . '</w:tblCellMar>';
             }
             $tblPr .= '</w:tblPr>';
@@ -2840,27 +2987,43 @@ class Perangkat_pembelajaran_model extends MY_Model
                         $tcPr .= '<w:tcMar><w:left w:w="0" w:type="dxa"/><w:right w:w="40" w:type="dxa"/></w:tcMar>';
                     } elseif ($isIdentitasRow && $cellIdx === 2) {
                         $tcPr .= '<w:tcMar><w:left w:w="60" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tcMar>';
-                    } elseif ($isDistribusiProtaTable && $colspanVal === 1 && $colCursor === 0) {
-                        $tcPr .= '<w:tcMar><w:left w:w="20" w:type="dxa"/><w:right w:w="20" w:type="dxa"/></w:tcMar>';
-                    } elseif ($isDistribusiProtaTable && $colspanVal === 1 && ($colCursor === 3 || $colCursor === 4)) {
-                        $tcPr .= '<w:tcMar><w:left w:w="30" w:type="dxa"/><w:right w:w="30" w:type="dxa"/></w:tcMar>';
+                    } elseif ($colspanVal === 1 && isset($tightCols[$colCursor])) {
+                        $m = (int)$tightCols[$colCursor];
+                        $tcPr .= '<w:tcMar><w:left w:w="' . $m . '" w:type="dxa"/><w:right w:w="' . $m . '" w:type="dxa"/></w:tcMar>';
                     }
 
                     $tcPr .= '<w:vAlign w:val="top"/>';
                     $tcPr .= '</w:tcPr>';
 
-                    $align = $isTh ? 'center' : 'left';
-                    if (strpos($cStyle, 'text-align:center') !== false || strpos($cStyle, 'text-align: center') !== false) $align = 'center';
-                    elseif (strpos($cStyle, 'text-align:right') !== false || strpos($cStyle, 'text-align: right') !== false) $align = 'right';
+                    $hasExplicitCenter = preg_match('/text-align\s*:\s*center/i', $cStyle);
+                    $hasExplicitRight = preg_match('/text-align\s*:\s*right/i', $cStyle);
+                    $hasExplicitJustify = preg_match('/text-align\s*:\s*justify/i', $cStyle);
 
-                    // Paksa teks titik dua di Identitas rata kanan, serta No/Alokasi/Semester di Distribusi rata tengah
+                    $align = $isTh ? 'center' : 'left';
+                    if ($hasExplicitCenter) $align = 'center';
+                    elseif ($hasExplicitRight) $align = 'right';
+                    elseif ($hasExplicitJustify) $align = 'both';
+
+                    // Terapkan perataan khusus kolom Identitas, kolom sempit (center), atau konten deskriptif CP-ATP (rata kiri-kanan)
                     if ($isIdentitasRow && $cellIdx === 1) {
                         $align = 'right';
-                    } elseif ($isDistribusiProtaTable && $colspanVal === 1 && ($colCursor === 0 || $colCursor === 3 || $colCursor === 4)) {
+                    } elseif ($isIdentitasRow) {
+                        $align = 'left';
+                    } elseif ($isTandaTanganTable) {
+                        $align = 'left';
+                    } elseif ($colspanVal === 1 && in_array($colCursor, $centeredCols, true)) {
                         $align = 'center';
+                    } elseif ($isCpAtp && !$isTh && !$hasExplicitCenter && !$hasExplicitRight) {
+                        $align = 'both';
                     }
 
-                    $fontSz = $isTh ? ($isDistribusiProtaTable ? '18' : '20') : '19';
+                    if ($maxCols >= 6) {
+                        $fontSz = '17';
+                    } elseif ($isDistribusiProtaTable || $maxCols === 5) {
+                        $fontSz = $isTh ? '18' : '19';
+                    } else {
+                        $fontSz = $isTh ? '20' : '19';
+                    }
                     $runs = $this->renderInlineToWordML($cell, ['b' => $isTh, 'sz' => $fontSz]);
                     if (empty(trim($runs))) {
                         $runs = '<w:r><w:t></w:t></w:r>';
@@ -2876,17 +3039,21 @@ class Perangkat_pembelajaran_model extends MY_Model
             if ($rowsXml === '') {
                 return '';
             }
-            return '<w:tbl>' . $tblPr . $tblGrid . $rowsXml . '</w:tbl><w:p><w:pPr><w:spacing w:after="120"/></w:pPr></w:p>';
+            $afterTableSpace = ($isIdentitasTable && $isCpAtp) ? '200' : '120';
+            return '<w:tbl>' . $tblPr . $tblGrid . $rowsXml . '</w:tbl><w:p><w:pPr><w:spacing w:after="' . $afterTableSpace . '"/></w:pPr></w:p>';
         }
 
         if (in_array($tag, ['ul', 'ol'])) {
             $xml = '';
             $num = 1;
+            $useNumbered = ($tag === 'ol') || ($isCpAtp && $this->wordml_in_section_f);
+            $jcXml = $isCpAtp ? '<w:jc w:val="both"/>' : '';
+            $spXml = $isCpAtp ? '<w:spacing w:after="90" w:line="250" w:lineRule="auto"/>' : '<w:spacing w:after="60"/>';
             foreach ($node->childNodes as $li) {
                 if ($li->nodeType !== XML_ELEMENT_NODE || strtolower($li->nodeName) !== 'li') continue;
-                $bullet = ($tag === 'ol') ? ($num++ . '. ') : '• ';
+                $bullet = $useNumbered ? ($num++ . '. ') : '• ';
                 $runs = $this->renderInlineToWordML($li, ['sz' => '22']);
-                $xml .= '<w:p><w:pPr><w:ind w:left="360"/><w:spacing w:after="60"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">' . $bullet . '</w:t></w:r>' . $runs . '</w:p>';
+                $xml .= '<w:p><w:pPr>' . $jcXml . '<w:ind w:left="360"/>' . $spXml . '</w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">' . $bullet . '</w:t></w:r>' . $runs . '</w:p>';
             }
             return $xml;
         }

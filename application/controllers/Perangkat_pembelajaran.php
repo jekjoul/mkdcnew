@@ -895,14 +895,97 @@ class Perangkat_pembelajaran extends MY_Controller
                             . "- DILARANG KERAS menyertakan markdown ```html, komentar pembuka/penutup, atau kalimat pengantar apapun.\n"
                             . "- Gunakan istilah \"murid\" bukan \"peserta didik\".";
                 } elseif ($field === 'file_cp_atp') {
-                    $cp_instruction = "\nKHUSUS UNTUK DOKUMEN TERPADU CP, ATP, DAN ALOKASI WAKTU, buat dokumen lengkap untuk satu tahun ajaran. Struktur WAJIB:"
-                                    . "\nA. Rasional dan Konteks Mata Pelajaran"
-                                    . "\nB. Capaian Pembelajaran Fase dan Elemen Terkait: tabel Elemen dan Deskripsi CP"
-                                    . "\nC. Tujuan Pembelajaran: tabel No, Elemen, CP, Materi, dan Rumusan TP"
-                                    . "\nD. Alur Tujuan Pembelajaran: tabel No, Elemen, TP, Materi, Kegiatan, Asesmen, dan Alokasi Waktu (JP)"
-                                    . "\nE. Distribusi Alokasi Waktu: tabel terpisah Semester Ganjil dan Semester Genap serta total JP"
-                                    . "\nF. Profil Pelajar Pancasila, Glosarium, dan Sumber Pembelajaran"
-                                    . "\nJangan mengembalikan teks kosong. Kirim HTML mentah lengkap, tanpa markdown code block.";
+                    // Format Nama Guru & Identitas resmi
+                    $guru_gd = (!empty($item->gelar_depan) && $item->gelar_depan !== '0') ? trim($item->gelar_depan) . ' ' : '';
+                    $guru_gb = (!empty($item->gelar_belakang) && $item->gelar_belakang !== '0') ? ', ' . trim($item->gelar_belakang) : '';
+                    $nama_guru = $guru_gd . (!empty($item->nama_ptk) ? $item->nama_ptk : 'Guru Pengampu') . $guru_gb;
+
+                    $id_guru = '';
+                    if (!empty($item->niy) && $item->niy !== '0') {
+                        $id_guru = 'NIY. ' . $item->niy;
+                    } elseif (!empty($item->nuptk) && $item->nuptk !== '0') {
+                        $id_guru = 'NUPTK. ' . $item->nuptk;
+                    } elseif (!empty($item->nip) && $item->nip !== '0') {
+                        $id_guru = 'NIP. ' . $item->nip;
+                    } else {
+                        $id_guru = 'NIY/NIP. -';
+                    }
+
+                    // Format Nama Kepala Sekolah & Identitas
+                    $ks_gd = (!empty($item->kepsek_gelar_depan) && $item->kepsek_gelar_depan !== '0') ? trim($item->kepsek_gelar_depan) . ' ' : '';
+                    $ks_gb = (!empty($item->kepsek_gelar_belakang) && $item->kepsek_gelar_belakang !== '0') ? ', ' . trim($item->kepsek_gelar_belakang) : '';
+                    $nama_kepsek = $ks_gd . (!empty($item->nama_kepsek) ? $item->nama_kepsek : 'Kepala Sekolah') . $ks_gb;
+
+                    $id_kepsek = '';
+                    if (!empty($item->kepsek_niy) && $item->kepsek_niy !== '0') {
+                        $id_kepsek = 'NIY. ' . $item->kepsek_niy;
+                    } elseif (!empty($item->kepsek_nuptk) && $item->kepsek_nuptk !== '0') {
+                        $id_kepsek = 'NUPTK. ' . $item->kepsek_nuptk;
+                    } elseif (!empty($item->kepsek_nip) && $item->kepsek_nip !== '0') {
+                        $id_kepsek = 'NIP. ' . $item->kepsek_nip;
+                    } else {
+                        $id_kepsek = 'NIY/NIP. -';
+                    }
+
+                    $fase = $this->perangkat_model->getFaseKurikulumMerdeka($item);
+
+                    $cp_rows = $this->perangkat_model->getCpListByTingkatMapel(
+                        $item->id_tingkat_sekolah,
+                        $item->id_mapel,
+                        $item->nama_mapel
+                    );
+                    $cp_context = "\nACUAN CP RESMI DOKUMEN INI (WAJIB DIPAKAI, DILARANG MENGARANG CP):\n";
+                    if (!empty($cp_rows)) {
+                        foreach ($cp_rows as $cp_row) {
+                            $cp_element = trim((string)($cp_row->nama_elemen ?? $cp_row->elemen ?? ''));
+                            $cp_text = trim((string)($cp_row->deskripsi_cp ?? $cp_row->capaian_pembelajaran ?? ''));
+                            $cp_context .= '- Elemen: ' . $cp_element . ' | CP: ' . $cp_text . "\n";
+                        }
+                    } else {
+                        $cp_context .= '- Gunakan Capaian Pembelajaran resmi Kurikulum Merdeka terbaru untuk mata pelajaran dan fase terkait.\n';
+                    }
+
+                    $prompt = "Anda adalah pakar kurikulum dan pendidik di Indonesia. Susunlah dokumen terpadu resmi 'CAPAIAN PEMBELAJARAN (CP), ALUR TUJUAN PEMBELAJARAN (ATP) & ALOKASI WAKTU' {$kurikulum} format HTML lengkap untuk 1 TAHUN AJARAN PENUH.\n\n"
+                            . "DATA RESMI PEMBELAJARAN:\n"
+                            . "- Satuan Pendidikan: {$item->nama_lembaga}\n"
+                            . "- Mata Pelajaran: {$subject}\n"
+                            . "- Fase / Kelas: {$fase} / Kelas {$class_level}\n"
+                            . "- Tahun Pelajaran: {$item->tahun_pelajaran}\n"
+                            . "- Kurikulum: {$kurikulum}\n"
+                            . "- Guru Mata Pelajaran: {$nama_guru} ({$id_guru})\n"
+                            . "- Kepala Sekolah: {$nama_kepsek} ({$id_kepsek})\n"
+                            . $prev_file_context
+                            . $cp_context
+                            . "\nSTRUKTUR DAN FORMAT HTML WAJIB (IKUTI SECARA PERSIS):\n"
+                            . "1. JUDUL HEADER (RATA KIRI):\n"
+                            . "   <h2 style=\"text-align:left; font-family:Arial,sans-serif; font-size:14pt; font-weight:bold; margin-bottom:12px; color:#10403B;\">CAPAIAN PEMBELAJARAN (CP), ALUR TUJUAN PEMBELAJARAN (ATP) &amp; ALOKASI WAKTU</h2>\n\n"
+                            . "2. IDENTITAS DOKUMEN (TABEL 3 KOLOM TANPA BORDER DENGAN JARAK LEGA):\n"
+                            . "   <table style=\"width:100%; table-layout:fixed; border-collapse:collapse; font-family:Arial,sans-serif; font-size:10pt; margin-top:10px; margin-bottom:20px; border:none;\">\n"
+                            . "       <tr><td style=\"width:21%; padding:4px 0;\">Satuan Pendidikan</td><td style=\"width:2%; text-align:right; padding:4px 4px 4px 0;\">:</td><td style=\"width:77%; padding:4px 0 4px 6px; font-weight:600;\">{$item->nama_lembaga}</td></tr>\n"
+                            . "       <tr><td style=\"width:21%; padding:4px 0;\">Mata Pelajaran</td><td style=\"width:2%; text-align:right; padding:4px 4px 4px 0;\">:</td><td style=\"width:77%; padding:4px 0 4px 6px; font-weight:600;\">{$subject}</td></tr>\n"
+                            . "       <tr><td style=\"width:21%; padding:4px 0;\">Fase / Kelas</td><td style=\"width:2%; text-align:right; padding:4px 4px 4px 0;\">:</td><td style=\"width:77%; padding:4px 0 4px 6px;\">{$fase} / Kelas {$class_level}</td></tr>\n"
+                            . "       <tr><td style=\"width:21%; padding:4px 0;\">Tahun Pelajaran</td><td style=\"width:2%; text-align:right; padding:4px 4px 4px 0;\">:</td><td style=\"width:77%; padding:4px 0 4px 6px;\">{$item->tahun_pelajaran}</td></tr>\n"
+                            . "       <tr><td style=\"width:21%; padding:4px 0;\">Kurikulum</td><td style=\"width:2%; text-align:right; padding:4px 4px 4px 0;\">:</td><td style=\"width:77%; padding:4px 0 4px 6px;\">{$kurikulum}</td></tr>\n"
+                            . "       <tr><td style=\"width:21%; padding:4px 0;\">Guru Mata Pelajaran</td><td style=\"width:2%; text-align:right; padding:4px 4px 4px 0;\">:</td><td style=\"width:77%; padding:4px 0 4px 6px; font-weight:600;\">{$nama_guru} ({$id_guru})</td></tr>\n"
+                            . "       <tr><td style=\"width:21%; padding:4px 0;\">Kepala Sekolah</td><td style=\"width:2%; text-align:right; padding:4px 4px 4px 0;\">:</td><td style=\"width:77%; padding:4px 0 4px 6px; font-weight:600;\">{$nama_kepsek} ({$id_kepsek})</td></tr>\n"
+                            . "   </table>\n\n"
+                            . "3. BAGIAN A s.d. F (SEMUA JUDUL HEADER RATA KIRI DAN BERJARAK ANTAR POIN, SELURUH PARAGRAF/POIN/ISI DESKRIPTIF TABEL RATA KIRI-KANAN / text-align:justify):\n"
+                            . "   - <h3 style=\"text-align:left; margin-top:18px; margin-bottom:8px;\">A. Rasional dan Konteks Mata Pelajaran</h3>\n"
+                            . "     Isi paragraf penjelasan (<p style=\"text-align:justify;\">...</p>).\n\n"
+                            . "   - <h3 style=\"text-align:left; margin-top:18px; margin-bottom:8px;\">B. Capaian Pembelajaran Fase dan Elemen Terkait</h3>\n"
+                            . "     Buat tabel 2 kolom dengan lebar tepat: Elemen (width:24%), Deskripsi Capaian Pembelajaran (width:76%), isi deskripsi rata kiri-kanan (text-align:justify).\n\n"
+                            . "   - <h3 style=\"text-align:left; margin-top:18px; margin-bottom:8px;\">C. Tujuan Pembelajaran</h3>\n"
+                            . "     Buat tabel 5 kolom dengan lebar tepat: No (width:4%; text-align:center), Elemen (width:15%), Capaian Pembelajaran (width:23%), Lingkup Materi (width:22%), Rumusan Tujuan Pembelajaran (width:36%), isi deskriptif rata kiri-kanan (text-align:justify).\n\n"
+                            . "   - <h3 style=\"text-align:left; margin-top:18px; margin-bottom:8px;\">D. Alur Tujuan Pembelajaran (ATP)</h3>\n"
+                            . "     Buat tabel 7 kolom dengan lebar tepat: No (width:4%; text-align:center), Elemen (width:12%), Tujuan Pembelajaran (width:22%), Materi (width:16%), Kegiatan Pembelajaran (width:22%), Asesmen (width:16%), Alokasi Waktu (JP) (width:8%; text-align:center), isi deskriptif rata kiri-kanan (text-align:justify).\n\n"
+                            . "   - <h3 style=\"text-align:left; margin-top:18px; margin-bottom:8px;\">E. Distribusi Alokasi Waktu</h3>\n"
+                            . "     Buat DUA tabel terpisah untuk Semester Ganjil dan Semester Genap, masing-masing 4 kolom: No (width:4%; text-align:center), Elemen / Bab / Materi Pokok (width:38%), Lingkup Bahasan / Tujuan Pembelajaran (width:50%), Alokasi Waktu (JP) (width:8%; text-align:center), lengkap dengan baris Total JP per semester dan Total JP 1 Tahun.\n\n"
+                            . "   - <h3 style=\"text-align:left; margin-top:18px; margin-bottom:8px;\">F. Profil Pelajar Pancasila, Glosarium, dan Sumber Pembelajaran</h3>\n"
+                            . "     WAJIB gunakan daftar bernomor (<ol><li>...</li></ol>) — DILARANG pakai bullet (<ul>) — untuk sub-bagian 1. Profil Pelajar Pancasila, 2. Glosarium, dan 3. Sumber Pembelajaran. Semua item rata kiri-kanan (text-align:justify).\n\n"
+                            . "ATURAN WAJIB:\n"
+                            . "- Gunakan kata 'murid' sebagai pengganti 'peserta didik'.\n"
+                            . "- Selaraskan alokasi waktu JP dengan dokumen Prota jika tersedia.\n"
+                            . "- Jangan mengembalikan teks kosong. Kirimkan HTML mentah langsung tanpa pembungkus markdown ```html.";
                 } elseif ($field === 'file_promes') {
                     $word_layout = "landscape";
                     $cp_instruction = "\nKHUSUS UNTUK PROGRAM SEMESTER (PROMES), buat dokumen format landscape yang memuat matriks distribusi mingguan:"
@@ -924,7 +1007,7 @@ class Perangkat_pembelajaran extends MY_Controller
                                     . "\nD. Tindak Lanjut Hasil Asesmen Pembelajaran\n";
                 }
 
-                if ($field !== 'file_prota') {
+                if ($field !== 'file_prota' && $field !== 'file_cp_atp') {
                     $prompt = "Anda adalah pakar kurikulum dan pendidik di Indonesia. "
                             . "Buatlah draft dokumen resmi '{$field_info['name']}' yang mendalam dan komprehensif untuk mata pelajaran '{$subject}', "
                             . "tingkat kelas '{$class_level}', semester '{$semester}', dengan acuan '{$kurikulum}'."
