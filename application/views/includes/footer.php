@@ -29,13 +29,13 @@ if ($is_guru) {
 <!-- Mobile Bottom Navigation Bar -->
 <nav class="mobile-bottom-nav">
     <ul class="mobile-bottom-nav-items">
-        <?php foreach ($nav_items as $item): 
-            $is_active = (rtrim($current_url, '/') == rtrim($item['url'], '/'));
+        <?php foreach ($nav_items as $nav_item): 
+            $nav_is_active = (rtrim($current_url, '/') == rtrim($nav_item['url'], '/'));
         ?>
             <li class="mobile-bottom-nav-item">
-                <a href="<?php echo $item['url']; ?>" class="mobile-bottom-nav-link <?php echo $is_active ? 'active' : ''; ?>">
-                    <iconify-icon icon="<?php echo $item['icon']; ?>"></iconify-icon>
-                    <span><?php echo $item['title']; ?></span>
+                <a href="<?php echo $nav_item['url']; ?>" class="mobile-bottom-nav-link <?php echo $nav_is_active ? 'active' : ''; ?>">
+                    <iconify-icon icon="<?php echo $nav_item['icon']; ?>"></iconify-icon>
+                    <span><?php echo $nav_item['title']; ?></span>
                 </a>
             </li>
         <?php endforeach; ?>

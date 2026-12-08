@@ -60,16 +60,53 @@ $has_rangkuman = ($perangkat && !empty($perangkat->rangkuman_ai));
         .btn-primary-600 {
             background-color: #7c3aed !important;
             border-color: #7c3aed !important;
+            color: #ffffff !important;
         }
-        .btn-primary-600:hover {
+        .btn-primary-600:hover,
+        .btn-primary-600:focus {
             background-color: #6d28d9 !important;
             border-color: #6d28d9 !important;
+            color: #ffffff !important;
+        }
+        .btn-success-600,
+        .btn-success-600:hover,
+        .btn-success-600:focus {
+            color: #ffffff !important;
         }
         .text-primary-600 {
             color: #7c3aed !important;
         }
         .bg-primary-50 {
             background-color: rgba(139, 92, 246, 0.12) !important;
+        }
+        #modulAjarTable {
+            width: 100% !important;
+            min-width: 0 !important;
+            max-width: 100% !important;
+            table-layout: fixed;
+        }
+        #modulAjarTable thead th,
+        #modulAjarTable tbody td {
+            white-space: normal !important;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+            padding: 12px 10px !important;
+        }
+        #modulAjarTable .modul-title-wrap {
+            white-space: normal !important;
+            word-wrap: break-word;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+            line-height: 1.45;
+        }
+        #modulAjarTable_wrapper {
+            width: 100% !important;
+            max-width: 100% !important;
+            overflow-x: hidden;
+        }
+        #modulAjarTable_wrapper .row {
+            margin-left: 0;
+            margin-right: 0;
         }
     </style>
     <!-- Header Card -->
@@ -243,8 +280,8 @@ $drive_disabled_msg = $is_central
         'file_kktp'      => ['label' => 'Kriteria Ketercapaian Tujuan Pembelajaran (KKTP)',             'key' => 'kktp',     'accept' => '.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'hint' => 'Dokumen KKTP khusus semester',                    'tipe' => 'Semesteran'],
         'file_kisi_sts'  => ['label' => 'Kisi-kisi Asesmen Tengah Semester (ATS)',                     'key' => 'kisi_sts', 'accept' => '.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'hint' => 'Matriks Sebaran KD/TP & Indikator Soal ATS',     'tipe' => 'Semesteran'],
         'file_soal_sts'  => ['label' => 'Naskah Soal, Kunci & Rubrik ATS',                             'key' => 'soal_sts', 'accept' => '.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'hint' => 'Naskah Evaluasi + Kunci Jawaban ATS',            'tipe' => 'Semesteran'],
-        'file_kisi_sas'  => ['label' => 'Kisi-kisi Asesmen Akhir Semester (AAS)',                      'key' => 'kisi_sas', 'accept' => '.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'hint' => 'Matriks Sebaran KD/TP & Indikator Soal AAS',     'tipe' => 'Semesteran'],
-        'file_soal_sas'  => ['label' => 'Naskah Soal, Kunci & Rubrik AAS / PSAS',                      'key' => 'soal_sas', 'accept' => '.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'hint' => 'Naskah Evaluasi + Kunci Jawaban AAS / PSAS',      'tipe' => 'Semesteran'],
+        'file_kisi_sas'  => ['label' => 'Kisi-kisi Asesmen Sumatif Akhir Semester (ASAS)',             'key' => 'kisi_sas', 'accept' => '.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'hint' => 'Matriks Sebaran KD/TP & Indikator Soal ASAS',    'tipe' => 'Semesteran'],
+        'file_soal_sas'  => ['label' => 'Naskah Soal, Kunci & Rubrik ASAS',                            'key' => 'soal_sas', 'accept' => '.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'hint' => 'Naskah Evaluasi + Kunci Jawaban ASAS',            'tipe' => 'Semesteran'],
         'file_remedial'  => ['label' => 'Program Evaluasi, Remedial & Pengayaan',                      'key' => 'remedial', 'accept' => '.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'hint' => 'Format Tindak Lanjut & Bimbingan Murid',         'tipe' => 'Semesteran'],
     ];
 
@@ -360,12 +397,14 @@ $drive_disabled_msg = $is_central
                                         $drive_file_id = ($perangkat && isset($perangkat->$key_drive)) ? $perangkat->$key_drive : null;
                                         $file_url = base_url('uploads/perangkat_pembelajaran/' . $uploaded_file);
                                         ?>
+                                        <?php $dl_url_desktop = $unduh_berkas_url . '/' . $cfg['key'] . (!empty($target_semester) ? '?semester_target=' . urlencode($target_semester) : ''); ?>
                                         <button type="button"
                                             class="btn btn-sm btn-info-100 text-info-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1 btn-preview-doc"
                                             data-bs-toggle="modal"
                                             data-bs-target="#modalPreviewDoc"
                                             data-drive-id="<?php echo html_escape($drive_file_id ?? '') ?>"
                                             data-file-url="<?php echo html_escape($file_url) ?>"
+                                            data-download-url="<?php echo html_escape($dl_url_desktop) ?>"
                                             data-file-name="<?php echo html_escape($uploaded_file) ?>"
                                             data-title="<?php echo html_escape($cfg['label']) ?>">
                                             <iconify-icon icon="lucide:eye"></iconify-icon> Lihat (Preview)
@@ -388,11 +427,11 @@ $drive_disabled_msg = $is_central
                                             </a>
                                         <?php endif; ?>
 
-                                        <?php if ($field === 'file_cp' || $field === 'file_cp_atp'): ?>
+                                        <?php if ($field === 'file_cp_atp' || $field === 'file_tp' || $field === 'file_cp'): ?>
                                             <a href="<?php echo isset($ekstrak_materi_cp_url) ? $ekstrak_materi_cp_url : '#'; ?>"
-                                                onclick="return confirm('Sistem akan mengekstrak daftar materi pokok dari dokumen CP/ATP dan memasukkannya ke tabel Modul Ajar sebagai list materi draft. Lanjutkan?')"
+                                                onclick="return confirm('Sistem akan mengekstrak daftar materi dari Bagian E. Distribusi Alokasi Waktu / TP dan memasukkannya ke daftar Modul Ajar (Semester Ganjil & Genap). Lanjutkan?')"
                                                 class="btn btn-sm btn-primary-600 text-white radius-8 px-12 py-8 d-inline-flex align-items-center gap-1"
-                                                title="Ekstrak materi pokok dari dokumen CP/ATP ke daftar Modul Ajar">
+                                                title="Ekstrak daftar materi dari Bagian E. Distribusi Alokasi Waktu / TP ke daftar Modul Ajar">
                                                 <iconify-icon icon="solar:magic-stick-3-bold"></iconify-icon> Ekstrak Materi ke Modul Ajar
                                             </a>
                                         <?php endif; ?>
@@ -558,6 +597,7 @@ $drive_disabled_msg = $is_central
                                         data-bs-target="#modalPreviewDoc"
                                         data-drive-id="<?php echo html_escape($drive_file_id ?? '') ?>"
                                         data-file-url="<?php echo html_escape($file_url) ?>"
+                                        data-download-url="<?php echo html_escape($m_unduh_url) ?>"
                                         data-file-name="<?php echo html_escape($uploaded_file) ?>"
                                         data-title="<?php echo html_escape($cfg['label']) ?>">
                                         <iconify-icon icon="lucide:eye"></iconify-icon> Lihat (Preview)
@@ -580,11 +620,11 @@ $drive_disabled_msg = $is_central
                                         </a>
                                     <?php endif; ?>
 
-                                    <?php if ($field === 'file_cp' || $field === 'file_cp_atp'): ?>
+                                    <?php if ($field === 'file_cp_atp' || $field === 'file_tp' || $field === 'file_cp'): ?>
                                         <a href="<?php echo isset($ekstrak_materi_cp_url) ? $ekstrak_materi_cp_url : '#'; ?>"
-                                            onclick="return confirm('Sistem akan mengekstrak daftar materi pokok dari dokumen CP/ATP dan memasukkannya ke tabel Modul Ajar sebagai list materi draft. Lanjutkan?')"
+                                            onclick="return confirm('Sistem akan mengekstrak daftar materi dari Bagian E. Distribusi Alokasi Waktu / TP dan memasukkannya ke daftar Modul Ajar (Semester Ganjil & Genap). Lanjutkan?')"
                                             class="btn btn-sm btn-primary-600 text-white radius-8 px-12 py-8 d-inline-flex align-items-center justify-content-center gap-1 w-100"
-                                            title="Ekstrak materi pokok dari dokumen CP/ATP ke daftar Modul Ajar">
+                                            title="Ekstrak daftar materi dari Bagian E. Distribusi Alokasi Waktu / TP ke daftar Modul Ajar">
                                             <iconify-icon icon="solar:magic-stick-3-bold"></iconify-icon> Ekstrak Materi ke Modul Ajar
                                         </a>
                                     <?php endif; ?>
@@ -720,7 +760,7 @@ $drive_disabled_msg = $is_central
                             Dokumen Semester Ganjil (6 Berkas Evaluasi & Promes)
                         </h6>
                         <span class="text-secondary-light text-xs mt-4 d-block">
-                            Program Semester (Promes), Kisi & Soal Asesmen Tengah Semester (ATS), Kisi & Soal Asesmen Akhir Semester (AAS / PSAS), dan Program Evaluasi, Remedial/Pengayaan.
+                            Program Semester (Promes), Kisi & Soal Asesmen Tengah Semester (ATS), Kisi & Soal Asesmen Sumatif Akhir Semester (ASAS), dan Program Evaluasi, Remedial/Pengayaan.
                         </span>
                     </div>
                 </div>
@@ -751,7 +791,7 @@ $drive_disabled_msg = $is_central
                             Dokumen Semester Genap (6 Berkas Evaluasi & Promes)
                         </h6>
                         <span class="text-secondary-light text-xs mt-4 d-block">
-                            Program Semester (Promes), Kisi & Soal Asesmen Tengah Semester (ATS), Kisi & Soal Asesmen Akhir Semester (AAS / PSAS), dan Program Evaluasi, Remedial/Pengayaan.
+                            Program Semester (Promes), Kisi & Soal Asesmen Tengah Semester (ATS), Kisi & Soal Asesmen Sumatif Akhir Semester (ASAS), dan Program Evaluasi, Remedial/Pengayaan.
                         </span>
                     </div>
                 </div>
@@ -765,25 +805,25 @@ $drive_disabled_msg = $is_central
     <!-- ============================================================ -->
     <div class="tab-pane fade" id="tab-modul" role="tabpanel">
         <?php 
-        $has_cp = isset($perangkat) && (!empty($perangkat->file_cp) || !empty($perangkat->file_cp_atp));
+        $has_cp = isset($perangkat) && (!empty($perangkat->file_tp) || !empty($perangkat->file_cp_atp) || !empty($perangkat->file_cp));
         $has_atp = isset($perangkat) && (!empty($perangkat->file_atp) || !empty($perangkat->file_cp_atp));
         ?>
         
         <?php if (!$has_cp): ?>
-            <!-- State ketika CP belum diupload: Menu Modul Ajar Terkunci / Dinonaktifkan -->
+            <!-- State ketika TP/CP-ATP belum diupload: Menu Modul Ajar Terkunci / Dinonaktifkan -->
             <div class="card border-0 shadow-sm radius-12 border border-warning-300 bg-warning-50 p-32 text-center my-12">
                 <div class="w-64-px h-64-px bg-warning-100 text-warning-700 rounded-circle d-inline-flex align-items-center justify-content-center mb-16 mx-auto">
                     <iconify-icon icon="solar:lock-bold" class="text-3xl"></iconify-icon>
                 </div>
                 <h5 class="fw-bold text-warning-900 mb-8">Menu Modul Ajar Masih Terkunci</h5>
                 <p class="text-secondary-light text-sm max-w-600-px mx-auto mb-20">
-                    Berdasarkan standar Kurikulum Merdeka, penyusunan <strong>Modul Ajar / RPP</strong> berlandaskan dokumen <strong>Capaian Pembelajaran (CP)</strong>. 
-                    Silakan unggah atau buat berkas <strong>Capaian Pembelajaran (CP)</strong> terlebih dahulu pada tab <strong>Berkas Perangkat</strong> untuk membuka pembuatan Modul Ajar.
+                    Berdasarkan standar Kurikulum Merdeka, penyusunan <strong>Modul Ajar / RPP</strong> berlandaskan dokumen <strong>Tujuan Pembelajaran (TP) / CP-ATP</strong>. 
+                    Silakan unggah atau buat berkas <strong>CP &amp; ATP</strong> terlebih dahulu pada tab <strong>Dokumen Pertahun</strong> untuk membuka pembuatan Modul Ajar.
                 </p>
                 <div>
                     <button type="button" class="btn btn-primary-600 radius-8 px-20 py-10 fw-bold d-inline-flex align-items-center gap-2" onclick="new bootstrap.Tab(document.querySelector('#berkas-tab')).show();">
                         <iconify-icon icon="solar:folder-with-files-linear" class="text-lg"></iconify-icon>
-                        Buka Tab Berkas Perangkat &amp; Upload CP
+                        Buka Tab Dokumen Pertahun
                     </button>
                 </div>
             </div>
@@ -793,22 +833,47 @@ $drive_disabled_msg = $is_central
                 <iconify-icon icon="lucide:info" class="icon text-xl flex-shrink-0 mt-1"></iconify-icon>
                 <div class="text-sm">
                     <strong>Informasi:</strong> Dokumen Modul Ajar / RPP mendukung penyimpanan lebih dari 1 berkas. 
-                    Anda dapat mengunggah berkas secara manual, membuat per topik via **Google AI**, atau men-generate seluruh bab/materi sekaligus secara otomatis (**Batch**) dari berkas Capaian Pembelajaran (CP) yang telah diunggah.
+                    Anda dapat mengunggah berkas secara manual, membuat per topik via <strong>Google AI</strong>, atau mengekstrak langsung dari <strong>Tujuan Pembelajaran (TP)</strong> pada dokumen TP / CP-ATP Anda.
                 </div>
             </div>
 
+            <?php
+            $draft_modul_items = [];
+            if (!empty($modul_ajar_list)) {
+                foreach ($modul_ajar_list as $m_draft) {
+                    $m_is_draft = ($m_draft->nama_file === 'Draft Topik (Belum Digenerate)' || (empty($m_draft->drive_file_id) && strpos((string)$m_draft->nama_file, 'Draft') !== false));
+                    if ($m_is_draft) {
+                        $draft_modul_items[] = [
+                            'id'    => (int) $m_draft->id_modul,
+                            'label' => (string) $m_draft->label,
+                            'url'   => isset($generate_single_draft_url) ? ($generate_single_draft_url . '/' . (int) $m_draft->id_modul) : ''
+                        ];
+                    }
+                }
+            }
+            ?>
             <div class="row gy-4">
                 <!-- Kolom Kiri: Daftar File Modul Ajar -->
                 <div class="col-lg-7">
                     <div class="card border-0 shadow-sm radius-12 h-100">
                         <div class="card-header bg-transparent border-bottom p-24 d-flex justify-content-between align-items-center flex-wrap gap-2">
                             <h6 class="mb-0 text-primary-light">Daftar Modul Ajar / RPP Aktif</h6>
-                            <div class="d-flex align-items-center gap-2">
+                            <div class="d-flex align-items-center flex-wrap gap-2">
+                                <?php if (!empty($draft_modul_items)): ?>
+                                    <button type="button"
+                                        id="btnGenerateAllDraftModul"
+                                        data-draft-items="<?php echo html_escape(json_encode($draft_modul_items, JSON_UNESCAPED_UNICODE)); ?>"
+                                        class="btn btn-sm btn-success-600 text-light radius-8 px-12 py-6 d-inline-flex align-items-center gap-1 text-xs fw-bold"
+                                        title="<?php echo $is_google_connected ? 'Generate seluruh modul ajar draft secara berurutan via AI' : 'Google Drive belum terhubung / expired'; ?>"
+                                        <?php echo !$is_google_connected ? 'disabled' : ''; ?>>
+                                        <iconify-icon icon="solar:bolt-bold" class="text-light"></iconify-icon> Generate Sekaligus (<?php echo count($draft_modul_items); ?> Draft)
+                                    </button>
+                                <?php endif; ?>
                                 <?php if ($has_cp): ?>
                                     <a href="<?php echo isset($ekstrak_materi_cp_url) ? $ekstrak_materi_cp_url : '#'; ?>"
-                                        onclick="return confirm('Sistem akan mengekstrak daftar materi pokok dari tabel CP dan memasukkannya ke tabel Modul Ajar sebagai list materi draft. Lanjutkan?')"
-                                        class="btn btn-sm btn-outline-primary radius-8 px-12 py-6 d-inline-flex align-items-center gap-1 text-xs fw-bold">
-                                        <iconify-icon icon="solar:magic-stick-3-bold"></iconify-icon> Ekstrak List Materi dari CP
+                                        onclick="return confirm('Sistem akan mengekstrak daftar materi dari Bagian E. Distribusi Alokasi Waktu / TP dan memasukkannya ke tabel Modul Ajar sebagai list materi draft. Lanjutkan?')"
+                                        class="btn btn-sm btn-primary-600 text-light radius-8 px-12 py-6 d-inline-flex align-items-center gap-1 text-xs fw-bold">
+                                        <iconify-icon icon="solar:magic-stick-3-bold" class="text-light"></iconify-icon> Ekstrak List Materi (Bagian E / TP)
                                     </a>
                                 <?php endif; ?>
                                 <span class="badge bg-primary-50 text-primary-700 border border-primary-200 px-8 py-4 radius-6 text-xs font-semibold">
@@ -818,13 +883,13 @@ $drive_disabled_msg = $is_central
                         </div>
                         <div class="card-body p-24">
                             <!-- Desktop Table View -->
-                            <div class="table-responsive w-100 d-none d-md-block">
-                                <table class="table bordered-table align-middle w-100" id="modulAjarTable" style="width: 100% !important;">
+                            <div class="w-100 d-none d-md-block" style="overflow-x: hidden;">
+                                <table class="table bordered-table align-middle w-100 mb-0" id="modulAjarTable" style="width: 100% !important;">
                                     <thead>
                                         <tr>
-                                            <th width="40" class="text-center">No</th>
+                                            <th style="width: 52px;" class="text-center">No</th>
                                             <th>Nama Modul / Rencana Kegiatan</th>
-                                            <th width="180" class="text-center">Aksi</th>
+                                            <th style="width: 155px;" class="text-center">Aksi</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -832,24 +897,49 @@ $drive_disabled_msg = $is_central
                                         $no_modul = 1;
                                         foreach ($modul_ajar_list as $modul): 
                                             $is_draft = ($modul->nama_file === 'Draft Topik (Belum Digenerate)' || (empty($modul->drive_file_id) && strpos($modul->nama_file, 'Draft') !== false));
+                                            $m_semester = isset($modul->semester) ? trim((string) $modul->semester) : '';
+                                            $m_jp = isset($modul->alokasi_jp) ? (int) $modul->alokasi_jp : 0;
+                                            $m_tp = isset($modul->lingkup_tp) ? trim((string) $modul->lingkup_tp) : '';
+                                            $m_tp_short = ($m_tp !== '' && strlen($m_tp) > 140) ? (function_exists('mb_substr') ? mb_substr($m_tp, 0, 137, 'UTF-8') . '...' : substr($m_tp, 0, 137) . '...') : $m_tp;
                                         ?>
                                             <tr>
                                                 <td class="text-center fw-semibold"><?php echo $no_modul++ ?></td>
                                                 <td>
-                                                    <span class="fw-semibold text-primary-light d-block"><?php echo html_escape($modul->label) ?></span>
-                                                    <?php if ($is_draft): ?>
-                                                        <span class="badge bg-warning-50 text-warning-800 border border-warning-200 text-xs px-8 py-2 radius-4 d-inline-flex align-items-center gap-1 mt-4">
-                                                            <iconify-icon icon="solar:clock-circle-bold"></iconify-icon> Draft Topik (Belum Digenerate)
-                                                        </span>
-                                                    <?php else: ?>
-                                                        <span class="text-muted text-xs d-block mt-4" style="word-break: break-all;">
+                                                    <span class="fw-semibold text-primary-light d-block modul-title-wrap"><?php echo html_escape($modul->label) ?></span>
+                                                    <div class="d-flex flex-wrap align-items-center gap-6 mt-4">
+                                                        <?php if ($m_semester !== ''):
+                                                            $is_genap_mod = (stripos($m_semester, 'genap') !== false);
+                                                            $sem_badge_cls = $is_genap_mod ? 'bg-success-50 text-success-700 border-success-200' : 'bg-info-50 text-info-700 border-info-200';
+                                                        ?>
+                                                            <span class="badge <?php echo $sem_badge_cls; ?> border text-2xs px-8 py-2 radius-4 fw-semibold">
+                                                                Semester <?php echo html_escape($is_genap_mod ? 'Genap' : 'Ganjil'); ?>
+                                                            </span>
+                                                        <?php endif; ?>
+                                                        <?php if ($m_jp > 0): ?>
+                                                            <span class="badge bg-primary-50 text-primary-700 border border-primary-200 text-2xs px-8 py-2 radius-4 fw-semibold">
+                                                                <?php echo $m_jp; ?> JP
+                                                            </span>
+                                                        <?php endif; ?>
+                                                        <?php if ($is_draft): ?>
+                                                            <span class="badge bg-warning-50 text-warning-800 border border-warning-200 text-2xs px-8 py-2 radius-4 d-inline-flex align-items-center gap-1">
+                                                                <iconify-icon icon="solar:clock-circle-bold"></iconify-icon> Draft Topik (Belum Digenerate)
+                                                            </span>
+                                                        <?php endif; ?>
+                                                    </div>
+                                                    <?php if (!$is_draft): ?>
+                                                        <span class="text-muted text-xs d-block mt-4 modul-title-wrap">
                                                             <iconify-icon icon="lucide:file-text" class="align-middle"></iconify-icon> 
                                                             <?php echo html_escape($modul->nama_file) ?>
                                                         </span>
                                                     <?php endif; ?>
+                                                    <?php if ($m_tp_short !== ''): ?>
+                                                        <span class="text-secondary-light text-xs d-block mt-4 modul-title-wrap" title="<?php echo html_escape($m_tp); ?>">
+                                                            <strong>TP:</strong> <?php echo html_escape($m_tp_short); ?>
+                                                        </span>
+                                                    <?php endif; ?>
                                                 </td>
                                                 <td>
-                                                    <div class="d-flex align-items-center gap-8 justify-content-center">
+                                                    <div class="d-flex align-items-center gap-6 justify-content-center flex-wrap">
                                                         <?php if ($is_draft): ?>
                                                             <a href="<?php echo isset($generate_single_draft_url) ? $generate_single_draft_url . '/' . $modul->id_modul : '#'; ?>"
                                                                 data-modul-label="<?php echo html_escape($modul->label); ?>"
@@ -919,6 +1009,10 @@ $drive_disabled_msg = $is_central
                                     <?php 
                                     $m_no_modul = 1;
                                     foreach ($modul_ajar_list as $modul): 
+                                        $is_draft_m = ($modul->nama_file === 'Draft Topik (Belum Digenerate)' || (empty($modul->drive_file_id) && strpos($modul->nama_file, 'Draft') !== false));
+                                        $mm_semester = isset($modul->semester) ? trim((string) $modul->semester) : '';
+                                        $mm_jp = isset($modul->alokasi_jp) ? (int) $modul->alokasi_jp : 0;
+                                        $mm_tp = isset($modul->lingkup_tp) ? trim((string) $modul->lingkup_tp) : '';
                                     ?>
                                         <div class="accordion-item border radius-12 mb-12 shadow-xs overflow-hidden">
                                             <h2 class="accordion-header" id="headingModul<?php echo $modul->id_modul ?>">
@@ -930,6 +1024,21 @@ $drive_disabled_msg = $is_central
                                                         aria-controls="collapseModul<?php echo $modul->id_modul ?>">
                                                     <div class="w-100 me-2">
                                                         <span class="fw-bold text-primary-900 text-sm d-block"><?php echo html_escape($modul->label) ?></span>
+                                                        <div class="d-flex flex-wrap align-items-center gap-4 mt-2">
+                                                            <?php if ($mm_semester !== ''):
+                                                                $is_genap_mm = (stripos($mm_semester, 'genap') !== false);
+                                                                $sem_mm_cls = $is_genap_mm ? 'bg-success-50 text-success-700 border-success-200' : 'bg-info-50 text-info-700 border-info-200';
+                                                            ?>
+                                                                <span class="badge <?php echo $sem_mm_cls; ?> border text-2xs px-6 py-1 radius-4 fw-semibold">
+                                                                    Semester <?php echo html_escape($is_genap_mm ? 'Genap' : 'Ganjil'); ?>
+                                                                </span>
+                                                            <?php endif; ?>
+                                                            <?php if ($mm_jp > 0): ?>
+                                                                <span class="badge bg-primary-50 text-primary-700 border border-primary-200 text-2xs px-6 py-1 radius-4 fw-semibold">
+                                                                    <?php echo $mm_jp; ?> JP
+                                                                </span>
+                                                            <?php endif; ?>
+                                                        </div>
                                                         <span class="text-muted text-xs d-block mt-2" style="word-break: break-all;">
                                                             <iconify-icon icon="lucide:file-text" class="align-middle"></iconify-icon> 
                                                             <?php echo html_escape($modul->nama_file) ?>
@@ -942,34 +1051,48 @@ $drive_disabled_msg = $is_central
                                                  aria-labelledby="headingModul<?php echo $modul->id_modul ?>" 
                                                  data-bs-parent="#accordionModulAjar">
                                                 <div class="accordion-body bg-neutral-50 p-16">
+                                                    <?php if ($mm_tp !== ''): ?>
+                                                        <div class="text-xs text-secondary-light mb-12">
+                                                            <strong>Tujuan Pembelajaran:</strong> <?php echo html_escape($mm_tp); ?>
+                                                        </div>
+                                                    <?php endif; ?>
                                                     <div class="d-flex align-items-center gap-8 justify-content-center flex-wrap">
-                                                        <?php if ($modul->drive_file_id): ?>
-                                                            <button type="button"
-                                                                class="btn btn-sm btn-info-100 text-info-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1 btn-preview-doc flex-grow-1 justify-content-center"
-                                                                title="Lihat (Preview)"
-                                                                data-bs-toggle="modal"
-                                                                data-bs-target="#modalPreviewDoc"
-                                                                data-drive-id="<?php echo html_escape($modul->drive_file_id) ?>"
-                                                                data-file-name="<?php echo html_escape($modul->nama_file) ?>"
-                                                                data-file-url="<?php echo $unduh_modul_url . '/' . $modul->id_modul ?>"
-                                                                data-title="<?php echo html_escape($modul->label) ?>">
-                                                                <iconify-icon icon="lucide:eye"></iconify-icon> Lihat
-                                                            </button>
+                                                        <?php if ($is_draft_m): ?>
+                                                            <a href="<?php echo isset($generate_single_draft_url) ? $generate_single_draft_url . '/' . $modul->id_modul : '#'; ?>"
+                                                                data-modul-label="<?php echo html_escape($modul->label); ?>"
+                                                                class="btn btn-sm btn-success-600 text-white radius-8 px-12 py-8 d-inline-flex align-items-center gap-1 flex-grow-1 justify-content-center fw-bold btn-generate-modul-ai"
+                                                                title="Generate Dokumen Modul Ajar via AI">
+                                                                <iconify-icon icon="solar:magic-stick-bold"></iconify-icon> Generate Modul AI
+                                                            </a>
+                                                        <?php else: ?>
+                                                            <?php if ($modul->drive_file_id): ?>
+                                                                <button type="button"
+                                                                    class="btn btn-sm btn-info-100 text-info-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1 btn-preview-doc flex-grow-1 justify-content-center"
+                                                                    title="Lihat (Preview)"
+                                                                    data-bs-toggle="modal"
+                                                                    data-bs-target="#modalPreviewDoc"
+                                                                    data-drive-id="<?php echo html_escape($modul->drive_file_id) ?>"
+                                                                    data-file-name="<?php echo html_escape($modul->nama_file) ?>"
+                                                                    data-file-url="<?php echo $unduh_modul_url . '/' . $modul->id_modul ?>"
+                                                                    data-title="<?php echo html_escape($modul->label) ?>">
+                                                                    <iconify-icon icon="lucide:eye"></iconify-icon> Lihat
+                                                                </button>
 
-                                                            <?php $drive_url = 'https://docs.google.com/document/d/' . html_escape($modul->drive_file_id) . '/edit'; ?>
-                                                            <a href="<?php echo $drive_url ?>"
-                                                                target="_blank"
-                                                                title="Edit Online"
-                                                                class="btn btn-sm btn-success-100 text-success-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1 flex-grow-1 justify-content-center">
-                                                                <iconify-icon icon="logos:google-drive"></iconify-icon> Edit Online
+                                                                <?php $drive_url = 'https://docs.google.com/document/d/' . html_escape($modul->drive_file_id) . '/edit'; ?>
+                                                                <a href="<?php echo $drive_url ?>"
+                                                                    target="_blank"
+                                                                    title="Edit Online"
+                                                                    class="btn btn-sm btn-success-100 text-success-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1 flex-grow-1 justify-content-center">
+                                                                    <iconify-icon icon="logos:google-drive"></iconify-icon> Edit Online
+                                                                </a>
+                                                            <?php endif; ?>
+
+                                                            <a href="<?php echo $unduh_modul_url . '/' . $modul->id_modul ?>"
+                                                                title="Unduh (.docx)"
+                                                                class="btn btn-sm btn-secondary-100 text-secondary-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1 flex-grow-1 justify-content-center">
+                                                                <iconify-icon icon="lucide:download"></iconify-icon> Unduh
                                                             </a>
                                                         <?php endif; ?>
-
-                                                        <a href="<?php echo $unduh_modul_url . '/' . $modul->id_modul ?>"
-                                                            title="Unduh (.docx)"
-                                                            class="btn btn-sm btn-secondary-100 text-secondary-600 radius-8 px-12 py-8 d-inline-flex align-items-center gap-1 flex-grow-1 justify-content-center">
-                                                            <iconify-icon icon="lucide:download"></iconify-icon> Unduh
-                                                        </a>
 
                                                         <a href="<?php echo $delete_modul_url . '/' . $modul->id_modul ?>"
                                                             title="Hapus"
@@ -1635,19 +1758,27 @@ $drive_disabled_msg = $is_central
 
             <div class="modal-body p-24">
                 
-                <!-- Section Khusus Kisi-kisi (Muncul otomatis jika kisi_sts / kisi_sas) -->
+                <!-- Section Khusus Parameter Soal & Kisi-kisi (Muncul otomatis jika kisi_sts / kisi_sas / soal_sts / soal_sas) -->
                 <div id="kisi-parameters-section" class="d-none mb-20 p-16 bg-neutral-50 radius-12 border">
                     <div id="kisi-ats-hint" class="alert alert-info py-10 px-16 text-xs mb-16 radius-8 d-flex align-items-center gap-2">
                         <iconify-icon icon="solar:info-circle-bold" class="text-lg flex-shrink-0 text-info-600"></iconify-icon>
-                        <span><strong>Cakupan Asesmen Tengah Semester (ATS):</strong> AI otomatis membatasi materi pada <strong>setengah (50%) materi bab pertama</strong> semester ini.</span>
+                        <span><strong>Kisi-kisi Asesmen Tengah Semester (ATS):</strong> AI membatasi materi pada <strong>setengah (50%) materi bab pertama</strong> semester ini. Format kertas <strong>Landscape tanpa halaman sampul (cover)</strong>.</span>
                     </div>
                     <div id="kisi-sas-hint" class="alert alert-success py-10 px-16 text-xs mb-16 radius-8 d-flex align-items-center gap-2 d-none">
                         <iconify-icon icon="solar:check-circle-bold" class="text-lg flex-shrink-0 text-success-600"></iconify-icon>
-                        <span><strong>Cakupan Asesmen Akhir Semester (AAS):</strong> AI menyusun kisi-kisi penulisan soal yang mencakup <strong>seluruh materi semester</strong> secara komprehensif.</span>
+                        <span><strong>Kisi-kisi Asesmen Sumatif Akhir Semester (ASAS):</strong> AI menyusun kisi-kisi mencakup <strong>seluruh materi semester</strong> secara komprehensif. Format kertas <strong>Landscape tanpa halaman sampul (cover)</strong>.</span>
+                    </div>
+                    <div id="soal-ats-hint" class="alert alert-info py-10 px-16 text-xs mb-16 radius-8 d-flex align-items-center gap-2 d-none">
+                        <iconify-icon icon="solar:document-text-bold" class="text-lg flex-shrink-0 text-info-600"></iconify-icon>
+                        <span><strong>Naskah Soal ATS (Tanpa Cover + Kop Surat):</strong> AI menyusun butir soal lengkap, pilihan jawaban berhuruf (A, B, C, ...), kunci jawaban, dan penskoran sesuai <strong>jumlah, tipe soal &amp; opsi PG</strong> serta selaras dengan Kisi-kisi ATS.</span>
+                    </div>
+                    <div id="soal-sas-hint" class="alert alert-success py-10 px-16 text-xs mb-16 radius-8 d-flex align-items-center gap-2 d-none">
+                        <iconify-icon icon="solar:document-text-bold" class="text-lg flex-shrink-0 text-success-600"></iconify-icon>
+                        <span><strong>Naskah Soal ASAS (Tanpa Cover + Kop Surat):</strong> AI menyusun butir soal lengkap, pilihan jawaban berhuruf (A, B, C, ...), kunci jawaban, dan penskoran sesuai <strong>jumlah, tipe soal &amp; opsi PG</strong> serta selaras dengan Kisi-kisi ASAS.</span>
                     </div>
 
                     <div class="mb-12">
-                        <label class="form-label text-xs fw-semibold text-secondary-light">Bentuk Soal</label>
+                        <label class="form-label text-xs fw-semibold text-secondary-light">Tipe / Bentuk Soal</label>
                         <select name="bentuk_soal" id="kisi-bentuk-soal" class="form-select radius-8 text-xs">
                             <option value="Pilihan Ganda &amp; Essai">Pilihan Ganda &amp; Essai</option>
                             <option value="Pilihan Ganda">Pilihan Ganda</option>
@@ -1666,9 +1797,40 @@ $drive_disabled_msg = $is_central
                         </div>
                     </div>
 
+                    <div class="mb-12 d-none" id="form-group-opsi-pg">
+                        <label class="form-label text-xs fw-semibold text-secondary-light">Jumlah Opsi Pilihan Ganda</label>
+                        <select name="jumlah_opsi_pg" id="soal-jumlah-opsi-pg" class="form-select radius-8 text-xs">
+                            <option value="3">3 Opsi (A, B, C)</option>
+                            <option value="4" selected>4 Opsi (A, B, C, D)</option>
+                            <option value="5">5 Opsi (A, B, C, D, E)</option>
+                        </select>
+                    </div>
+
                     <div>
                         <label class="form-label text-xs fw-semibold text-secondary-light">Alokasi Waktu (Menit)</label>
                         <input type="number" name="alokasi_waktu" id="kisi-alokasi-waktu" value="90" min="10" max="300" class="form-control radius-8 text-xs">
+                    </div>
+
+                    <!-- Pilihan Checklist Tujuan Pembelajaran (TP) Khusus Kisi-kisi ATS / ASAS -->
+                    <div id="kisi-tp-selector-section" class="d-none mt-16 pt-12 border-top" data-url="<?php echo isset($kisi_tp_options_url) ? html_escape($kisi_tp_options_url) : ''; ?>">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-8">
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <label class="form-label text-xs fw-bold text-neutral-800 mb-0">Pilih Tujuan Pembelajaran (TP) yang Diujikan</label>
+                                <span id="kisi-tp-source-badge" class="badge bg-info-50 text-info-700 border border-info-200 text-2xs px-6 py-2 radius-4 d-none"></span>
+                            </div>
+                            <span id="kisi-tp-count-badge" class="badge bg-primary-50 text-primary-700 border border-primary-200 text-2xs px-8 py-2 radius-4 fw-semibold">Terpilih: 0 / 0 TP</span>
+                        </div>
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-8">
+                            <button type="button" id="btn-kisi-tp-all" class="btn btn-xs btn-outline-primary radius-6 px-8 py-4 text-2xs fw-semibold">Pilih Semua</button>
+                            <button type="button" id="btn-kisi-tp-half" class="btn btn-xs btn-outline-secondary radius-6 px-8 py-4 text-2xs fw-semibold">50% Awal (ATS)</button>
+                            <button type="button" id="btn-kisi-tp-none" class="btn btn-xs btn-outline-danger radius-6 px-8 py-4 text-2xs fw-semibold">Kosongkan</button>
+                        </div>
+                        <div id="kisi-tp-list-container" class="border radius-8 bg-white p-8" style="max-height: 220px; overflow-y: auto;">
+                            <div class="text-xs text-secondary-light p-8">Memuat daftar Tujuan Pembelajaran...</div>
+                        </div>
+                        <span class="text-2xs text-secondary-light d-block mt-4">
+                            Centang TP mana saja yang ingin dibuatkan kisi-kisi (tidak harus semua TP). Default ATS: 50% awal; ASAS: seluruh TP.
+                        </span>
                     </div>
                 </div>
 
@@ -1706,7 +1868,7 @@ $drive_disabled_msg = $is_central
                 </div>
 
                 <!-- Bagian 3: Opsi Halaman Sampul (Cover Page) -->
-                <div class="mb-16 p-12 radius-8 border border-neutral-200 bg-neutral-50 d-flex align-items-center justify-content-between">
+                <div id="ai-cover-option-section" class="mb-16 p-12 radius-8 border border-neutral-200 bg-neutral-50 d-flex align-items-center justify-content-between">
                     <div class="d-flex align-items-center gap-10">
                         <div class="w-36-px h-36-px radius-8 bg-primary-50 text-primary-600 d-flex align-items-center justify-content-center flex-shrink-0">
                             <iconify-icon icon="solar:book-bookmark-bold-duotone" class="text-xl"></iconify-icon>
@@ -1717,14 +1879,43 @@ $drive_disabled_msg = $is_central
                         </div>
                     </div>
                     <div class="form-check form-switch m-0 ms-2">
+                        <input type="hidden" name="include_cover" value="0">
                         <input class="form-check-input" type="checkbox" role="switch" name="include_cover" id="ai-include-cover" value="1" checked>
                     </div>
+                </div>
+
+                <!-- Bagian 3b: Pilihan Kop Surat Naskah Soal (diambil dari Master Kop Surat) -->
+                <?php
+                $kop_list = (isset($kop_surat_list) && is_array($kop_surat_list)) ? $kop_surat_list : [];
+                $def_kop_id = isset($default_kop_surat_id) ? (int) $default_kop_surat_id : 0;
+                ?>
+                <div id="soal-kop-surat-section" class="d-none mb-16 p-12 radius-8 border border-neutral-200 bg-neutral-50">
+                    <div class="d-flex align-items-center gap-10 mb-8">
+                        <div class="w-36-px h-36-px radius-8 bg-success-50 text-success-600 d-flex align-items-center justify-content-center flex-shrink-0">
+                            <iconify-icon icon="solar:document-text-bold-duotone" class="text-xl"></iconify-icon>
+                        </div>
+                        <div>
+                            <label for="soal-kop-surat" class="form-label text-xs fw-bold text-neutral-800 mb-0">Pilih Kop Surat Resmi (Master Kop Surat)</label>
+                            <span class="text-xs text-secondary-light d-block">Naskah soal tidak memakai cover; kop surat terpilih dan tabel detail ujian dipasang otomatis di bagian atas dokumen.</span>
+                        </div>
+                    </div>
+                    <select name="id_kop_surat" id="soal-kop-surat" class="form-select radius-8 text-xs">
+                        <?php foreach ($kop_list as $kp): ?>
+                            <option value="<?php echo (int) $kp->id_kop_surat; ?>" <?php echo ((int) $kp->id_kop_surat === $def_kop_id) ? 'selected' : ''; ?>>
+                                <?php echo html_escape($kp->nama_kop . (!empty($kp->nama_lembaga) ? ' — ' . $kp->nama_lembaga : '')); ?>
+                            </option>
+                        <?php endforeach; ?>
+                        <option value="0" <?php echo empty($kop_list) ? 'selected' : ''; ?>>-- Tanpa Kop Surat --</option>
+                    </select>
+                    <?php if (empty($kop_list)): ?>
+                        <span class="text-xs text-warning-600 d-block mt-4">Belum ada data Master Kop Surat aktif tersimpan.</span>
+                    <?php endif; ?>
                 </div>
 
             </div>
             <div class="modal-footer border-top bg-light px-24 py-16">
                 <button type="button" class="btn btn-secondary radius-8 px-20 py-10 text-xs fw-bold" data-bs-dismiss="modal">Batal</button>
-                <button type="button" id="btn-submit-ai-generate" class="btn btn-success radius-8 px-20 py-10 text-xs fw-bold d-inline-flex align-items-center gap-2 trigger-ai" onclick="var f=document.getElementById('formAiGenerate'),c=document.getElementById('modalAiGenerateConfig'),s=document.getElementById('modalAiGeneratingProgress');if(c){c.classList.remove('show');c.style.display='none';}document.querySelectorAll('.modal-backdrop').forEach(function(x){x.remove();});document.body.classList.remove('modal-open');if(s){s.style.setProperty('display','flex','important');}this.disabled=true;setTimeout(function(){if(f)HTMLFormElement.prototype.submit.call(f);},300);return false;">
+                <button type="button" id="btn-submit-ai-generate" class="btn btn-success radius-8 px-20 py-10 text-xs fw-bold d-inline-flex align-items-center gap-2 trigger-ai" onclick="if(typeof window.validateKisiTpSelection==='function'&&!window.validateKisiTpSelection()){return false;}var f=document.getElementById('formAiGenerate'),c=document.getElementById('modalAiGenerateConfig'),s=document.getElementById('modalAiGeneratingProgress');if(c){c.classList.remove('show');c.style.display='none';}document.querySelectorAll('.modal-backdrop').forEach(function(x){x.remove();});document.body.classList.remove('modal-open');if(s){s.style.setProperty('display','flex','important');}this.disabled=true;setTimeout(function(){if(f)HTMLFormElement.prototype.submit.call(f);},300);return false;">
                                     <iconify-icon icon="logos:google-gemini"></iconify-icon>
                                     <span>Mulai Generate Dokumen via AI</span>
                                 </button>
@@ -1759,7 +1950,7 @@ $drive_disabled_msg = $is_central
                     <span class="text-xs fw-semibold text-neutral-800" id="aiLoadingStatusText">Menghubungkan ke Google Gemini AI...</span>
                 </div>
                 <div class="progress" style="height: 6px;">
-                    <div class="progress-bar progress-bar-striped progress-bar-animated bg-primary" role="progressbar" style="width: 100%"></div>
+                    <div id="aiLoadingProgressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-primary" role="progressbar" style="width: 100%"></div>
                 </div>
             </div>
 
@@ -1773,6 +1964,19 @@ $drive_disabled_msg = $is_central
     </div>
 </div>
 
+<?php
+$detail_item = is_object($item) ? $item : (object)$item;
+$js_subject = !empty($detail_item->nama_mapel) ? $detail_item->nama_mapel : '-';
+$js_class_level = !empty($detail_item->nama_tingkat) ? $detail_item->nama_tingkat : '-';
+$js_semester = !empty($detail_item->semester) ? $detail_item->semester : '-';
+$js_kurikulum = !empty($detail_item->kurikulum) ? $detail_item->kurikulum : 'Kurikulum Merdeka';
+$js_lembaga = !empty($detail_item->nama_lembaga) ? $detail_item->nama_lembaga : 'Satuan Pendidikan';
+$js_tahun = !empty($detail_item->tahun_pelajaran) ? $detail_item->tahun_pelajaran : '-';
+$js_ptk = !empty($detail_item->nama_ptk) ? $detail_item->nama_ptk : '-';
+$js_mapel_id = (int)($detail_item->id_pembelajaran_mapel ?? 0);
+$js_rangkuman_title = addslashes(html_escape($js_subject . ' ' . $js_class_level));
+$js_rangkuman_subtitle = addslashes(html_escape($js_subject . ' — ' . $js_class_level . ' (' . $js_tahun . ' ' . $js_semester . ') — Pengampu: ' . $js_ptk));
+?>
 <?php include viewPath('includes/footer'); ?>
 
 <!-- TinyMCE CDN -->
@@ -1797,41 +2001,7 @@ $drive_disabled_msg = $is_central
             });
         }
 
-        // Handle URL tab parameter
-        const urlParams = new URLSearchParams(window.location.search);
-        const activeTab = urlParams.get('tab');
-        const hashTab = window.location.hash;
-        if (activeTab === 'semesteran' || hashTab === '#tab-semesteran') {
-            const el = document.querySelector('#semesteran-tab');
-            if (el) {
-                const semesteranTabBtn = new bootstrap.Tab(el);
-                semesteranTabBtn.show();
-            }
-        } else if (activeTab === 'tahunan' || hashTab === '#tab-tahunan' || activeTab === 'berkas' || hashTab === '#tab-berkas') {
-            const el = document.querySelector('#berkas-tab');
-            if (el) {
-                const tahunanTabBtn = new bootstrap.Tab(el);
-                tahunanTabBtn.show();
-            }
-        } else if (activeTab === 'agenda') {
-            const el = document.querySelector('#agenda-tab');
-            if (el) {
-                const agendaTabBtn = new bootstrap.Tab(el);
-                agendaTabBtn.show();
-            }
-        } else if (activeTab === 'modul') {
-            const el = document.querySelector('#modul-tab');
-            if (el) {
-                const modulTabBtn = new bootstrap.Tab(el);
-                modulTabBtn.show();
-            }
-        } else if (activeTab === 'rangkuman' || hashTab === '#tab-rangkuman') {
-            const rangkumanTabEl = document.querySelector('#rangkuman-tab');
-            if (rangkumanTabEl) {
-                const rangkumanTabBtn = new bootstrap.Tab(rangkumanTabEl);
-                rangkumanTabBtn.show();
-            }
-        }
+        // Aktivasi tab ditangani oleh skrip mandiri di bagian bawah agar konsisten setelah redirect/reload
 
         // Fungsi Salin Teks Rangkuman AI
         window.salinRangkumanText = function() {
@@ -1852,23 +2022,18 @@ $drive_disabled_msg = $is_central
             });
         };
 
-        // Kontrak view dinormalisasi di awal file.
-        if (is_array($item)) {
-            $item = (object) $item;
-        }
-
         // Fungsi Cetak Rangkuman AI
         window.cetakRangkuman = function() {
             const content = document.getElementById('rangkuman-content-area');
             if (!content) return;
             const printWindow = window.open('', '_blank', 'width=900,height=700');
-            printWindow.document.write('<html><head><title>Rangkuman Pembelajaran - <?php echo addslashes(html_escape($item->nama_mapel . " " . $item->nama_tingkat)); ?></title>');
+            printWindow.document.write('<html><head><title>Rangkuman Pembelajaran - <?php echo $js_rangkuman_title; ?></title>');
             printWindow.document.write('<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">');
             printWindow.document.write('<style>body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; padding: 30px; color: #1f2937; line-height: 1.6; } h4, h5, h6 { color: #111827; font-weight: 700; } .card { border: 1px solid #e5e7eb; border-radius: 8px; margin-bottom: 16px; padding: 16px; box-shadow: none; } .badge { font-size: 11px; padding: 4px 8px; border-radius: 4px; } ul, ol { padding-left: 20px; } @media print { .btn, .no-print { display: none !important; } } </style>');
             printWindow.document.write('</head><body>');
             printWindow.document.write('<div style="border-bottom: 2px solid #7c3aed; padding-bottom: 12px; margin-bottom: 20px;">');
             printWindow.document.write('<h3 style="margin: 0 0 6px 0; color: #7c3aed; font-weight: 800;">Rangkuman Pembelajaran</h3>');
-            printWindow.document.write('<p style="margin: 0; font-size: 13px; color: #4b5563;"><?php echo addslashes(html_escape($item->nama_mapel . " — " . $item->nama_tingkat . " (" . $item->tahun_pelajaran . " " . $item->semester . ") — Pengampu: " . ($item->nama_ptk ?: "-"))); ?></p>');
+            printWindow.document.write('<p style="margin: 0; font-size: 13px; color: #4b5563;"><?php echo $js_rangkuman_subtitle; ?></p>');
             printWindow.document.write('</div>');
             printWindow.document.write(content.innerHTML);
             printWindow.document.write('</body></html>');
@@ -1910,6 +2075,12 @@ $drive_disabled_msg = $is_central
             try {
                 $('#modulAjarTable').DataTable({
                     pageLength: 10,
+                    autoWidth: false,
+                    scrollX: false,
+                    columnDefs: [
+                        { targets: 0, width: '52px' },
+                        { targets: 2, width: '155px', orderable: false }
+                    ],
                     order: [
                         [0, 'asc']
                     ]
@@ -1918,6 +2089,12 @@ $drive_disabled_msg = $is_central
                 console.warn('DataTable modulAjarTable skip:', err);
             }
         }
+
+        $('#modul-tab').on('shown.bs.tab', function () {
+            if (typeof $.fn.DataTable !== 'undefined' && $.fn.DataTable.isDataTable('#modulAjarTable')) {
+                $('#modulAjarTable').DataTable().columns.adjust();
+            }
+        });
 
         // Initialize TinyMCE Rich Text Editor ala Google Docs inside modal
         function initTinyMceEditors() {
@@ -2081,100 +2258,7 @@ $drive_disabled_msg = $is_central
             $(this).closest('.salin-option').removeClass('border-secondary').addClass('border-primary');
         });
 
-        // Function helper untuk me-load konten preview dokumen
-        function loadPreviewDoc(btn) {
-            var $btn = $(btn);
-            var driveId = $btn.data('drive-id') || $btn.attr('data-drive-id');
-            var title = $btn.data('title') || $btn.attr('data-title') || 'Pratinjau Dokumen';
-            var fileUrl = $btn.data('file-url') || $btn.attr('data-file-url');
-            var fileName = $btn.data('file-name') || $btn.attr('data-file-name');
-
-            $('#previewDocTitle').text(title);
-
-            // Show loading spinner
-            $('#preview-doc-body').html('<div class="text-center py-40"><iconify-icon icon="line-md:loading-twotone-loop" class="text-primary-600" style="font-size: 48px;"></iconify-icon><p class="text-secondary-light text-sm mt-8">Memuat pratinjau dokumen...</p></div>');
-
-            var modalEl = document.getElementById('modalPreviewDoc');
-            if (modalEl) {
-                if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
-                    var bsModal = bootstrap.Modal.getOrCreateInstance(modalEl);
-                    bsModal.show();
-                } else if (typeof $ !== 'undefined' && typeof $(modalEl).modal === 'function') {
-                    $(modalEl).modal('show');
-                }
-            }
-
-            var directBtn = $('#btnOpenDriveDirect');
-            var downloadBtn = $('#btnDownloadPreviewDoc');
-
-            if (driveId) {
-                // Canonical Google Drive preview URL (bebas SAMEORIGIN X-Frame-Options)
-                var isSheet = (fileName && /\.xlsx?$/i.test(fileName));
-                var downloadUrl = 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(driveId);
-                // Google Viewer membaca DOCX/XLSX dari URL unduh publik.
-                var previewUrl = 'https://docs.google.com/viewer?embedded=true&url=' + encodeURIComponent(downloadUrl);
-                var viewUrl = isSheet 
-                    ? 'https://docs.google.com/spreadsheets/d/' + driveId + '/edit' 
-                    : 'https://docs.google.com/document/d/' + driveId + '/edit';
-
-                directBtn.attr('href', viewUrl).removeClass('d-none').html('<iconify-icon icon="logos:google-drive" class="me-1"></iconify-icon> Buka / Edit di Google Docs');
-                downloadBtn.addClass('d-none');
-
-                setTimeout(function() {
-                    var iframeHtml = '<div style="position: relative; width: 100%; height: 75vh; min-height: 520px; background: #fff; border-radius: 8px; overflow: hidden;">' +
-                        '<iframe title="Pratinjau ' + (fileName || 'dokumen') + '" src="' + previewUrl + '" width="100%" height="100%" style="display:block; border:0; background:#fff;" allow="autoplay; fullscreen" allowfullscreen loading="eager"></iframe>' +
-                        '<div class="text-center text-secondary-light py-8" style="position:absolute; bottom:0; left:0; right:0; background:rgba(255,255,255,.92);">Jika pratinjau kosong, klik <a href="' + viewUrl + '" target="_blank" rel="noopener">Buka / Edit di Google Docs</a>.</div>' +
-                        '</div>';
-                    $('#preview-doc-body').html(iframeHtml);
-                    $('#preview-doc-body iframe').on('error', function() {
-                        $('#preview-doc-body').prepend('<div class="alert alert-warning mb-8">Preview otomatis gagal dimuat. Klik <a href="' + viewUrl + '" target="_blank" rel="noopener">Buka Dokumen</a> untuk melihat file hasil generate.</div>');
-                    });
-                }, 200);
-            } else if (fileUrl) {
-                var ext = fileName ? fileName.split('.').pop().toLowerCase() : '';
-                directBtn.attr('href', fileUrl).removeClass('d-none').html('<iconify-icon icon="lucide:download" class="me-1"></iconify-icon> Unduh Berkas');
-                downloadBtn.addClass('d-none');
-
-                setTimeout(function() {
-                    if (ext === 'pdf') {
-                        var iframeHtml = '<div style="position: relative; width: 100%; height: 75vh; min-height: 520px;">' +
-                            '<iframe src="' + fileUrl + '" width="100%" height="100%" style="border: none; border-radius: 8px; background: #fff;"></iframe>' +
-                            '</div>';
-                        $('#preview-doc-body').html(iframeHtml);
-                    } else {
-                        var isWord = (ext === 'doc' || ext === 'docx');
-                        var cardHtml = '<div class="d-flex flex-column align-items-center justify-content-center p-32 text-center" style="min-height: 420px; background: #ffffff; border-radius: 12px; border: 1px dashed #cbd5e1;">' +
-                            '<div class="mb-16 p-20 bg-primary-50 rounded-circle text-primary-600 d-inline-flex align-items-center justify-content-center" style="width: 80px; height: 80px;">' +
-                            '<iconify-icon icon="' + (isWord ? 'vscode-icons:file-type-word' : 'solar:document-text-bold') + '" style="font-size: 48px;"></iconify-icon>' +
-                            '</div>' +
-                            '<h5 class="fw-bold text-primary-light mb-8">' + (fileName || 'Dokumen ' + ext.toUpperCase()) + '</h5>' +
-                            '<p class="text-secondary-light text-sm mb-20 max-w-500">Berkas biner tersimpan di penyimpanan lokal sekolah. Silakan unduh berkas untuk melihat atau mengeditnya di Microsoft Word.</p>' +
-                            '<div class="d-flex gap-2">' +
-                            '<a href="' + fileUrl + '" download class="btn btn-primary radius-8 px-20 py-10 d-inline-flex align-items-center gap-2">' +
-                            '<iconify-icon icon="lucide:download"></iconify-icon> Unduh Berkas Word' +
-                            '</a>' +
-                            '</div>' +
-                            '</div>';
-                        $('#preview-doc-body').html(cardHtml);
-                    }
-                }, 200);
-            } else {
-                directBtn.addClass('d-none');
-                downloadBtn.addClass('d-none');
-                $('#preview-doc-body').html('<div class="text-center py-40 text-muted"><iconify-icon icon="lucide:file-question" style="font-size: 48px;"></iconify-icon><p class="mt-8 text-secondary-light">Dokumen ini belum tersimpan atau ID Google Drive belum terhubung.</p></div>');
-            }
-        }
-
-        // Preview Google Drive / Dokumen Ajax Modal Trigger
-        $(document).on('click', '.btn-preview-doc', function(e) {
-            e.preventDefault();
-            e.stopImmediatePropagation();
-            loadPreviewDoc(this);
-        });
-
-        $('#modalPreviewDoc').on('hidden.bs.modal', function() {
-            $('#preview-doc-body').empty();
-        });
+        // Preview Dokumen dipindahkan ke skrip mandiri di bagian bawah
 
         // Submit generate AI: tutup modal konfigurasi, tampilkan spinner mandiri.
         window.showAiGeneratingProgress = function(title, desc) {
@@ -2281,6 +2365,9 @@ $drive_disabled_msg = $is_central
             e.preventDefault();
             e.stopPropagation();
             e.stopImmediatePropagation();
+            if (typeof window.validateKisiTpSelection === 'function' && !window.validateKisiTpSelection()) {
+                return;
+            }
             var form = e.target;
             var config = document.getElementById('modalAiGenerateConfig');
             if (config) { config.classList.remove('show'); config.style.display = 'none'; config.setAttribute('aria-hidden', 'true'); }
@@ -2306,6 +2393,9 @@ $drive_disabled_msg = $is_central
             e.preventDefault();
             e.stopPropagation();
             e.stopImmediatePropagation();
+            if (typeof window.validateKisiTpSelection === 'function' && !window.validateKisiTpSelection()) {
+                return;
+            }
             var form = document.getElementById('formAiGenerate');
             var config = document.getElementById('modalAiGenerateConfig');
             if (config) { config.classList.remove('show'); config.style.display = 'none'; config.setAttribute('aria-hidden', 'true'); }
@@ -2325,12 +2415,192 @@ $drive_disabled_msg = $is_central
             setTimeout(function() { if (form) HTMLFormElement.prototype.submit.call(form); }, 250);
         }, true);
 
-        // Trigger AI Parameter & Prompt Config Modal
-        var subjectName = <?php echo json_encode($item->nama_mapel ?: '-'); ?>;
-        var classLevel = <?php echo json_encode($item->nama_tingkat ?: '-'); ?>;
-        var semesterName = <?php echo json_encode($item->semester ?: '-'); ?>;
-        var kurikulumName = <?php echo json_encode(isset($item->kurikulum) ? $item->kurikulum : 'Kurikulum Merdeka'); ?>;
-        var lembagaName = <?php echo json_encode(isset($item->nama_lembaga) ? $item->nama_lembaga : 'Satuan Pendidikan'); ?>;
+    });
+</script>
+<script>
+    (function() {
+        // ============================================================
+        // 1. Persisten & Aktivasi Tab Perangkat (?tab= / #hash / sessionStorage)
+        // ============================================================
+        var perangkatMapelId = <?php echo (int)$js_mapel_id; ?>;
+        var activeTabStorageKey = 'perangkat_active_tab_' + perangkatMapelId;
+
+        function resolveTabSelector(name) {
+            if (!name) return '';
+            var key = String(name).trim().toLowerCase();
+            var map = {
+                'tahunan': '#berkas-tab',
+                'berkas': '#berkas-tab',
+                '#tab-tahunan': '#berkas-tab',
+                '#berkas-tab': '#berkas-tab',
+                'semester_ganjil': '#semester-ganjil-tab',
+                'ganjil': '#semester-ganjil-tab',
+                'semesteran': '#semester-ganjil-tab',
+                '#tab-semester-ganjil': '#semester-ganjil-tab',
+                '#semester-ganjil-tab': '#semester-ganjil-tab',
+                'semester_genap': '#semester-genap-tab',
+                'genap': '#semester-genap-tab',
+                '#tab-semester-genap': '#semester-genap-tab',
+                '#semester-genap-tab': '#semester-genap-tab',
+                'modul': '#modul-tab',
+                '#tab-modul': '#modul-tab',
+                '#modul-tab': '#modul-tab',
+                'rangkuman': '#rangkuman-tab',
+                '#tab-rangkuman': '#rangkuman-tab',
+                '#rangkuman-tab': '#rangkuman-tab'
+            };
+            return map[key] || '';
+        }
+
+        function activatePerangkatTab(selector) {
+            if (!selector) return false;
+            var el = document.querySelector(selector);
+            if (!el) return false;
+            try {
+                if (typeof bootstrap !== 'undefined' && bootstrap.Tab) {
+                    bootstrap.Tab.getOrCreateInstance(el).show();
+                    return true;
+                }
+            } catch (err) {}
+            if (typeof $ !== 'undefined' && typeof $(el).tab === 'function') {
+                $(el).tab('show');
+                return true;
+            }
+            return false;
+        }
+
+        function syncTabOnLoad() {
+            var urlParams = new URLSearchParams(window.location.search);
+            var paramTab = urlParams.get('tab');
+            var hashTab = window.location.hash;
+            var targetSelector = resolveTabSelector(paramTab) || resolveTabSelector(hashTab);
+            if (!targetSelector) {
+                try {
+                    targetSelector = resolveTabSelector(sessionStorage.getItem(activeTabStorageKey));
+                } catch (err) {}
+            }
+            if (targetSelector) {
+                activatePerangkatTab(targetSelector);
+                try { sessionStorage.setItem(activeTabStorageKey, targetSelector); } catch (err) {}
+            }
+        }
+
+        $(document).on('shown.bs.tab click', '#perangkatTabs button[data-bs-toggle="tab"]', function() {
+            if (this && this.id) {
+                try { sessionStorage.setItem(activeTabStorageKey, '#' + this.id); } catch (err) {}
+            }
+        });
+        syncTabOnLoad();
+
+        // ============================================================
+        // 2. Modal Preview Dokumen Google Drive & Unduh Lokal
+        // ============================================================
+        window.openPreviewDoc = function(btn, openModalManually) {
+            if (!btn) return;
+            var $btn = $(btn);
+            var driveId = $btn.attr('data-drive-id') || $btn.data('drive-id') || '';
+            var title = $btn.attr('data-title') || $btn.data('title') || 'Pratinjau Dokumen';
+            var fileUrl = $btn.attr('data-file-url') || $btn.data('file-url') || '';
+            var downloadUrl = $btn.attr('data-download-url') || $btn.data('download-url') || '';
+            if (!downloadUrl && fileUrl && fileUrl.indexOf('unduh') !== -1) {
+                downloadUrl = fileUrl;
+            }
+            var fileName = $btn.attr('data-file-name') || $btn.data('file-name') || '';
+
+            $('#previewDocTitle').text(title);
+            $('#preview-doc-body').html('<div class="text-center py-40"><iconify-icon icon="line-md:loading-twotone-loop" class="text-primary-600" style="font-size: 48px;"></iconify-icon><p class="text-secondary-light text-sm mt-8">Memuat pratinjau dokumen...</p></div>');
+
+            var directBtn = $('#btnOpenDriveDirect');
+            var downloadBtn = $('#btnDownloadPreviewDoc');
+
+            if (driveId) {
+                var isSheet = (fileName && /\.xlsx?$/i.test(fileName));
+                var encodedId = encodeURIComponent(driveId);
+                // Gunakan URL preview resmi Google Drive yang mendukung Google Docs/Sheets native
+                var previewUrl = isSheet
+                    ? ('https://docs.google.com/spreadsheets/d/' + encodedId + '/preview')
+                    : ('https://drive.google.com/file/d/' + encodedId + '/preview');
+                var viewUrl = isSheet
+                    ? ('https://docs.google.com/spreadsheets/d/' + encodedId + '/edit')
+                    : ('https://docs.google.com/document/d/' + encodedId + '/edit');
+
+                directBtn.attr('href', viewUrl).removeClass('d-none').html('<iconify-icon icon="logos:google-drive" class="me-1"></iconify-icon> Buka / Edit di Google Docs');
+                if (downloadUrl) {
+                    downloadBtn.attr('href', downloadUrl).removeClass('d-none');
+                } else {
+                    downloadBtn.addClass('d-none');
+                }
+
+                var iframeHtml = '<div style="position: relative; width: 100%; height: 75vh; min-height: 520px; background: #fff; border-radius: 8px; overflow: hidden;">'
+                    + '<iframe title="Pratinjau ' + String(fileName || 'dokumen').replace(/"/g, '&quot;') + '" src="' + previewUrl + '" width="100%" height="100%" style="display:block; border:0; background:#fff; padding-bottom: 36px;" allow="autoplay; fullscreen" allowfullscreen loading="eager"></iframe>'
+                    + '<div class="text-center text-secondary-light text-xs py-8 border-top" style="position:absolute; bottom:0; left:0; right:0; background:rgba(255,255,255,.96);">Jika pratinjau meminta login atau tidak tampil di iframe, klik <a href="' + viewUrl + '" target="_blank" rel="noopener" class="fw-semibold text-primary-600">Buka / Edit di Google Docs</a>' + (downloadUrl ? ' atau <a href="' + downloadUrl + '" class="fw-semibold text-success-600">Unduh Berkas</a>.' : '.') + '</div>'
+                    + '</div>';
+                $('#preview-doc-body').html(iframeHtml);
+            } else if (fileUrl) {
+                var ext = fileName ? fileName.split('.').pop().toLowerCase() : '';
+                directBtn.attr('href', downloadUrl || fileUrl).removeClass('d-none').html('<iconify-icon icon="lucide:download" class="me-1"></iconify-icon> Unduh Berkas');
+                downloadBtn.addClass('d-none');
+
+                if (ext === 'pdf') {
+                    var pdfHtml = '<div style="position: relative; width: 100%; height: 75vh; min-height: 520px;">'
+                        + '<iframe src="' + fileUrl + '" width="100%" height="100%" style="border: none; border-radius: 8px; background: #fff;"></iframe>'
+                        + '</div>';
+                    $('#preview-doc-body').html(pdfHtml);
+                } else {
+                    var isWord = (ext === 'doc' || ext === 'docx');
+                    var cardHtml = '<div class="d-flex flex-column align-items-center justify-content-center p-32 text-center" style="min-height: 420px; background: #ffffff; border-radius: 12px; border: 1px dashed #cbd5e1;">'
+                        + '<div class="mb-16 p-20 bg-primary-50 rounded-circle text-primary-600 d-inline-flex align-items-center justify-content-center" style="width: 80px; height: 80px;">'
+                        + '<iconify-icon icon="' + (isWord ? 'vscode-icons:file-type-word' : 'solar:document-text-bold') + '" style="font-size: 48px;"></iconify-icon>'
+                        + '</div>'
+                        + '<h5 class="fw-bold text-primary-light mb-8">' + (fileName || 'Dokumen ' + ext.toUpperCase()) + '</h5>'
+                        + '<p class="text-secondary-light text-sm mb-20 max-w-500">Berkas biner tersimpan di penyimpanan lokal sekolah. Silakan unduh berkas untuk melihat atau mengeditnya di Microsoft Word.</p>'
+                        + '<div class="d-flex gap-2">'
+                        + '<a href="' + (downloadUrl || fileUrl) + '" download class="btn btn-primary radius-8 px-20 py-10 d-inline-flex align-items-center gap-2">'
+                        + '<iconify-icon icon="lucide:download"></iconify-icon> Unduh Berkas'
+                        + '</a></div></div>';
+                    $('#preview-doc-body').html(cardHtml);
+                }
+            } else {
+                directBtn.addClass('d-none');
+                downloadBtn.addClass('d-none');
+                $('#preview-doc-body').html('<div class="text-center py-40 text-muted"><iconify-icon icon="lucide:file-question" style="font-size: 48px;"></iconify-icon><p class="mt-8 text-secondary-light">Dokumen ini belum tersimpan atau ID Google Drive belum terhubung.</p></div>');
+            }
+
+            if (openModalManually) {
+                var modalEl = document.getElementById('modalPreviewDoc');
+                if (modalEl) {
+                    if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+                        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+                    } else if (typeof $ !== 'undefined' && typeof $(modalEl).modal === 'function') {
+                        $(modalEl).modal('show');
+                    }
+                }
+            }
+        };
+
+        $('#modalPreviewDoc').on('show.bs.modal', function(e) {
+            if (e && e.relatedTarget) {
+                window.openPreviewDoc(e.relatedTarget, false);
+            }
+        });
+        $('#modalPreviewDoc').on('hidden.bs.modal', function() {
+            $('#preview-doc-body').empty();
+        });
+        $(document).on('click', '.btn-preview-doc', function(e) {
+            // Untuk tombol dinamis (tanpa atribut data-bs-toggle) tetap buka modal secara manual
+            if (!$(this).attr('data-bs-toggle')) {
+                e.preventDefault();
+                window.openPreviewDoc(this, true);
+            }
+        });
+
+        // ============================================================
+        // 3. Trigger AI Parameter & Prompt Config Modal (terisolasi dalam script mandiri)
+        var subjectName = <?php echo json_encode($js_subject); ?>;
+        var classLevel = <?php echo json_encode($js_class_level); ?>;
+        var semesterName = <?php echo json_encode($js_semester); ?>;
+        var kurikulumName = <?php echo json_encode($js_kurikulum); ?>;
+        var lembagaName = <?php echo json_encode($js_lembaga); ?>;
 
         function getPromptDefaultByField(field) {
             if (field === 'file_prota') {
@@ -2338,7 +2608,7 @@ $drive_disabled_msg = $is_central
             } else if (field === 'file_cp_atp') {
                 return "Anda adalah pakar kurikulum dan pendidik di Indonesia. Buatlah draft dokumen resmi 'Capaian Pembelajaran (CP), Alur Tujuan Pembelajaran (ATP) & Alokasi Waktu Terpadu' (1 dokumen utuh) untuk mata pelajaran '" + subjectName + "', tingkat kelas '" + classLevel + "', semester '" + semesterName + "', dengan acuan '" + kurikulumName + "'.\n\nKHUSUS UNTUK DOKUMEN TERPADU CP, ATP & ALOKASI WAKTU, pastikan memuat struktur:\nA. Rasional dan Karakteristik Mata Pelajaran\nB. Capaian Pembelajaran Fase & Elemen Terkait (Tabel Elemen dan Deskripsi CP)\nC. Rumusan Tujuan Pembelajaran (TP) per Elemen dan Bab Materi Pokok\nD. Alur Tujuan Pembelajaran (ATP) Lengkap dengan Alokasi Waktu (JP) per Semester (Ganjil & Genap) serta Profil Pelajar Pancasila\nE. Glosarium dan Sumber Pembelajaran Utama.\n\nDesainlah isian dokumen dengan format HTML rapi dan tabel yang jelas. Gunakan kata 'murid' sebagai pengganti 'peserta didik'.";
             } else if (field === 'file_promes') {
-                return "Anda adalah pakar kurikulum dan pendidik di Indonesia. Buatlah draft dokumen resmi 'Program Semester (Promes)' Kurikulum Merdeka untuk mata pelajaran '" + subjectName + "', tingkat kelas '" + classLevel + "', semester '" + semesterName + "', acuan '" + kurikulumName + "'.\n\nKHUSUS UNTUK PROGRAM SEMESTER (PROMES), pastikan memuat matriks mingguan:\n1. Judul: PROGRAM SEMESTER (PROMES) KURIKULUM MERDEKA\n2. Identitas: Satuan Pendidikan: " + lembagaName + ", Mapel: " + subjectName + ", Kelas/Semester: " + classLevel + " / " + semesterName + "\n3. Tabel Matriks Program Semester: Kolom No, Elemen/Bab Materi Pokok, Tujuan Pembelajaran (TP), Alokasi Waktu (JP), dan kolom-kolom distribusi minggu efektif untuk 6 bulan semester ini beserta tanda JP dan alokasi agenda evaluasi (ATS, AAS, Libur Semester).\n4. Total Jam Pelajaran Semester.\n\nDesainlah dokumen dengan HTML tabel terstruktur rapi. Gunakan kata 'murid' sebagai pengganti 'peserta didik'.";
+                return "Anda adalah pakar kurikulum dan pendidik di Indonesia. Buatlah draft dokumen resmi 'Program Semester (Promes)' Kurikulum Merdeka untuk mata pelajaran '" + subjectName + "', tingkat kelas '" + classLevel + "', semester '" + semesterName + "', acuan '" + kurikulumName + "'.\n\nKHUSUS UNTUK PROGRAM SEMESTER (PROMES), pastikan memuat matriks mingguan:\n1. Judul: PROGRAM SEMESTER (PROMES) KURIKULUM MERDEKA\n2. Identitas: Satuan Pendidikan: " + lembagaName + ", Mapel: " + subjectName + ", Kelas/Semester: " + classLevel + " / " + semesterName + "\n3. Tabel Matriks Program Semester: Kolom No, Elemen/Bab Materi Pokok, Tujuan Pembelajaran (TP), Alokasi Waktu (JP), dan kolom-kolom distribusi minggu efektif untuk 6 bulan semester ini beserta tanda JP dan alokasi agenda evaluasi (ATS, ASAS, Libur Semester).\n4. Poin B Keterangan dan Rekapitulasi Minggu Efektif disajikan pada halaman tersendiri.\n\nDesainlah dokumen dengan HTML tabel terstruktur rapi. Gunakan kata 'murid' sebagai pengganti 'peserta didik'.";
             } else if (field === 'file_remedial') {
                 return "Anda adalah pakar asesmen dan bimbingan pembelajaran di Indonesia. Buatlah draft dokumen resmi 'Program Evaluasi, Remedial & Pengayaan' untuk mata pelajaran '" + subjectName + "', tingkat kelas '" + classLevel + "', semester '" + semesterName + "', acuan '" + kurikulumName + "'.\n\nKHUSUS PROGRAM EVALUASI, REMEDIAL & PENGAYAAN, pastikan dokumen memuat:\nA. Landasan dan Pendekatan Tindak Lanjut Asesmen Murid\nB. Tabel Program Remedial (Kolom: No, Nama Murid, Indikator/TP Belum Tuntas, Bentuk Bimbingan Remedial, Nomor Soal/Tugas Remedial, Nilai Awal, Nilai Akhir, Keterangan Tuntas)\nC. Tabel Program Pengayaan (Kolom: No, Nama Murid, Indikator/TP yang Dilampaui, Bentuk Pengayaan/Proyek Pendalaman, Hasil Evaluasi)\nD. Catatan Refleksi & Rekomendasi Guru Pengampu.\n\nDesainlah dokumen dengan format HTML terstruktur rapi. Gunakan kata 'murid' sebagai pengganti 'peserta didik'.";
             } else if (field === 'file_cp') {
@@ -2355,18 +2625,34 @@ $drive_disabled_msg = $is_central
                 var es = $('#kisi-jumlah-essai').val() || '5';
                 var wkt = $('#kisi-alokasi-waktu').val() || '90';
                 var jmlStr = (bntk === 'Pilihan Ganda') ? (pg + ' butir Pilihan Ganda') : ((bntk === 'Essai') ? (es + ' butir Essai') : (pg + ' butir PG dan ' + es + ' butir Essai'));
-                return "Anda adalah pakar pembuat instrumen evaluasi pendidikan di Indonesia. Buatlah draft dokumen Kisi-kisi dalam format HTML untuk mata pelajaran '" + subjectName + "', tingkat kelas '" + classLevel + "', semester '" + semesterName + "', kurikulum '" + kurikulumName + "'.\n\nATURAN MUTLAK CAKUPAN MATERI ASESMEN TENGAH SEMESTER (ATS):\nMateri yang diujikan HANYA SETENGAH MATERI (50% materi/bab pertama) dari keseluruhan semester ini. Seluruh butir soal (" + jmlStr + ") harus didistribusikan secara proporsional HANYA pada paruh materi pertama tersebut.\n\nATURAN FORMAT DOKUMEN:\n1. Judul: KISI-KISI PENULISAN SOAL ASESMEN TENGAH SEMESTER (ATS)\n2. Informasi teks: Satuan Pendidikan: " + lembagaName + ", Mapel: " + subjectName + ", Kelas/Semester: " + classLevel + " / " + semesterName + ", Bentuk Penilaian: Kisi-kisi ATS, Jumlah Soal: " + jmlStr + ", Alokasi Waktu: " + wkt + " Menit, Bentuk Soal: " + bntk + ".\n3. Tabel utama kisi-kisi: No, Tujuan Pembelajaran, Materi, Kelas/Semester, Indikator Soal, Level Kognitif (L1/L2/L3 kombinasi Bloom C), Dimensi Pengetahuan, Bentuk Soal, No. Soal, Skor.\nPENTING: Gunakan kata 'murid' sebagai pengganti 'peserta didik'.";
+                return "Anda adalah pakar pembuat instrumen evaluasi pendidikan di Indonesia. Buatlah draft dokumen Kisi-kisi format Landscape tanpa cover dalam format HTML untuk mata pelajaran '" + subjectName + "', tingkat kelas '" + classLevel + "', semester '" + semesterName + "', kurikulum '" + kurikulumName + "'.\n\nATURAN MUTLAK SUMBER MATERI & CAKUPAN ATS:\nSumber materi WAJIB berasal dari bagian Tujuan Pembelajaran pada file PROMES semester tersebut. Untuk ATS, materi yang diujikan HANYA SETENGAH MATERI (50% Tujuan Pembelajaran pertama pada PROMES semester tersebut). Satu materi boleh mencakup beberapa nomor soal (misal '1-3' atau '4, 5'), dengan total " + jmlStr + ".\n\nATURAN FORMAT DOKUMEN:\n1. Judul: KISI-KISI PENULISAN SOAL ASESMEN TENGAH SEMESTER (ATS)\n2. Identitas: Satuan Pendidikan: " + lembagaName + ", Mapel: " + subjectName + ", Kelas/Semester: " + classLevel + " / " + semesterName + ", Jumlah Soal: " + jmlStr + ", Alokasi Waktu: " + wkt + " Menit, Tipe/Bentuk Soal: " + bntk + ".\n3. Tabel utama 9 kolom Landscape: No, Tujuan Pembelajaran, Materi, Kelas, Indikator Soal, Dimensi, Bentuk Soal, No. Soal, Skor.\nPENTING: Gunakan kata 'murid' sebagai pengganti 'peserta didik'.";
             } else if (field === 'file_kisi_sas') {
                 var bntk = $('#kisi-bentuk-soal').val() || 'Pilihan Ganda & Essai';
                 var pg = $('#kisi-jumlah-pg').val() || '20';
                 var es = $('#kisi-jumlah-essai').val() || '5';
                 var wkt = $('#kisi-alokasi-waktu').val() || '90';
                 var jmlStr = (bntk === 'Pilihan Ganda') ? (pg + ' butir Pilihan Ganda') : ((bntk === 'Essai') ? (es + ' butir Essai') : (pg + ' butir PG dan ' + es + ' butir Essai'));
-                return "Anda adalah pakar pembuat instrumen evaluasi pendidikan di Indonesia. Buatlah draft dokumen Kisi-kisi dalam format HTML untuk mata pelajaran '" + subjectName + "', tingkat kelas '" + classLevel + "', semester '" + semesterName + "', kurikulum '" + kurikulumName + "'.\n\nATURAN CAKUPAN MATERI ASESMEN AKHIR SEMESTER (AAS):\nKisi-kisi ini mencakup SELURUH materi semester secara komprehensif dari awal hingga akhir semester. Seluruh butir soal (" + jmlStr + ") harus didistribusikan secara proporsional ke seluruh bab materi semester ini.\n\nATURAN FORMAT DOKUMEN:\n1. Judul: KISI-KISI PENULISAN SOAL ASESMEN AKHIR SEMESTER (AAS)\n2. Informasi teks: Satuan Pendidikan: " + lembagaName + ", Mapel: " + subjectName + ", Kelas/Semester: " + classLevel + " / " + semesterName + ", Bentuk Penilaian: Kisi-kisi AAS, Jumlah Soal: " + jmlStr + ", Alokasi Waktu: " + wkt + " Menit, Bentuk Soal: " + bntk + ".\n3. Tabel utama kisi-kisi: No, Tujuan Pembelajaran, Materi, Kelas/Semester, Indikator Soal, Level Kognitif (L1/L2/L3 kombinasi Bloom C), Dimensi Pengetahuan, Bentuk Soal, No. Soal, Skor.\nPENTING: Gunakan kata 'murid' sebagai pengganti 'peserta didik'.";
+                return "Anda adalah pakar pembuat instrumen evaluasi pendidikan di Indonesia. Buatlah draft dokumen Kisi-kisi format Landscape tanpa cover dalam format HTML untuk mata pelajaran '" + subjectName + "', tingkat kelas '" + classLevel + "', semester '" + semesterName + "', kurikulum '" + kurikulumName + "'.\n\nATURAN MUTLAK SUMBER MATERI & CAKUPAN ASAS:\nSumber materi WAJIB berasal dari SELURUH bagian Tujuan Pembelajaran pada file PROMES semester tersebut secara proporsional. Satu materi boleh mencakup beberapa nomor soal (misal '1-3' atau '4, 5'), dengan total " + jmlStr + ".\n\nATURAN FORMAT DOKUMEN:\n1. Judul: KISI-KISI PENULISAN SOAL ASESMEN SUMATIF AKHIR SEMESTER (ASAS)\n2. Identitas: Satuan Pendidikan: " + lembagaName + ", Mapel: " + subjectName + ", Kelas/Semester: " + classLevel + " / " + semesterName + ", Jumlah Soal: " + jmlStr + ", Alokasi Waktu: " + wkt + " Menit, Tipe/Bentuk Soal: " + bntk + ".\n3. Tabel utama 9 kolom Landscape: No, Tujuan Pembelajaran, Materi, Kelas, Indikator Soal, Dimensi, Bentuk Soal, No. Soal, Skor.\nPENTING: Gunakan kata 'murid' sebagai pengganti 'peserta didik'.";
             } else if (field === 'file_soal_sts') {
-                return "Anda adalah pakar pembuat evaluasi pendidikan (soal ujian) di Indonesia. Tugas Anda adalah menyusun lembar naskah SOAL UJIAN resmi dan lengkap untuk mata pelajaran '" + subjectName + "', tingkat kelas '" + classLevel + "', semester '" + semesterName + "', kurikulum '" + kurikulumName + "' DENGAN MENGIKUTI DAN MENGACU SECARA KETAT PADA KISI-KISI SOAL ATS.\n\nATURAN MUTLAK PENULISAN NASKAH SOAL:\n1. KESELARASAN 100% DENGAN KISI-KISI ATS: Setiap butir soal WAJIB mengacu pada nomor soal, materi pokok, indikator, level kognitif, dan bentuk soal pada kisi-kisi.\n2. KELENGKAPAN BUTIR SOAL: Tuliskan seluruh butir soal SATU PER SATU secara lengkap dan utuh tanpa ada yang dipotong atau disingkat.\n3. PILIHAN GANDA (PG): Disertai opsi jawaban lengkap dengan 1 kunci jawaban yang benar dan pengecoh yang logis.\n4. ESSAI / URAIAN: Pertanyaan analitis yang tepat sesuai indikator soal.\n5. KUNCI JAWABAN LENGKAP & PEDOMAN PENSKORAN di bagian akhir lembar soal.\nPENTING: Gunakan kata 'murid' sebagai pengganti 'peserta didik'.";
+                var bntk = $('#kisi-bentuk-soal').val() || 'Pilihan Ganda & Essai';
+                var pg = $('#kisi-jumlah-pg').val() || '20';
+                var es = $('#kisi-jumlah-essai').val() || '5';
+                var wkt = $('#kisi-alokasi-waktu').val() || '90';
+                var jmlOpsi = parseInt($('#soal-jumlah-opsi-pg').val(), 10) || 4;
+                var opsiHuruf = ['A', 'B', 'C', 'D', 'E'].slice(0, Math.min(5, Math.max(3, jmlOpsi))).join(', ');
+                var kopText = $('#soal-kop-surat option:selected').text() || 'Master Kop Surat';
+                var jmlStr = (bntk === 'Pilihan Ganda') ? (pg + ' butir Pilihan Ganda (' + jmlOpsi + ' opsi: ' + opsiHuruf + ')') : ((bntk === 'Essai') ? (es + ' butir Essai') : (pg + ' butir PG (' + jmlOpsi + ' opsi: ' + opsiHuruf + ') dan ' + es + ' butir Essai'));
+                return "Anda adalah pakar pembuat evaluasi pendidikan (soal ujian) di Indonesia. Tugas Anda adalah menyusun lembar naskah SOAL UJIAN ATS resmi tanpa cover (menggunakan Kop Surat: " + $.trim(kopText) + " dan tabel detail ujian 6 kolom) sebanyak " + jmlStr + ", Tipe Soal: " + bntk + ", Alokasi Waktu: " + wkt + " Menit, untuk mata pelajaran '" + subjectName + "', tingkat kelas '" + classLevel + "', semester '" + semesterName + "', kurikulum '" + kurikulumName + "' DENGAN MENGACU SECARA KETAT PADA TUJUAN PEMBELAJARAN PROMES SEMESTER TERSEBUT DAN KISI-KISI SOAL ATS.\n\nATURAN MUTLAK PENULISAN NASKAH SOAL:\n1. JUMLAH & TIPE SOAL TEPAT: Susun TEPAT " + jmlStr + ".\n2. KESELARASAN 100% DENGAN PROMES & KISI-KISI ATS: Setiap butir soal WAJIB bersumber pada Tujuan Pembelajaran PROMES semester ini serta mengacu pada kisi-kisi.\n3. OPSI PILIHAN GANDA WAJIB HURUF (" + opsiHuruf + "): DILARANG menggunakan simbol bullet (•), gunakan poin huruf " + opsiHuruf + ".\n4. KUNCI JAWABAN LENGKAP & PEDOMAN PENSKORAN di bagian akhir.\nPENTING: Gunakan kata 'murid' sebagai pengganti 'peserta didik'.";
             } else if (field === 'file_soal_sas') {
-                return "Anda adalah pakar pembuat evaluasi pendidikan (soal ujian) di Indonesia. Tugas Anda adalah menyusun lembar naskah SOAL UJIAN resmi dan lengkap untuk mata pelajaran '" + subjectName + "', tingkat kelas '" + classLevel + "', semester '" + semesterName + "', kurikulum '" + kurikulumName + "' DENGAN MENGIKUTI DAN MENGACU SECARA KETAT PADA KISI-KISI SOAL AAS.\n\nATURAN MUTLAK PENULISAN NASKAH SOAL:\n1. KESELARASAN 100% DENGAN KISI-KISI AAS: Setiap butir soal WAJIB mengacu pada nomor soal, materi pokok, indikator, level kognitif, dan bentuk soal pada kisi-kisi.\n2. KELENGKAPAN BUTIR SOAL: Tuliskan seluruh butir soal SATU PER SATU secara lengkap dan utuh tanpa ada yang dipotong atau disingkat.\n3. PILIHAN GANDA (PG): Disertai opsi jawaban lengkap dengan 1 kunci jawaban yang benar dan pengecoh yang logis.\n4. ESSAI / URAIAN: Pertanyaan analitis yang tepat sesuai indikator soal.\n5. KUNCI JAWABAN LENGKAP & PEDOMAN PENSKORAN di bagian akhir lembar soal.\nPENTING: Gunakan kata 'murid' sebagai pengganti 'peserta didik'.";
+                var bntk = $('#kisi-bentuk-soal').val() || 'Pilihan Ganda & Essai';
+                var pg = $('#kisi-jumlah-pg').val() || '20';
+                var es = $('#kisi-jumlah-essai').val() || '5';
+                var wkt = $('#kisi-alokasi-waktu').val() || '90';
+                var jmlOpsi = parseInt($('#soal-jumlah-opsi-pg').val(), 10) || 4;
+                var opsiHuruf = ['A', 'B', 'C', 'D', 'E'].slice(0, Math.min(5, Math.max(3, jmlOpsi))).join(', ');
+                var kopText = $('#soal-kop-surat option:selected').text() || 'Master Kop Surat';
+                var jmlStr = (bntk === 'Pilihan Ganda') ? (pg + ' butir Pilihan Ganda (' + jmlOpsi + ' opsi: ' + opsiHuruf + ')') : ((bntk === 'Essai') ? (es + ' butir Essai') : (pg + ' butir PG (' + jmlOpsi + ' opsi: ' + opsiHuruf + ') dan ' + es + ' butir Essai'));
+                return "Anda adalah pakar pembuat evaluasi pendidikan (soal ujian) di Indonesia. Tugas Anda adalah menyusun lembar naskah SOAL UJIAN ASAS resmi tanpa cover (menggunakan Kop Surat: " + $.trim(kopText) + " dan tabel detail ujian 6 kolom) sebanyak " + jmlStr + ", Tipe Soal: " + bntk + ", Alokasi Waktu: " + wkt + " Menit, untuk mata pelajaran '" + subjectName + "', tingkat kelas '" + classLevel + "', semester '" + semesterName + "', kurikulum '" + kurikulumName + "' DENGAN MENGACU SECARA KETAT PADA TUJUAN PEMBELAJARAN PROMES SEMESTER TERSEBUT DAN KISI-KISI SOAL ASAS.\n\nATURAN MUTLAK PENULISAN NASKAH SOAL:\n1. JUMLAH & TIPE SOAL TEPAT: Susun TEPAT " + jmlStr + ".\n2. KESELARASAN 100% DENGAN PROMES & KISI-KISI ASAS: Setiap butir soal WAJIB bersumber pada Tujuan Pembelajaran PROMES semester ini serta mengacu pada kisi-kisi.\n3. OPSI PILIHAN GANDA WAJIB HURUF (" + opsiHuruf + "): DILARANG menggunakan simbol bullet (•), gunakan poin huruf " + opsiHuruf + ".\n4. KUNCI JAWABAN LENGKAP & PEDOMAN PENSKORAN di bagian akhir.\nPENTING: Gunakan kata 'murid' sebagai pengganti 'peserta didik'.";
             }
             return "Anda adalah pakar kurikulum dan pendidik di Indonesia. Buatlah draft dokumen pembelajaran resmi yang mendalam dan komprehensif untuk mata pelajaran '" + subjectName + "', tingkat kelas '" + classLevel + "', semester '" + semesterName + "'. Gunakan kata 'murid' sebagai pengganti istilah 'peserta didik'.";
         }
@@ -2379,19 +2665,39 @@ $drive_disabled_msg = $is_central
             } else if (field === 'file_kktp') {
                 return "AI akan membuatkan anda dokumen Kriteria Ketercapaian Tujuan Pembelajaran (KKTP) dengan format mulai dari Identitas Sekolah & Guru, Pendekatan Interval Nilai Ketercapaian, Tabel Pemetaan TP & Indikator Ketercapaian, serta Rekomendasi Tindak Lanjut Remedial dan Pengayaan.";
             } else if (field === 'file_promes') {
-                return "AI akan membuatkan anda dokumen Program Semester (Promes) dengan format mulai dari Identitas Sekolah & Guru, Matriks Distribusi Alokasi Waktu Mingguan per Bulan, Pemetaan Materi Pokok, Agenda Evaluasi (ATS & AAS), dan Total Alokasi Jam Pelajaran.";
+                return "AI akan membuatkan anda dokumen Program Semester (Promes) dengan format mulai dari Identitas Sekolah & Guru, Matriks Distribusi Alokasi Waktu Mingguan per Bulan, Pemetaan Materi Pokok, Agenda Evaluasi (ATS & ASAS), serta Keterangan & Rekap Minggu Efektif pada halaman tersendiri.";
             } else if (field === 'file_kisi_sts') {
                 var bntk = $('#kisi-bentuk-soal').val() || 'Pilihan Ganda & Essai';
+                var pg = $('#kisi-jumlah-pg').val() || '20';
+                var es = $('#kisi-jumlah-essai').val() || '5';
                 var wkt = $('#kisi-alokasi-waktu').val() || '90';
-                return "AI akan membuatkan anda dokumen Kisi-kisi Asesmen Tengah Semester (ATS) dengan format mulai dari Identitas Penilaian, Alokasi Waktu (" + wkt + " Menit), Bentuk Soal (" + bntk + "), Tabel Distribusi Indikator Soal dari paruh pertama materi semester, Level Kognitif, dan Bobot Penskoran.";
+                var jmlStr = (bntk === 'Pilihan Ganda') ? (pg + ' Pilihan Ganda') : ((bntk === 'Essai') ? (es + ' Essai') : (pg + ' PG & ' + es + ' Essai'));
+                return "AI akan membuatkan anda dokumen Kisi-kisi Asesmen Tengah Semester (ATS) format kertas Landscape tanpa halaman sampul (cover), bersumber langsung dari paruh pertama Tujuan Pembelajaran pada file PROMES semester ini, mencakup Alokasi Waktu (" + wkt + " Menit), Tipe Soal (" + bntk + "), Jumlah Soal (" + jmlStr + "), dan Tabel 9 Kolom terkelompok per materi.";
             } else if (field === 'file_soal_sts') {
-                return "AI akan membuatkan anda lembar naskah Soal Ujian, Kunci Jawaban & Rubrik Penilaian ATS yang disusun selaras 100% dengan kisi-kisi, lengkap dengan butir soal Pilihan Ganda & Essai beserta pedoman penskoran.";
+                var bntk = $('#kisi-bentuk-soal').val() || 'Pilihan Ganda & Essai';
+                var pg = $('#kisi-jumlah-pg').val() || '20';
+                var es = $('#kisi-jumlah-essai').val() || '5';
+                var wkt = $('#kisi-alokasi-waktu').val() || '90';
+                var jmlOpsi = parseInt($('#soal-jumlah-opsi-pg').val(), 10) || 4;
+                var opsiHuruf = ['A', 'B', 'C', 'D', 'E'].slice(0, Math.min(5, Math.max(3, jmlOpsi))).join(', ');
+                var jmlStr = (bntk === 'Pilihan Ganda') ? (pg + ' Pilihan Ganda (' + jmlOpsi + ' Opsi: ' + opsiHuruf + ')') : ((bntk === 'Essai') ? (es + ' Essai') : (pg + ' PG (' + jmlOpsi + ' Opsi: ' + opsiHuruf + ') & ' + es + ' Essai'));
+                return "AI akan membuatkan lembar naskah Soal Ujian ATS tanpa cover, memakai Kop Surat resmi pilihan Anda dan tabel detail ujian 6 kolom di bawah kop surat, sebanyak " + jmlStr + " (" + bntk + ", " + wkt + " Menit) dengan numbering soal rapi, opsi jawaban berhuruf (" + opsiHuruf + "), serta Kunci Jawaban & Pedoman Penskoran pada halaman tersendiri.";
             } else if (field === 'file_kisi_sas') {
                 var bntk = $('#kisi-bentuk-soal').val() || 'Pilihan Ganda & Essai';
+                var pg = $('#kisi-jumlah-pg').val() || '20';
+                var es = $('#kisi-jumlah-essai').val() || '5';
                 var wkt = $('#kisi-alokasi-waktu').val() || '90';
-                return "AI akan membuatkan anda dokumen Kisi-kisi Asesmen Akhir Semester (AAS / PSAS) dengan format mulai dari Identitas Penilaian, Alokasi Waktu (" + wkt + " Menit), Bentuk Soal (" + bntk + "), Tabel Distribusi Indikator Soal mencakup seluruh materi semester secara proporsional, Level Kognitif, dan Bobot Penskoran.";
+                var jmlStr = (bntk === 'Pilihan Ganda') ? (pg + ' Pilihan Ganda') : ((bntk === 'Essai') ? (es + ' Essai') : (pg + ' PG & ' + es + ' Essai'));
+                return "AI akan membuatkan anda dokumen Kisi-kisi Asesmen Sumatif Akhir Semester (ASAS) format kertas Landscape tanpa halaman sampul (cover), bersumber langsung dari seluruh Tujuan Pembelajaran pada file PROMES semester ini, mencakup Alokasi Waktu (" + wkt + " Menit), Tipe Soal (" + bntk + "), Jumlah Soal (" + jmlStr + "), dan Tabel 9 Kolom terkelompok per materi.";
             } else if (field === 'file_soal_sas') {
-                return "AI akan membuatkan anda lembar naskah Soal Ujian, Kunci Jawaban & Rubrik Penilaian AAS / PSAS yang disusun selaras 100% dengan kisi-kisi, lengkap dengan butir soal komprehensif seluruh materi semester beserta kunci jawaban dan pedoman penskoran.";
+                var bntk = $('#kisi-bentuk-soal').val() || 'Pilihan Ganda & Essai';
+                var pg = $('#kisi-jumlah-pg').val() || '20';
+                var es = $('#kisi-jumlah-essai').val() || '5';
+                var wkt = $('#kisi-alokasi-waktu').val() || '90';
+                var jmlOpsi = parseInt($('#soal-jumlah-opsi-pg').val(), 10) || 4;
+                var opsiHuruf = ['A', 'B', 'C', 'D', 'E'].slice(0, Math.min(5, Math.max(3, jmlOpsi))).join(', ');
+                var jmlStr = (bntk === 'Pilihan Ganda') ? (pg + ' Pilihan Ganda (' + jmlOpsi + ' Opsi: ' + opsiHuruf + ')') : ((bntk === 'Essai') ? (es + ' Essai') : (pg + ' PG (' + jmlOpsi + ' Opsi: ' + opsiHuruf + ') & ' + es + ' Essai'));
+                return "AI akan membuatkan lembar naskah Soal Ujian ASAS tanpa cover, memakai Kop Surat resmi pilihan Anda dan tabel detail ujian 6 kolom di bawah kop surat, sebanyak " + jmlStr + " (" + bntk + ", " + wkt + " Menit) dengan numbering soal rapi, opsi jawaban berhuruf (" + opsiHuruf + "), serta Kunci Jawaban & Pedoman Penskoran pada halaman tersendiri.";
             } else if (field === 'file_remedial') {
                 return "AI akan membuatkan anda dokumen Program Evaluasi, Remedial & Pengayaan dengan format mulai dari Identitas Guru & Kelas, Format Tabel Bimbingan Remedial Murid, Format Program Pengayaan / Pendalaman Materi, dan Lembar Refleksi Pembelajaran.";
             } else if (field === 'file_cp') {
@@ -2403,6 +2709,166 @@ $drive_disabled_msg = $is_central
             }
             return "AI akan membuatkan anda dokumen " + (label || 'Pembelajaran') + " dengan susunan lengkap dan berstandar kurikulum nasional yang rapi dan siap digunakan.";
         }
+
+        function getDefaultOpsiPgByTingkat(tingkat) {
+            var txt = String(tingkat || '').toUpperCase();
+            if (/\b(?:SMA|SMK|MA|10|11|12|XII|XI|X)\b/.test(txt)) {
+                return '5';
+            }
+            return '4';
+        }
+
+        window._kisiTpCache = window._kisiTpCache || {};
+        window._kisiTpPromise = window._kisiTpPromise || {};
+
+        function updateKisiTpSelectedCount() {
+            var $boxes = $('#kisi-tp-list-container .kisi-tp-checkbox');
+            var total = $boxes.length;
+            var checked = $boxes.filter(':checked').length;
+            $('#kisi-tp-count-badge').text('Terpilih: ' + checked + ' / ' + total + ' TP');
+        }
+
+        function renderKisiTpChecklist(items, sourceLabel, field) {
+            var $container = $('#kisi-tp-list-container');
+            var $sourceBadge = $('#kisi-tp-source-badge');
+            $container.attr('data-loading', '0');
+
+            if (sourceLabel) {
+                $sourceBadge.text('Sumber: ' + sourceLabel).removeClass('d-none');
+            } else {
+                $sourceBadge.text('').addClass('d-none');
+            }
+
+            if (!Array.isArray(items) || items.length === 0) {
+                $container.html('<div class="text-xs text-secondary-light p-8">Belum ada daftar TP terstruktur (PROMES / Bagian E belum tersedia). Generate tetap berjalan otomatis dari dokumen acuan.</div>');
+                updateKisiTpSelectedCount();
+                return;
+            }
+
+            var defaultLimit = (field === 'file_kisi_sts') ? Math.max(1, Math.ceil(items.length / 2)) : items.length;
+            var html = '';
+            for (var i = 0; i < items.length; i++) {
+                var it = items[i] || {};
+                var materi = String(it.materi || '').trim();
+                var tpText = String(it.tp || '').trim();
+                var jpText = String(it.jp || '').trim();
+                var checkedAttr = (i < defaultLimit) ? ' checked' : '';
+                var payloadJson = escapeModulHtml(JSON.stringify({ materi: materi, tp: tpText, jp: jpText }));
+
+                html += '<label class="d-flex align-items-start gap-8 p-8 border-bottom cursor-pointer mb-0">'
+                    + '<input type="checkbox" name="selected_tp[]" class="form-check-input mt-1 flex-shrink-0 kisi-tp-checkbox" value="' + payloadJson + '"' + checkedAttr + '>'
+                    + '<div class="text-xs lh-sm">'
+                    + '<div class="d-flex flex-wrap align-items-center gap-4 mb-2">'
+                    + '<span class="fw-bold text-primary-light">#' + (i + 1) + '</span>'
+                    + (materi ? '<span class="badge bg-neutral-100 text-neutral-700 border text-2xs px-6 py-1 radius-4">' + escapeModulHtml(materi) + '</span>' : '')
+                    + (jpText ? '<span class="badge bg-primary-50 text-primary-700 border border-primary-200 text-2xs px-6 py-1 radius-4">' + escapeModulHtml(jpText) + ' JP</span>' : '')
+                    + '</div>'
+                    + '<div class="text-neutral-800">' + escapeModulHtml(tpText) + '</div>'
+                    + '</div>'
+                    + '</label>';
+            }
+            $container.html(html);
+            updateKisiTpSelectedCount();
+        }
+
+        function loadKisiTpOptions(semester, field) {
+            var $section = $('#kisi-tp-selector-section');
+            var $container = $('#kisi-tp-list-container');
+            var url = $section.attr('data-url') || '';
+            var semKey = String(semester || 'Ganjil').trim() || 'Ganjil';
+
+            $section.removeClass('d-none');
+            if (!url) {
+                renderKisiTpChecklist([], '', field);
+                return;
+            }
+
+            if (window._kisiTpCache[semKey]) {
+                renderKisiTpChecklist(window._kisiTpCache[semKey].items, window._kisiTpCache[semKey].source, field);
+                return;
+            }
+
+            $container.attr('data-loading', '1').html(
+                '<div class="text-xs text-secondary-light p-8 d-flex align-items-center gap-6">'
+                + '<span class="spinner-border spinner-border-sm text-primary" role="status"></span> Memuat daftar Tujuan Pembelajaran...'
+                + '</div>'
+            );
+            $('#kisi-tp-count-badge').text('Memuat...');
+
+            if (!window._kisiTpPromise[semKey]) {
+                var sep = url.indexOf('?') === -1 ? '?' : '&';
+                window._kisiTpPromise[semKey] = fetch(url + sep + 'semester=' + encodeURIComponent(semKey), {
+                    method: 'GET',
+                    credentials: 'same-origin',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+                }).then(function(r) { return r.json(); });
+            }
+
+            window._kisiTpPromise[semKey].then(function(res) {
+                var cached = {
+                    items: (res && Array.isArray(res.items)) ? res.items : [],
+                    source: (res && res.source) ? res.source : ''
+                };
+                window._kisiTpCache[semKey] = cached;
+
+                var activeField = $('#ai-field-input').val();
+                var activeSem = String($('#ai-semester-target-input').val() || $('#aiConfigSemesterLabel').text() || 'Ganjil').trim() || 'Ganjil';
+                if ((activeField === 'file_kisi_sts' || activeField === 'file_kisi_sas') && activeSem === semKey) {
+                    renderKisiTpChecklist(cached.items, cached.source, activeField);
+                }
+            }).catch(function() {
+                var activeField = $('#ai-field-input').val();
+                if (activeField === 'file_kisi_sts' || activeField === 'file_kisi_sas') {
+                    renderKisiTpChecklist([], '', activeField);
+                }
+            }).finally(function() {
+                delete window._kisiTpPromise[semKey];
+            });
+        }
+
+        window.validateKisiTpSelection = function() {
+            var curField = $('#ai-field-input').val();
+            if (curField !== 'file_kisi_sts' && curField !== 'file_kisi_sas') {
+                return true;
+            }
+            var $container = $('#kisi-tp-list-container');
+            if ($container.attr('data-loading') === '1') {
+                if (typeof Swal !== 'undefined' && Swal && typeof Swal.fire === 'function') {
+                    Swal.fire('Tunggu Sebentar', 'Daftar Tujuan Pembelajaran (TP) masih dimuat.', 'info');
+                } else {
+                    alert('Daftar Tujuan Pembelajaran (TP) masih dimuat. Tunggu sebentar.');
+                }
+                return false;
+            }
+            var $boxes = $container.find('.kisi-tp-checkbox');
+            if ($boxes.length > 0 && $boxes.filter(':checked').length === 0) {
+                if (typeof Swal !== 'undefined' && Swal && typeof Swal.fire === 'function') {
+                    Swal.fire('TP Belum Dipilih', 'Pilih minimal 1 Tujuan Pembelajaran (TP) yang akan dibuatkan kisi-kisi.', 'warning');
+                } else {
+                    alert('Pilih minimal 1 Tujuan Pembelajaran (TP) yang akan dibuatkan kisi-kisi.');
+                }
+                return false;
+            }
+            return true;
+        };
+
+        $(document).on('change', '#kisi-tp-list-container .kisi-tp-checkbox', function() {
+            updateKisiTpSelectedCount();
+        });
+        $(document).on('click', '#btn-kisi-tp-all', function() {
+            $('#kisi-tp-list-container .kisi-tp-checkbox').prop('checked', true);
+            updateKisiTpSelectedCount();
+        });
+        $(document).on('click', '#btn-kisi-tp-half', function() {
+            var $boxes = $('#kisi-tp-list-container .kisi-tp-checkbox');
+            var half = Math.max(1, Math.ceil($boxes.length / 2));
+            $boxes.each(function(idx) { $(this).prop('checked', idx < half); });
+            updateKisiTpSelectedCount();
+        });
+        $(document).on('click', '#btn-kisi-tp-none', function() {
+            $('#kisi-tp-list-container .kisi-tp-checkbox').prop('checked', false);
+            updateKisiTpSelectedCount();
+        });
 
         window.openAiGenerateModal = function(el) {
             var $btn = $(el);
@@ -2418,17 +2884,52 @@ $drive_disabled_msg = $is_central
             $('#aiConfigDocLabel').text(label);
             $('#aiConfigTitle').html('<iconify-icon icon="logos:google-gemini" class="align-middle me-1"></iconify-icon> Konfigurasi AI: ' + label);
 
-            if (field === 'file_kisi_sts' || field === 'file_kisi_sas') {
+            var isKisi = (field === 'file_kisi_sts' || field === 'file_kisi_sas');
+            var isSoal = (field === 'file_soal_sts' || field === 'file_soal_sas');
+
+            // Kisi-kisi dan Naskah Soal tidak menggunakan halaman sampul (cover)
+            if (isKisi || isSoal) {
+                $('#ai-cover-option-section').addClass('d-none');
+                $('#ai-include-cover').prop('checked', false);
+            } else {
+                $('#ai-cover-option-section').removeClass('d-none');
+                $('#ai-include-cover').prop('checked', true);
+            }
+
+            // Pilihan Kop Surat dan Jumlah Opsi PG khusus untuk Naskah Soal
+            if (isSoal) {
+                $('#soal-kop-surat-section').removeClass('d-none');
+                $('#soal-jumlah-opsi-pg').val(getDefaultOpsiPgByTingkat(classLevel));
+            } else {
+                $('#soal-kop-surat-section').addClass('d-none');
+            }
+
+            if (isKisi || isSoal) {
                 $('#kisi-parameters-section').removeClass('d-none');
+                $('#kisi-ats-hint, #kisi-sas-hint, #soal-ats-hint, #soal-sas-hint').addClass('d-none');
                 if (field === 'file_kisi_sts') {
                     $('#kisi-ats-hint').removeClass('d-none');
-                    $('#kisi-sas-hint').addClass('d-none');
-                } else {
-                    $('#kisi-ats-hint').addClass('d-none');
+                } else if (field === 'file_kisi_sas') {
                     $('#kisi-sas-hint').removeClass('d-none');
+                } else if (field === 'file_soal_sts') {
+                    $('#soal-ats-hint').removeClass('d-none');
+                } else if (field === 'file_soal_sas') {
+                    $('#soal-sas-hint').removeClass('d-none');
                 }
+                $('#kisi-bentuk-soal').trigger('change');
             } else {
                 $('#kisi-parameters-section').addClass('d-none');
+                $('#form-group-opsi-pg').addClass('d-none');
+            }
+
+            if (isKisi) {
+                var effectiveSemester = semester || $('#aiConfigSemesterLabel').text() || 'Ganjil';
+                loadKisiTpOptions(effectiveSemester, field);
+            } else {
+                $('#kisi-tp-selector-section').addClass('d-none');
+                $('#kisi-tp-list-container').empty().attr('data-loading', '0');
+                $('#kisi-tp-source-badge').addClass('d-none').text('');
+                $('#kisi-tp-count-badge').text('Terpilih: 0 / 0 TP');
             }
 
             if (typeof getKeteranganFormatByField === 'function') {
@@ -2459,24 +2960,45 @@ $drive_disabled_msg = $is_central
             }
         });
 
-        // Dynamic toggle pg / essai inputs based on select box
+        // Dynamic toggle pg / essai / opsi pg inputs based on select box
         $(document).on('change', '#kisi-bentuk-soal', function() {
             var val = $(this).val();
+            var curField = $('#ai-field-input').val();
+            var isSoalField = (curField === 'file_soal_sts' || curField === 'file_soal_sas');
+
             if (val === 'Pilihan Ganda') {
                 $('#form-group-pg').show();
+                if (!parseInt($('#kisi-jumlah-pg').val(), 10)) {
+                    $('#kisi-jumlah-pg').val('20');
+                }
                 $('#form-group-essai').hide();
                 $('#kisi-jumlah-essai').val('0');
             } else if (val === 'Essai') {
                 $('#form-group-pg').hide();
-                $('#form-group-essai').show();
                 $('#kisi-jumlah-pg').val('0');
+                $('#form-group-essai').show();
+                if (!parseInt($('#kisi-jumlah-essai').val(), 10)) {
+                    $('#kisi-jumlah-essai').val('10');
+                }
             } else {
                 $('#form-group-pg').show();
                 $('#form-group-essai').show();
+                if (!parseInt($('#kisi-jumlah-pg').val(), 10)) {
+                    $('#kisi-jumlah-pg').val('20');
+                }
+                if (!parseInt($('#kisi-jumlah-essai').val(), 10)) {
+                    $('#kisi-jumlah-essai').val('5');
+                }
             }
-            var curField = $('#ai-field-input').val();
+
+            if (isSoalField && val !== 'Essai') {
+                $('#form-group-opsi-pg').removeClass('d-none');
+            } else {
+                $('#form-group-opsi-pg').addClass('d-none');
+            }
+
             var curLabel = $('#aiConfigDocLabel').text();
-            if (curField === 'file_kisi_sts' || curField === 'file_kisi_sas') {
+            if (curField === 'file_kisi_sts' || curField === 'file_kisi_sas' || isSoalField) {
                 if (typeof getKeteranganFormatByField === 'function') {
                     $('#ai-keterangan-text').text(getKeteranganFormatByField(curField, curLabel));
                 }
@@ -2484,22 +3006,32 @@ $drive_disabled_msg = $is_central
             }
         });
 
-        // Update default prompt real-time saat parameter kisi diubah
-        $(document).on('input change', '#kisi-jumlah-pg, #kisi-jumlah-essai, #kisi-alokasi-waktu', function() {
+        // Update default prompt real-time saat parameter kisi/soal diubah
+        $(document).on('input change', '#kisi-jumlah-pg, #kisi-jumlah-essai, #kisi-alokasi-waktu, #soal-jumlah-opsi-pg, #soal-kop-surat', function() {
             var curField = $('#ai-field-input').val();
             var curLabel = $('#aiConfigDocLabel').text();
-            if (curField === 'file_kisi_sts' || curField === 'file_kisi_sas') {
+            if (curField === 'file_kisi_sts' || curField === 'file_kisi_sas' || curField === 'file_soal_sts' || curField === 'file_soal_sas') {
                 if (typeof getKeteranganFormatByField === 'function') {
                     $('#ai-keterangan-text').text(getKeteranganFormatByField(curField, curLabel));
                 }
                 $('#ai-default-prompt').val(getPromptDefaultByField(curField));
             }
         });
+
+        function escapeModulHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
 
         // Global helper untuk memunculkan overlay loading AI
-        window.showAiGeneratingProgress = function(title, desc) {
+        window.showAiGeneratingProgress = function(title, desc, customSteps) {
             if (title) $('#aiLoadingTitle').html(title);
             if (desc) $('#aiLoadingDesc').html(desc);
+            $('#aiLoadingProgressBar').css('width', '100%');
 
             // Bersihkan modal Bootstrap agar tidak berkonflik
             var configModalEl = document.getElementById('modalAiGenerateConfig');
@@ -2516,16 +3048,22 @@ $drive_disabled_msg = $is_central
             $('body').removeClass('modal-open').css({ overflow: 'hidden' });
 
             // Tampilkan overlay loading AI secara instan
-            $('#modalAiGeneratingProgress').css({ display: 'flex' });
+            var progressEl = document.getElementById('modalAiGeneratingProgress');
+            if (progressEl) {
+                progressEl.style.setProperty('display', 'flex', 'important');
+            } else {
+                $('#modalAiGeneratingProgress').css({ display: 'flex' });
+            }
 
             // Rotasi status loading berkala agar pengguna tahu proses berjalan aktif
-            var loadingSteps = [
+            var loadingSteps = (Array.isArray(customSteps) && customSteps.length > 0) ? customSteps : [
                 'Menghubungkan ke Google Gemini AI (Fallback Cerdas)...',
                 'Menganalisis Capaian Pembelajaran (CP) dan materi ajar...',
                 'Menyusun narasi dokumen dan tabel kurikulum...',
                 'Membangun halaman sampul (cover formal) berbingkai...',
                 'Mengonversi berkas dan menyimpan ke Google Drive...'
             ];
+            $('#aiLoadingStatusText').text(loadingSteps[0]);
             var stepIdx = 0;
             if (window._aiStatusInterval) {
                 clearInterval(window._aiStatusInterval);
@@ -2564,6 +3102,205 @@ $drive_disabled_msg = $is_central
             }, 80);
         });
 
+        // Tampilkan modal spinner saat tombol Generate Modul AI diklik (desktop & mobile).
+        $(document).on('click', '.btn-generate-modul-ai', function(e) {
+            var targetUrl = $(this).attr('href');
+            if (!targetUrl || targetUrl === '#') return;
 
-    });
+            e.preventDefault();
+            if (window._modulAiGenerating) return;
+            window._modulAiGenerating = true;
+
+            var btn = $(this);
+            var safeLabel = escapeModulHtml(btn.attr('data-modul-label') || 'Modul Ajar');
+
+            btn.addClass('disabled').css('pointer-events', 'none')
+                .html('<iconify-icon icon="line-md:loading-twotone-loop" class="align-middle me-1"></iconify-icon> Membuat Modul...');
+
+            localStorage.setItem('ai_generated_just_now', 'true');
+            window.showAiGeneratingProgress(
+                'Sedang Membuat Modul...',
+                'Google Gemini AI sedang menyusun Modul Ajar <strong>' + safeLabel + '</strong> lengkap dengan sampul resmi dan menyimpannya ke Google Drive.',
+                [
+                    'Menghubungkan ke Google Gemini AI...',
+                    'Membaca rincian Bab, Tujuan Pembelajaran (TP), dan JP...',
+                    'Menyusun komponen kegiatan belajar & asesmen modul ajar...',
+                    'Menyiapkan sampul resmi & format dokumen (.docx)...',
+                    'Mengunggah Modul Ajar ke Google Drive...'
+                ]
+            );
+
+            setTimeout(function() {
+                window.location.href = targetUrl;
+            }, 150);
+        });
+
+        // Eksekusi Generate Sekaligus seluruh modul draft secara berurutan via AJAX Queue.
+        $(document).on('click', '#btnGenerateAllDraftModul', async function(e) {
+            e.preventDefault();
+            if (window._modulAiGenerating) return;
+
+            var rawItems = $(this).attr('data-draft-items') || '[]';
+            var draftItems = [];
+            try {
+                draftItems = JSON.parse(rawItems);
+            } catch (err) {
+                draftItems = [];
+            }
+            if (!Array.isArray(draftItems) || draftItems.length === 0) {
+                return;
+            }
+
+            var total = draftItems.length;
+            var confirmed = false;
+            if (typeof Swal !== 'undefined' && Swal && typeof Swal.fire === 'function') {
+                var swalRes = await Swal.fire({
+                    title: 'Generate Sekaligus (' + total + ' Modul)?',
+                    html: 'Sistem akan menyusun <strong>' + total + ' Modul Ajar draft</strong> yang belum ter-generate secara berurutan via Google AI dan menyimpannya ke Google Drive.<br><small class="text-muted">Mohon jangan menutup halaman sampai seluruh antrean selesai.</small>',
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonColor: '#16a34a',
+                    cancelButtonColor: '#6b7280',
+                    confirmButtonText: 'Ya, Generate Semua',
+                    cancelButtonText: 'Batal'
+                });
+                confirmed = !!(swalRes && swalRes.isConfirmed);
+            } else {
+                confirmed = confirm('Sistem akan menyusun ' + total + ' Modul Ajar draft yang belum ter-generate secara berurutan via Google AI. Lanjutkan?');
+            }
+            if (!confirmed) return;
+
+            window._modulAiGenerating = true;
+            var batchBtn = $('#btnGenerateAllDraftModul');
+            batchBtn.prop('disabled', true).html('<iconify-icon icon="line-md:loading-twotone-loop" class="align-middle me-1"></iconify-icon> Memproses (' + total + ')...');
+            $('.btn-generate-modul-ai').addClass('disabled').css('pointer-events', 'none');
+
+            window.showAiGeneratingProgress(
+                'Sedang Membuat Modul (1 / ' + total + ')...',
+                'Mempersiapkan penyusunan <strong>' + total + ' Modul Ajar</strong> ke Google Drive...'
+            );
+            if (window._aiStatusInterval) {
+                clearInterval(window._aiStatusInterval);
+                window._aiStatusInterval = null;
+            }
+
+            var okCount = 0;
+            var failCount = 0;
+            var failedLogs = [];
+
+            for (var i = 0; i < total; i++) {
+                var item = draftItems[i] || {};
+                var label = item.label || ('Modul #' + (i + 1));
+                var safeLabel = escapeModulHtml(label);
+                var pctStart = Math.max(8, Math.round((i / total) * 100));
+
+                $('#aiLoadingTitle').text('Sedang Membuat Modul (' + (i + 1) + ' / ' + total + ')...');
+                $('#aiLoadingDesc').html(
+                    'Google Gemini AI sedang menyusun <strong>' + safeLabel + '</strong>.<br>'
+                    + '<span class="text-xs text-muted">Berhasil: <strong>' + okCount + '</strong> | Gagal: <strong>' + failCount + '</strong></span>'
+                );
+                $('#aiLoadingStatusText').text('Memproses modul ' + (i + 1) + ' dari ' + total + ': ' + label);
+                $('#aiLoadingProgressBar').css('width', pctStart + '%');
+
+                if (!item.url || item.url === '#') {
+                    failCount++;
+                    failedLogs.push(safeLabel + ': URL generate tidak tersedia.');
+                    continue;
+                }
+
+                var sep = item.url.indexOf('?') === -1 ? '?' : '&';
+                var ajaxUrl = item.url + sep + 'ajax=1';
+                var stopBatch = false;
+
+                try {
+                    var resp = await fetch(ajaxUrl, {
+                        method: 'GET',
+                        credentials: 'same-origin',
+                        headers: {
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'Accept': 'application/json'
+                        }
+                    });
+                    var rawText = await resp.text();
+                    var data = null;
+                    try {
+                        data = JSON.parse(rawText);
+                    } catch (parseErr) {
+                        data = null;
+                    }
+
+                    if (resp.ok && data && data.success) {
+                        okCount++;
+                    } else {
+                        failCount++;
+                        var errMsg = (data && data.message) ? data.message : ('Respons server tidak valid (HTTP ' + resp.status + ').');
+                        failedLogs.push(safeLabel + ': ' + escapeModulHtml(errMsg));
+                        if (data && data.stop_batch) {
+                            stopBatch = true;
+                        }
+                    }
+                } catch (fetchErr) {
+                    failCount++;
+                    failedLogs.push(safeLabel + ': ' + escapeModulHtml(fetchErr && fetchErr.message ? fetchErr.message : 'Koneksi terputus.'));
+                }
+
+                var pctDone = Math.round(((i + 1) / total) * 100);
+                $('#aiLoadingProgressBar').css('width', pctDone + '%');
+
+                if (stopBatch) {
+                    break;
+                }
+            }
+
+            var progressEl = document.getElementById('modalAiGeneratingProgress');
+            if (progressEl) {
+                progressEl.style.setProperty('display', 'none', 'important');
+            }
+            $('body').css({ overflow: '' });
+            window._modulAiGenerating = false;
+
+            if (okCount > 0) {
+                localStorage.setItem('ai_generated_just_now', 'true');
+            }
+
+            var targetUrl = new URL(window.location.href);
+            targetUrl.searchParams.set('tab', 'modul');
+
+            if (typeof Swal !== 'undefined' && Swal && typeof Swal.fire === 'function') {
+                var iconType = (failCount === 0) ? 'success' : (okCount > 0 ? 'warning' : 'error');
+                var summaryHtml = 'Berhasil digenerate: <strong>' + okCount + '</strong> modul.<br>Gagal: <strong>' + failCount + '</strong> modul.';
+                if (failedLogs.length > 0) {
+                    summaryHtml += '<div class="text-start mt-12 p-10 bg-neutral-50 border radius-8 text-xs" style="max-height:150px; overflow-y:auto;">'
+                        + failedLogs.join('<br>') + '</div>';
+                }
+                await Swal.fire({
+                    title: failCount === 0 ? 'Semua Modul Selesai Dibuat!' : 'Proses Generate Sekaligus Selesai',
+                    html: summaryHtml,
+                    icon: iconType,
+                    confirmButtonText: 'Muat Ulang Daftar Modul'
+                });
+            } else {
+                alert('Generate Sekaligus selesai. Berhasil: ' + okCount + ', Gagal: ' + failCount);
+            }
+
+            window.location.href = targetUrl.toString();
+        });
+
+        window.addEventListener('pageshow', function(ev) {
+            if (ev.persisted) {
+                window._modulAiGenerating = false;
+                if (window._aiStatusInterval) {
+                    clearInterval(window._aiStatusInterval);
+                    window._aiStatusInterval = null;
+                }
+                var progressEl = document.getElementById('modalAiGeneratingProgress');
+                if (progressEl) {
+                    progressEl.style.setProperty('display', 'none', 'important');
+                }
+                $('body').css({ overflow: '' });
+            }
+        });
+
+
+    })();
 </script>

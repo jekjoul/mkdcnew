@@ -148,6 +148,8 @@ class Guru extends MY_Controller
         $this->page_data['perangkat'] = $perangkat;
         $this->page_data['perangkat_ganjil'] = $this->perangkat_model->getPerangkatByMapelSemester($id_pembelajaran_mapel, 'Ganjil');
         $this->page_data['perangkat_genap'] = $this->perangkat_model->getPerangkatByMapelSemester($id_pembelajaran_mapel, 'Genap');
+        $this->page_data['kop_surat_list'] = $this->perangkat_model->getKopSuratList();
+        $this->page_data['default_kop_surat_id'] = $this->perangkat_model->getDefaultKopSuratId($item->id_lembaga ?? 0);
         $this->page_data['fase_info'] = $this->perangkat_model->getFaseByTingkat($item->id_tingkat_sekolah);
         $this->page_data['master_cp_list'] = $this->perangkat_model->getCpListByTingkatMapel($item->id_tingkat_sekolah, $item->id_mapel, $item->nama_mapel);
         $this->page_data['agenda'] = $agenda;
@@ -181,8 +183,31 @@ class Guru extends MY_Controller
         $this->page_data['generate_rangkuman_ai_url'] = url('guru/generate_rangkuman_ai/' . $id_pembelajaran_mapel);
         $this->page_data['unduh_modul_url'] = url('guru/unduh_modul/' . $id_pembelajaran_mapel);
         $this->page_data['delete_modul_url'] = url('guru/hapus_modul/' . $id_pembelajaran_mapel);
+        $this->page_data['kisi_tp_options_url'] = url('guru/get_kisi_tp_options/' . $id_pembelajaran_mapel);
 
         $this->load->view('perangkat_pembelajaran/detail', $this->page_data);
+    }
+
+    public function get_kisi_tp_options($id_pembelajaran_mapel)
+    {
+        $ptk = $this->currentPtk();
+        $item = $this->perangkat_model->getPembelajaranMapel($id_pembelajaran_mapel);
+        if (!$ptk || !$item || (int) $item->id_ptk !== (int) $ptk->id_ptk) {
+            $this->output
+                ->set_content_type('application/json', 'utf-8')
+                ->set_output(json_encode(['success' => false, 'source' => '', 'items' => []], JSON_UNESCAPED_UNICODE));
+            return;
+        }
+
+        $semester = trim((string) $this->input->get('semester'));
+        $res = $this->perangkat_model->getKisiTpOptionsByMapel($id_pembelajaran_mapel, $semester);
+        $this->output
+            ->set_content_type('application/json', 'utf-8')
+            ->set_output(json_encode([
+                'success' => true,
+                'source'  => $res['source'],
+                'items'   => $res['items'],
+            ], JSON_UNESCAPED_UNICODE));
     }
 
     public function simpan_berkas($id_pembelajaran_mapel)
@@ -2370,8 +2395,8 @@ class Guru extends MY_Controller
             'file_promes' => ['name' => 'Program Semester (Promes)', 'ext' => 'docx', 'type' => 'word'],
             'file_kisi_sts' => ['name' => 'Kisi-kisi ATS', 'ext' => 'docx', 'type' => 'word'],
             'file_soal_sts' => ['name' => 'Soal ATS', 'ext' => 'docx', 'type' => 'word'],
-            'file_kisi_sas' => ['name' => 'Kisi-kisi AAS', 'ext' => 'docx', 'type' => 'word'],
-            'file_soal_sas' => ['name' => 'Soal AAS', 'ext' => 'docx', 'type' => 'word'],
+            'file_kisi_sas' => ['name' => 'Kisi-kisi ASAS', 'ext' => 'docx', 'type' => 'word'],
+            'file_soal_sas' => ['name' => 'Soal ASAS', 'ext' => 'docx', 'type' => 'word'],
             'file_remedial' => ['name' => 'Program Evaluasi, Remedial & Pengayaan', 'ext' => 'docx', 'type' => 'word']
         ];
 
@@ -2384,6 +2409,10 @@ class Guru extends MY_Controller
 
         // Validasi urutan berjenjang per kelompok dokumen (Tahunan & Semesteran)
         $semester_target = post('semester_target');
+        $tab_query = '?tab=tahunan';
+        if (!empty($semester_target)) {
+            $tab_query = (strtolower(trim((string)$semester_target)) === 'genap') ? '?tab=semester_genap' : '?tab=semester_ganjil';
+        }
         if (!empty($semester_target)) {
             $perangkat = $this->perangkat_model->getPerangkatByMapelSemester($id_pembelajaran_mapel, $semester_target);
         } else {
@@ -2411,7 +2440,7 @@ class Guru extends MY_Controller
                 if (!$has_file) {
                     $this->session->set_flashdata('alert-type', 'warning');
                     $this->session->set_flashdata('alert', 'Harap upload atau generate dokumen ' . $valid_fields[$chk]['name'] . ' terlebih dahulu sebelum membuat dokumen ini.');
-                    redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel);
+                    redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . $tab_query);
                     return;
                 }
             }
@@ -2464,28 +2493,50 @@ class Guru extends MY_Controller
         $kurikulum = isset($item->kurikulum) ? $item->kurikulum : 'Kurikulum Merdeka';
 
         $is_kisi = ($field === 'file_kisi_sts' || $field === 'file_kisi_sas');
+        $is_soal = ($field === 'file_soal_sts' || $field === 'file_soal_sas');
+        $kop_surat = null;
         $word_layout = "portrait";
 
         if ($is_kisi) {
             $word_layout = "landscape";
-            $jml_pg = (int) post('jumlah_pg');
-            $jml_essai = (int) post('jumlah_essai');
-            $bentuk_soal = post('bentuk_soal');
-            $alokasi_waktu = (int) post('alokasi_waktu');
-            
-            $jml_soal_str = "";
+            $bentuk_soal = trim((string) post('bentuk_soal')) ?: 'Pilihan Ganda & Essai';
+            $jml_pg = max(0, (int) post('jumlah_pg'));
+            $jml_essai = max(0, (int) post('jumlah_essai'));
+            $alokasi_waktu = max(10, (int) post('alokasi_waktu') ?: 90);
+
             if ($bentuk_soal === 'Pilihan Ganda') {
+                if ($jml_pg <= 0) {
+                    $jml_pg = 20;
+                }
+                $jml_essai = 0;
                 $jml_soal_str = $jml_pg . " Soal Pilihan Ganda";
+                $aturan_jml_kisi = "JUMLAH, KELOMPOK NOMOR & TIPE SOAL MUTLAK: Total keseluruhan butir soal Pilihan Ganda yang tercakup pada kolom No. Soal WAJIB tepat {$jml_pg} nomor (nomor 1 s.d. {$jml_pg}). DILARANG mencantumkan soal Essai/Uraian. SATU baris materi/Tujuan Pembelajaran BOLEH dan DIANJURKAN mencakup beberapa nomor soal sekaligus (contoh No. Soal: '1-3' atau '4, 5, 6'), tidak perlu dibuat 1 baris per 1 butir soal.";
             } elseif ($bentuk_soal === 'Essai') {
-                $jml_soal_str = $jml_essai . " Soal Essai";
+                $jml_pg = 0;
+                if ($jml_essai <= 0) {
+                    $jml_essai = 10;
+                }
+                $jml_soal_str = $jml_essai . " Soal Essai / Uraian";
+                $aturan_jml_kisi = "JUMLAH, KELOMPOK NOMOR & TIPE SOAL MUTLAK: Total keseluruhan butir soal Essai/Uraian yang tercakup pada kolom No. Soal WAJIB tepat {$jml_essai} nomor (nomor 1 s.d. {$jml_essai}). DILARANG mencantumkan soal Pilihan Ganda. SATU baris materi/Tujuan Pembelajaran BOLEH mencakup beberapa nomor soal sekaligus apabila masih satu lingkup materi.";
             } else {
+                $bentuk_soal = 'Pilihan Ganda & Essai';
+                if ($jml_pg <= 0) {
+                    $jml_pg = 20;
+                }
+                if ($jml_essai <= 0) {
+                    $jml_essai = 5;
+                }
                 $jml_soal_str = $jml_pg . " Soal Pilihan Ganda & " . $jml_essai . " Soal Essai";
+                $aturan_jml_kisi = "JUMLAH, KELOMPOK NOMOR & TIPE SOAL MUTLAK: Total keseluruhan butir soal yang tercakup pada kolom No. Soal WAJIB tepat {$jml_pg} nomor Pilihan Ganda DAN {$jml_essai} nomor Essai/Uraian. SATU baris materi/Tujuan Pembelajaran BOLEH dan DIANJURKAN mencakup beberapa nomor soal sekaligus (contoh No. Soal: '1-3' atau '4, 5, 6'), tidak perlu 1 baris per butir soal, asalkan PG dan Essai dipisah pada baris yang jelas bentuk soalnya dan total seluruh nomor tepat {$jml_soal_str}.";
             }
 
             $is_ats = (strpos($field, 'sts') !== false);
-            $jenis_asesmen = $is_ats ? 'ASESMEN TENGAH SEMESTER (ATS)' : 'ASESMEN AKHIR SEMESTER (AAS)';
+            $jenis_asesmen = $is_ats ? 'ASESMEN TENGAH SEMESTER (ATS)' : 'ASESMEN SUMATIF AKHIR SEMESTER (ASAS)';
 
-            // Ambil daftar Modul Ajar / Bab yang terdaftar
+            // Sumber materi utama: bagian Tujuan Pembelajaran pada file PROMES semester terkait
+            $promes_ctx = $this->perangkat_model->getPromesTpContextByMapel($id_pembelajaran_mapel, $semester);
+            $selected_tp_items = $this->perangkat_model->parseSelectedKisiTpInput($this->input->post('selected_tp'));
+
             $modul_list = $this->perangkat_model->getModulAjarByMapel($id_pembelajaran_mapel);
             $modul_labels = [];
             if (!empty($modul_list)) {
@@ -2496,94 +2547,179 @@ class Guru extends MY_Controller
                 }
             }
 
-            // Teks rujukan kurikulum dari dokumen ATP / TP / KKTP
-            $ref_curriculum_text = $this->perangkat_model->getAtpTextByMapel($id_pembelajaran_mapel);
-            if (empty($ref_curriculum_text)) {
-                $ref_curriculum_text = $this->perangkat_model->getTpTextByMapel($id_pembelajaran_mapel);
-            }
-            if (empty($ref_curriculum_text)) {
-                $ref_curriculum_text = $this->perangkat_model->getPerangkatDocTextByMapel($id_pembelajaran_mapel, 'kktp');
-            }
-            if (empty($ref_curriculum_text)) {
-                $ref_curriculum_text = $this->perangkat_model->getCpTextByMapel($id_pembelajaran_mapel);
-            }
-
-            $clean_curriculum = "";
-            if (!empty($ref_curriculum_text)) {
-                $clean_curriculum = strip_tags($ref_curriculum_text);
-                $clean_curriculum = preg_replace('/\s+/', ' ', $clean_curriculum);
-                $clean_curriculum = substr($clean_curriculum, 0, 3500);
-            }
-
             $cakupan_materi_instruksi = "";
-            if ($is_ats) {
-                if (!empty($modul_labels)) {
-                    $total_bab = count($modul_labels);
-                    $half_bab = max(1, (int) ceil($total_bab / 2));
-                    $allowed_bab = array_slice($modul_labels, 0, $half_bab);
-                    $disallowed_bab = array_slice($modul_labels, $half_bab);
-
-                    $cakupan_materi_instruksi = "ATURAN MUTLAK CAKUPAN MATERI ASESMEN TENGAH SEMESTER (ATS):\n"
-                        . "Dokumen ini adalah KISI-KISI ASESMEN TENGAH SEMESTER (ATS). Sesuai ketentuan evaluasi tengah semester, materi yang diujikan HANYA SETENGAH MATERI (50% materi/bab pertama) dari keseluruhan semester ini.\n"
-                        . "Dari total {$total_bab} bab materi semester ini, Anda WAJIB HANYA MENGAMBIL {$half_bab} BAB PERTAMA berikut:\n"
-                        . "   - " . implode("\n   - ", $allowed_bab) . "\n"
-                        . (!empty($disallowed_bab) ? "DILARANG KERAS mengambil atau mencantumkan materi bab setelahnya (" . implode(', ', $disallowed_bab) . ") ke dalam kisi-kisi ATS ini!\n" : "")
-                        . "Seluruh butir soal ({$jml_soal_str}) harus didistribusikan secara proporsional HANYA pada {$half_bab} bab materi pertama di atas.\n";
-                } else {
-                    $cakupan_materi_instruksi = "ATURAN MUTLAK CAKUPAN MATERI ASESMEN TENGAH SEMESTER (ATS):\n"
-                        . "Dokumen ini adalah KISI-KISI ASESMEN TENGAH SEMESTER (ATS). Sesuai ketentuan evaluasi tengah semester, materi yang diujikan WAJIB HANYA SETENGAH MATERI (50% urutan bab/materi terdepan) dari keseluruhan alur tujuan pembelajaran / materi semester ini.\n"
-                        . "CONTOH KETENTUAN: Apabila di dalam silabus/ATP semester ini terdapat 4 bab pembahasan, maka Anda HANYA BOLEH mengambil 2 bab pertama saja (Bab 1 dan Bab 2). Jika ada 6 bab, ambil 3 bab pertama saja.\n"
-                        . "DILARANG KERAS menyertakan materi dari paruh kedua semester ke dalam kisi-kisi ATS ini!\n"
-                        . "Seluruh butir soal ({$jml_soal_str}) harus didistribusikan secara proporsional HANYA pada paruh pertama materi tersebut.\n";
-                }
-            } else {
-                $cakupan_materi_instruksi = "ATURAN CAKUPAN MATERI ASESMEN AKHIR SEMESTER (AAS):\n"
-                    . "Dokumen ini adalah KISI-KISI ASESMEN AKHIR SEMESTER (AAS). Kisi-kisi ini mencakup SELURUH materi semester secara komprehensif dari awal hingga akhir semester.\n";
-            }
-
             $curriculum_doc_context = "";
-            if (!empty($clean_curriculum)) {
-                $curriculum_doc_context = "\n--- DOKUMEN ACUAN SILABUS / ATP SEMESTER INI ---\n{$clean_curriculum}\n--- AKHIR DOKUMEN ACUAN ---\n";
+            $formatTpList = function ($items) {
+                $lines = [];
+                foreach ($items as $idx => $it) {
+                    $m = ($it['materi'] !== '') ? ("Materi/Elemen: {$it['materi']} | ") : '';
+                    $jp = ($it['jp'] !== '') ? (" ({$it['jp']} JP)") : '';
+                    $lines[] = "   " . ($idx + 1) . ". {$m}Tujuan Pembelajaran: {$it['tp']}{$jp}";
+                }
+                return implode("\n", $lines);
+            };
+
+            if (!empty($selected_tp_items)) {
+                $selected_tp_keys = [];
+                foreach ($selected_tp_items as $sel) {
+                    $selected_tp_keys[strtolower(trim((string) $sel['tp']))] = true;
+                }
+                $unselected_tp_items = [];
+                if (!empty($promes_ctx['tp_items'])) {
+                    foreach ($promes_ctx['tp_items'] as $it) {
+                        $k = strtolower(trim((string) $it['tp']));
+                        if (!isset($selected_tp_keys[$k])) {
+                            $unselected_tp_items[] = $it;
+                        }
+                    }
+                }
+
+                $cnt_sel = count($selected_tp_items);
+                $cakupan_materi_instruksi = "ATURAN MUTLAK PILIHAN TUJUAN PEMBELAJARAN (TP) OLEH GURU UNTUK {$jenis_asesmen} (SEMESTER {$semester}):\n"
+                    . "Guru telah memilih secara eksplisit TEPAT {$cnt_sel} Tujuan Pembelajaran (TP) berikut yang WAJIB dijadikan dasar pembuatan kisi-kisi:\n"
+                    . $formatTpList($selected_tp_items) . "\n"
+                    . (!empty($unselected_tp_items) ? "DILARANG KERAS memasukkan Tujuan Pembelajaran / materi berikut karena TIDAK dicentang/dipilih oleh guru:\n" . $formatTpList($unselected_tp_items) . "\n" : "")
+                    . "Kolom 'Tujuan Pembelajaran' dan 'Materi' pada tabel kisi-kisi WAJIB HANYA berasal dari {$cnt_sel} TP terpilih di atas, distribusikan {$jml_soal_str} secara proporsional.\n";
+
+                $curriculum_doc_context = "\n--- DAFTAR TUJUAN PEMBELAJARAN TERPILIH OLEH GURU (SEMESTER {$semester}) ---\n"
+                    . $formatTpList($selected_tp_items) . "\n"
+                    . "--- AKHIR DAFTAR TP TERPILIH ---\n";
+            } elseif (!empty($promes_ctx['tp_items'])) {
+                $tp_items = $promes_ctx['tp_items'];
+
+                if ($is_ats) {
+                    $total_tp = count($tp_items);
+                    $half_tp = max(1, (int) ceil($total_tp / 2));
+                    $allowed_tp = array_slice($tp_items, 0, $half_tp);
+                    $disallowed_tp = array_slice($tp_items, $half_tp);
+
+                    $cakupan_materi_instruksi = "ATURAN MUTLAK SUMBER MATERI & CAKUPAN ATS (DARI FILE PROMES SEMESTER {$semester}):\n"
+                        . "Sumber materi WAJIB untuk Kisi-kisi ini berasal langsung dari bagian Tujuan Pembelajaran pada file Program Semester (PROMES) Semester {$semester}.\n"
+                        . "Karena dokumen ini adalah ASESMEN TENGAH SEMESTER (ATS), Anda WAJIB HANYA mengambil {$half_tp} Tujuan Pembelajaran PERTAMA dari total {$total_tp} TP pada PROMES Semester {$semester} berikut:\n"
+                        . $formatTpList($allowed_tp) . "\n"
+                        . (!empty($disallowed_tp) ? "DILARANG KERAS mengambil materi/TP paruh kedua semester berikut ke dalam kisi-kisi ATS ini:\n" . $formatTpList($disallowed_tp) . "\n" : "")
+                        . "Kolom 'Tujuan Pembelajaran' dan 'Materi' pada tabel kisi-kisi WAJIB diambil persis dari {$half_tp} TP PROMES di atas, dengan total soal {$jml_soal_str}.\n";
+                } else {
+                    $cakupan_materi_instruksi = "ATURAN MUTLAK SUMBER MATERI ASAS (DARI FILE PROMES SEMESTER {$semester}):\n"
+                        . "Sumber materi WAJIB untuk Kisi-kisi ASAS ini berasal langsung dari SELURUH Tujuan Pembelajaran pada file Program Semester (PROMES) Semester {$semester} berikut:\n"
+                        . $formatTpList($tp_items) . "\n"
+                        . "Kolom 'Tujuan Pembelajaran' dan 'Materi' pada tabel kisi-kisi WAJIB mencakup seluruh TP PROMES di atas secara proporsional untuk total {$jml_soal_str}.\n";
+                }
+
+                $raw_promes_snippet = substr((string)$promes_ctx['raw_text'], 0, 8000);
+                $curriculum_doc_context = "\n--- SUMBER RESMI: TABEL PROMES SEMESTER {$semester} (BAGIAN TUJUAN PEMBELAJARAN) ---\n"
+                    . $promes_ctx['formatted_tp'] . "\n"
+                    . (!empty($raw_promes_snippet) ? "\nRingkasan Tabel PROMES:\n" . $raw_promes_snippet . "\n" : "")
+                    . "--- AKHIR SUMBER PROMES SEMESTER {$semester} ---\n";
+            } elseif (!empty($promes_ctx['raw_text'])) {
+                $raw_promes_snippet = substr((string)$promes_ctx['raw_text'], 0, 9000);
+                if ($is_ats) {
+                    $cakupan_materi_instruksi = "ATURAN MUTLAK SUMBER MATERI ATS (DARI FILE PROMES SEMESTER {$semester}):\n"
+                        . "Gunakan bagian Tujuan Pembelajaran dari dokumen PROMES Semester {$semester} di bawah sebagai sumber materi utama. Untuk ATS, ambil HANYA paruh pertama (50% awal) Tujuan Pembelajaran pada PROMES Semester {$semester}, DILARANG mengambil materi paruh kedua semester.\n";
+                } else {
+                    $cakupan_materi_instruksi = "ATURAN MUTLAK SUMBER MATERI ASAS (DARI FILE PROMES SEMESTER {$semester}):\n"
+                        . "Gunakan seluruh bagian Tujuan Pembelajaran pada dokumen PROMES Semester {$semester} di bawah sebagai sumber materi utama untuk menyusun Kisi-kisi ASAS ({$jml_soal_str}).\n";
+                }
+                $curriculum_doc_context = "\n--- SUMBER RESMI: DOKUMEN PROMES SEMESTER {$semester} ---\n{$raw_promes_snippet}\n--- AKHIR DOKUMEN PROMES ---\n";
+            } else {
+                // Fallback jika PROMES semester terkait belum tersedia: KKTP semester -> ATP -> TP -> CP
+                $ref_curriculum_text = $this->perangkat_model->getPerangkatDocTextByMapel($id_pembelajaran_mapel, 'kktp', $semester);
+                if (empty($ref_curriculum_text)) {
+                    $ref_curriculum_text = $this->perangkat_model->getAtpTextByMapel($id_pembelajaran_mapel);
+                }
+                if (empty($ref_curriculum_text)) {
+                    $ref_curriculum_text = $this->perangkat_model->getTpTextByMapel($id_pembelajaran_mapel);
+                }
+                if (empty($ref_curriculum_text)) {
+                    $ref_curriculum_text = $this->perangkat_model->getCpTextByMapel($id_pembelajaran_mapel);
+                }
+
+                $clean_curriculum = "";
+                if (!empty($ref_curriculum_text)) {
+                    $clean_curriculum = strip_tags($ref_curriculum_text);
+                    $clean_curriculum = preg_replace('/\s+/', ' ', $clean_curriculum);
+                    $clean_curriculum = substr($clean_curriculum, 0, 8000);
+                }
+
+                if ($is_ats) {
+                    if (!empty($modul_labels)) {
+                        $total_bab = count($modul_labels);
+                        $half_bab = max(1, (int) ceil($total_bab / 2));
+                        $allowed_bab = array_slice($modul_labels, 0, $half_bab);
+                        $disallowed_bab = array_slice($modul_labels, $half_bab);
+
+                        $cakupan_materi_instruksi = "ATURAN MUTLAK CAKUPAN MATERI ASESMEN TENGAH SEMESTER (ATS):\n"
+                            . "Dokumen ini adalah KISI-KISI ASESMEN TENGAH SEMESTER (ATS). Materi yang diujikan HANYA SETENGAH MATERI (50% materi/bab pertama) semester ini:\n"
+                            . "   - " . implode("\n   - ", $allowed_bab) . "\n"
+                            . (!empty($disallowed_bab) ? "DILARANG KERAS mengambil materi paruh kedua (" . implode(', ', $disallowed_bab) . ")!\n" : "")
+                            . "Distribusikan {$jml_soal_str} secara proporsional HANYA pada {$half_bab} bab pertama di atas.\n";
+                    } else {
+                        $cakupan_materi_instruksi = "ATURAN MUTLAK CAKUPAN MATERI ASESMEN TENGAH SEMESTER (ATS):\n"
+                            . "Materi yang diujikan WAJIB HANYA SETENGAH MATERI (50% urutan Tujuan Pembelajaran/materi terdepan pada Semester {$semester}). DILARANG mengambil materi paruh kedua semester!\n";
+                    }
+                } else {
+                    $cakupan_materi_instruksi = "ATURAN CAKUPAN MATERI ASESMEN SUMATIF AKHIR SEMESTER (ASAS):\n"
+                        . "Dokumen ini mencakup SELURUH Tujuan Pembelajaran dan materi Semester {$semester} secara proporsional untuk {$jml_soal_str}.\n";
+                }
+
+                if (!empty($clean_curriculum)) {
+                    $curriculum_doc_context = "\n--- DOKUMEN ACUAN KURIKULUM SEMESTER {$semester} ---\n{$clean_curriculum}\n--- AKHIR DOKUMEN ACUAN ---\n";
+                }
             }
 
+            $penyusun_soal = !empty($item->nama_ptk) ? $item->nama_ptk : '-';
             $prompt = "Anda adalah pakar pembuat instrumen evaluasi pendidikan di Indonesia. "
-                    . "Buatlah draft dokumen Kisi-kisi dalam format HTML.\n\n"
+                    . "Buatlah draft dokumen Kisi-kisi format Landscape tanpa cover dalam bentuk HTML.\n\n"
                     . $cakupan_materi_instruksi . "\n"
+                    . $aturan_jml_kisi . "\n"
                     . $curriculum_doc_context . "\n"
                     . "ATURAN FORMAT DOKUMEN:\n"
-                    . "1. Di bagian paling atas, tuliskan judul besar berikut dengan huruf kapital tebal (bold) di tengah (center):\n"
-                    . "   <h2 style='text-align: center;'>KISI-KISI PENULISAN SOAL {$jenis_asesmen}</h2>\n"
-                    . "2. Setelah judul, cetak informasi berikut secara detail di bagian kiri menggunakan format teks biasa paragraf teratur (JANGAN gunakan tabel untuk informasi ini, cukup gunakan teks biasa dengan tanda titik dua ':'): \n"
-                    . "   Satuan Pendidikan : {$item->nama_lembaga}\n"
-                    . "   Mata Pelajaran : {$subject}\n"
-                    . "   Kelas / Semester : {$class_level} / {$semester}\n"
-                    . "   Kurikulum yang digunakan : {$kurikulum}\n"
-                    . "   Tahun Pelajaran : {$item->tahun_pelajaran}\n"
-                    . "   Bentuk Penilaian : {$field_info['name']}\n"
-                    . "   Jumlah Soal : {$jml_soal_str}\n"
-                    . "   Alokasi Waktu : {$alokasi_waktu} Menit\n"
-                    . "   Bentuk Soal : {$bentuk_soal}\n"
-                    . "   Penyusun / Penulis Soal : " . ($item->nama_ptk ?: '-') . "\n"
-                    . "3. Di bawah informasi tersebut, buatlah SATU tabel utama kisi-kisi penulisan soal dengan orientasi landscape lebar (tabel didesain agar muat banyak kolom secara mendatar). Tabel ini harus memiliki kolom berurutan:\n"
-                    . "   1. No\n"
-                    . "   2. Tujuan Pembelajaran\n"
-                    . "   3. Materi\n"
-                    . "   4. Kelas/Semester\n"
-                    . "   5. Indikator Soal\n"
-                    . "   6. Level Kognitif (PENTING: Isi dengan format lengkap kombinasi level L dan taksonomi Bloom C, contoh: 'L3 (C4 - Analisis)' atau 'L3 (C5)'. JANGAN HANYA menulis 'L3' saja)\n"
-                    . "   7. Dimensi Pengetahuan\n"
-                    . "   8. Bentuk Soal\n"
-                    . "   9. No. Soal\n"
-                    . "   10. Skor\n"
-                    . "4. TIDAK PERLU menuliskan penjelasan pendahuluan, deskripsi lainnya, petunjuk pengisian, atau tanda tangan penutup apapun. Cukup judul, informasi teks biasa di atas, dan tabel utama kisi-kisi saja.\n"
-                    . "5. PENTING: Di dalam seluruh isi dokumen, hindari penggunaan istilah/kata 'peserta didik', ganti/gunakan kata 'murid' sebagai gantinya.\n"
-                    . "6. Kirimkan langsung berupa tag HTML mentah saja (tanpa pembungkus markdown ```html).";
+                    . "1. JUDUL TENGAH:\n"
+                    . "   <h2 style=\"text-align:center; font-family:Arial,sans-serif; font-size:14pt; font-weight:bold; color:#10403B;\">KISI-KISI PENULISAN SOAL {$jenis_asesmen}</h2>\n"
+                    . "2. IDENTITAS KISI-KISI (TABEL 3 KOLOM TANPA BORDER, RATA KIRI, FONT 11pt):\n"
+                    . "   <table style=\"width:100%; table-layout:fixed; border-collapse:collapse; font-family:Arial,sans-serif; font-size:11pt; margin-top:8px; margin-bottom:14px; border:none;\">\n"
+                    . "       <tr><td style=\"width:17%; padding:3px 0;\">Satuan Pendidikan</td><td style=\"width:1.5%; text-align:right; padding:3px 4px 3px 0;\">:</td><td style=\"width:81.5%; padding:3px 0 3px 6px; font-weight:600;\">{$item->nama_lembaga}</td></tr>\n"
+                    . "       <tr><td style=\"width:17%; padding:3px 0;\">Mata Pelajaran</td><td style=\"width:1.5%; text-align:right; padding:3px 4px 3px 0;\">:</td><td style=\"width:81.5%; padding:3px 0 3px 6px; font-weight:600;\">{$subject}</td></tr>\n"
+                    . "       <tr><td style=\"width:17%; padding:3px 0;\">Kelas / Semester</td><td style=\"width:1.5%; text-align:right; padding:3px 4px 3px 0;\">:</td><td style=\"width:81.5%; padding:3px 0 3px 6px;\">{$class_level} / {$semester}</td></tr>\n"
+                    . "       <tr><td style=\"width:17%; padding:3px 0;\">Kurikulum / Tahun Pelajaran</td><td style=\"width:1.5%; text-align:right; padding:3px 4px 3px 0;\">:</td><td style=\"width:81.5%; padding:3px 0 3px 6px;\">{$kurikulum} / {$item->tahun_pelajaran}</td></tr>\n"
+                    . "       <tr><td style=\"width:17%; padding:3px 0;\">Bentuk Penilaian</td><td style=\"width:1.5%; text-align:right; padding:3px 4px 3px 0;\">:</td><td style=\"width:81.5%; padding:3px 0 3px 6px;\">{$field_info['name']} ({$bentuk_soal})</td></tr>\n"
+                    . "       <tr><td style=\"width:17%; padding:3px 0;\">Jumlah Soal / Alokasi Waktu</td><td style=\"width:1.5%; text-align:right; padding:3px 4px 3px 0;\">:</td><td style=\"width:81.5%; padding:3px 0 3px 6px;\">{$jml_soal_str} / {$alokasi_waktu} Menit</td></tr>\n"
+                    . "       <tr><td style=\"width:17%; padding:3px 0;\">Penyusun Soal</td><td style=\"width:1.5%; text-align:right; padding:3px 4px 3px 0;\">:</td><td style=\"width:81.5%; padding:3px 0 3px 6px;\">{$penyusun_soal}</td></tr>\n"
+                    . "   </table>\n"
+                    . "3. TABEL UTAMA KISI-KISI LANDSCAPE (TEPAT 9 KOLOM BERURUTAN DENGAN LEBAR PROPORSI BERIKUT):\n"
+                    . "   1. No (width:3%; text-align:center — Kecil)\n"
+                    . "   2. Tujuan Pembelajaran (width:20% — Besar)\n"
+                    . "   3. Materi (width:15% — Agak Besar)\n"
+                    . "   4. Kelas (width:8%; text-align:center — Sedang)\n"
+                    . "   5. Indikator Soal (width:23% — Besar)\n"
+                    . "   6. Dimensi (width:10%; text-align:center — Sedang; isi dimensi pengetahuan & level kognitif, misal 'Konseptual / L2 (C3)')\n"
+                    . "   7. Bentuk Soal (width:9%; text-align:center — Sedang; Pilihan Ganda atau Essai)\n"
+                    . "   8. No. Soal (width:8%; text-align:center — Sedang; BOLEH mencakup beberapa nomor sekaligus untuk 1 materi/indikator, misal '1-3' atau '4, 5, 6')\n"
+                    . "   9. Skor (width:4%; text-align:center — Kecil)\n"
+                    . "4. CATATAN SUMBER & PENGELOMPOKAN BARIS: " . (!empty($selected_tp_items) ? "Kolom Tujuan Pembelajaran dan Materi WAJIB HANYA menggunakan daftar TP yang dipilih oleh guru di atas pada Semester {$semester}." : "Kolom Tujuan Pembelajaran dan Materi WAJIB merujuk langsung ke bagian Tujuan Pembelajaran pada file PROMES Semester {$semester}.") . " Satu materi/TP boleh mencakup beberapa nomor soal sekaligus pada satu baris tabel sehingga kisi-kisi ringkas dan padat, selama seluruh nomor soal tercover TEPAT sesuai {$jml_soal_str}.\n"
+                    . "5. TIDAK PERLU menuliskan penjelasan pendahuluan, deskripsi lainnya, petunjuk pengisian, atau tanda tangan penutup apapun. Cukup judul, tabel identitas, dan tabel utama kisi-kisi 9 kolom di atas.\n"
+                    . "6. PENTING: Di dalam seluruh isi dokumen, hindari penggunaan istilah/kata 'peserta didik', ganti/gunakan kata 'murid' sebagai gantinya.\n"
+                    . "7. Kirimkan langsung berupa tag HTML mentah saja (tanpa pembungkus markdown ```html).";
         } else {
-            $is_soal = ($field === 'file_soal_sts' || $field === 'file_soal_sas');
             if ($is_soal) {
+                $id_kop_surat = (int) post('id_kop_surat');
+                if ($id_kop_surat > 0) {
+                    $kop_surat = $this->perangkat_model->getKopSuratById($id_kop_surat);
+                }
+                $jumlah_opsi_pg = (int) post('jumlah_opsi_pg');
+                if ($jumlah_opsi_pg <= 0) {
+                    $jumlah_opsi_pg = 4;
+                }
+                $jumlah_opsi_pg = max(3, min(5, $jumlah_opsi_pg));
+                $opsi_all = ['A', 'B', 'C', 'D', 'E'];
+                $opsi_slice = array_slice($opsi_all, 0, $jumlah_opsi_pg);
+                $opsi_letters_comma = implode(', ', $opsi_slice);
+                $opsi_letters_dot = implode('. ', $opsi_slice) . '.';
+                $last_opsi_letter = end($opsi_slice);
+
                 $kisi_type = (strpos($field, 'sts') !== false) ? 'kisi_sts' : 'kisi_sas';
-                $kisi_label = (strpos($field, 'sts') !== false) ? 'Asesmen Tengah Semester (ATS)' : 'Asesmen Akhir Semester (AAS)';
-                $raw_kisi_text = $this->perangkat_model->getPerangkatDocTextByMapel($id_pembelajaran_mapel, $kisi_type);
+                $kisi_label = (strpos($field, 'sts') !== false) ? 'Asesmen Tengah Semester (ATS)' : 'Asesmen Sumatif Akhir Semester (ASAS)';
+                $raw_kisi_text = $this->perangkat_model->getPerangkatDocTextByMapel($id_pembelajaran_mapel, $kisi_type, $semester);
                 $clean_kisi = '';
 
                 if (!empty($raw_kisi_text)) {
@@ -2630,8 +2766,63 @@ class Guru extends MY_Controller
                 if (empty($clean_kisi)) {
                     $this->session->set_flashdata('alert-type', 'warning');
                     $this->session->set_flashdata('alert', "Dokumen Kisi-kisi {$kisi_label} belum tersedia atau belum dibuat. Silakan buat (generate) dokumen Kisi-kisi terlebih dahulu sebelum membuat naskah Soal.");
-                    redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel);
+                    redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . $tab_query);
                     return;
+                }
+
+                $bentuk_soal_input = trim((string) post('bentuk_soal')) ?: 'Pilihan Ganda & Essai';
+                $jml_pg_input = max(0, (int) post('jumlah_pg'));
+                $jml_essai_input = max(0, (int) post('jumlah_essai'));
+                $alokasi_waktu_input = max(10, (int) post('alokasi_waktu') ?: 90);
+
+                if ($bentuk_soal_input === 'Pilihan Ganda') {
+                    if ($jml_pg_input <= 0) {
+                        $jml_pg_input = 20;
+                    }
+                    $jml_essai_input = 0;
+                    $jml_soal_str = $jml_pg_input . ' Soal Pilihan Ganda';
+                    $aturan_bentuk_soal = "JUMLAH & TIPE SOAL MUTLAK: Susun TEPAT {$jml_pg_input} butir soal Pilihan Ganda (nomor 1 s.d. {$jml_pg_input}). DILARANG membuat bagian soal Essai/Uraian.";
+                } elseif ($bentuk_soal_input === 'Essai') {
+                    $jml_pg_input = 0;
+                    if ($jml_essai_input <= 0) {
+                        $jml_essai_input = 10;
+                    }
+                    $jml_soal_str = $jml_essai_input . ' Soal Essai / Uraian';
+                    $aturan_bentuk_soal = "JUMLAH & TIPE SOAL MUTLAK: Susun TEPAT {$jml_essai_input} butir soal Essai / Uraian (nomor 1 s.d. {$jml_essai_input}). DILARANG membuat soal Pilihan Ganda.";
+                } else {
+                    $bentuk_soal_input = 'Pilihan Ganda & Essai';
+                    if ($jml_pg_input <= 0) {
+                        $jml_pg_input = 20;
+                    }
+                    if ($jml_essai_input <= 0) {
+                        $jml_essai_input = 5;
+                    }
+                    $jml_soal_str = $jml_pg_input . ' Soal Pilihan Ganda & ' . $jml_essai_input . ' Soal Essai';
+                    $aturan_bentuk_soal = "JUMLAH & TIPE SOAL MUTLAK: Pisahkan naskah menjadi Bagian A. Pilihan Ganda TEPAT {$jml_pg_input} butir (nomor 1 s.d. {$jml_pg_input}) dan Bagian B. Essai / Uraian TEPAT {$jml_essai_input} butir (nomor 1 s.d. {$jml_essai_input}).";
+                }
+
+                // Ambil juga acuan Tujuan Pembelajaran dari file PROMES semester terkait sebagai sumber materi soal
+                $promes_ctx_soal = $this->perangkat_model->getPromesTpContextByMapel($id_pembelajaran_mapel, $semester);
+                $promes_soal_context = "";
+                $is_soal_ats = (strpos($field, 'sts') !== false);
+                if (!empty($promes_ctx_soal['tp_items'])) {
+                    $tp_soal_list = $promes_ctx_soal['tp_items'];
+                    if ($is_soal_ats) {
+                        $tp_soal_list = array_slice($tp_soal_list, 0, max(1, (int) ceil(count($tp_soal_list) / 2)));
+                    }
+                    $tp_lines = [];
+                    foreach ($tp_soal_list as $idxS => $itS) {
+                        $mS = ($itS['materi'] !== '') ? ("Materi/Elemen: {$itS['materi']} | ") : '';
+                        $tp_lines[] = ($idxS + 1) . ". {$mS}Tujuan Pembelajaran: {$itS['tp']}";
+                    }
+                    $promes_soal_context = "\n=== SUMBER MATERI UTAMA: TUJUAN PEMBELAJARAN PROMES SEMESTER {$semester} ===\n"
+                                         . "Seluruh konteks dan konten soal WAJIB bersumber pada Tujuan Pembelajaran PROMES Semester {$semester} berikut:\n"
+                                         . implode("\n", $tp_lines) . "\n"
+                                         . "=== AKHIR SUMBER MATERI PROMES ===\n";
+                } elseif (!empty($promes_ctx_soal['raw_text'])) {
+                    $promes_soal_context = "\n=== SUMBER MATERI UTAMA: PROMES SEMESTER {$semester} ===\n"
+                                         . substr((string)$promes_ctx_soal['raw_text'], 0, 6000) . "\n"
+                                         . "=== AKHIR SUMBER MATERI PROMES ===\n";
                 }
 
                 $kisi_context = "\n=== DOKUMEN ACUAN: KISI-KISI {$kisi_label} ===\n"
@@ -2640,18 +2831,21 @@ class Guru extends MY_Controller
                               . "=== AKHIR DOKUMEN ACUAN KISI-KISI ===\n";
 
                 $prompt = "Anda adalah pakar pembuat evaluasi pendidikan (soal ujian) di Indonesia. "
-                        . "Tugas Anda adalah menyusun lembar naskah SOAL UJIAN resmi dan lengkap untuk mata pelajaran '{$subject}', tingkat kelas '{$class_level}', semester '{$semester}', kurikulum '{$kurikulum}' "
-                        . "DENGAN MENGIKUTI DAN MENGACU SECARA KETAT PADA KISI-KISI SOAL BERIKUT:\n"
+                        . "Tugas Anda adalah menyusun isi naskah SOAL UJIAN {$kisi_label} resmi dan lengkap untuk mata pelajaran '{$subject}', tingkat kelas '{$class_level}', semester '{$semester}', kurikulum '{$kurikulum}' "
+                        . "dengan spesifikasi: Tipe / Bentuk Soal = {$bentuk_soal_input}, Jumlah Soal = {$jml_soal_str}, Alokasi Waktu = {$alokasi_waktu_input} Menit.\n\n"
+                        . "WAJIB MENGACU SECARA KETAT PADA KISI-KISI SOAL & TUJUAN PEMBELAJARAN PROMES SEMESTER {$semester} BERIKUT:\n"
                         . $kisi_context
+                        . $promes_soal_context
                         . "\nATURAN MUTLAK PENULISAN NASKAH SOAL:\n"
-                        . "1. KESELARASAN 100% DENGAN KISI-KISI: Setiap butir soal yang dibuat WAJIB mengacu dan merefleksikan baris nomor soal, materi pokok, indikator soal, level kognitif (L1/L2/L3), dan bentuk soal (Pilihan Ganda / Uraian / Essai) yang tercantum pada tabel kisi-kisi di atas. DILARANG MENGARANG materi atau topik di luar isi kisi-kisi!\n"
-                        . "2. KELENGKAPAN BUTIR SOAL: Tuliskan seluruh butir soal SATU PER SATU secara lengkap dan utuh. Jika di dalam kisi-kisi terdapat 20 atau 25 butir soal, Anda WAJIB menyajikan seluruh butir soal dari nomor 1 sampai nomor terakhir tanpa ada yang dipotong atau disingkat. DILARANG KERAS menggunakan frasa singkatan seperti '(soal selanjutnya sama)', '(dst.)', atau melompati nomor soal.\n"
-                        . "3. PILIHAN GANDA (PG): Untuk butir soal Pilihan Ganda, buat narasi/stimulus soal yang jelas, disertai opsi jawaban lengkap (A, B, C, D, dan E untuk tingkat SMA/SMK, atau A, B, C, D untuk tingkat SMP/SD) dengan 1 kunci jawaban yang benar dan pengecoh (distraktor) yang logis.\n"
-                        . "4. ESSAI / URAIAN: Untuk butir soal Uraian/Essai, buat pertanyaan analitis yang tepat sesuai indikator soal dan level kognitif yang ditentukan pada kisi-kisi.\n"
-                        . "5. KUNCI JAWABAN LENGKAP & PEDOMAN PENSKORAN: Pada bagian paling akhir lembar soal, sertakan tabel atau daftar KUNCI JAWABAN LENGKAP beserta bobot skor untuk seluruh butir soal (PG maupun Essai) sesuai pembobotan pada kisi-kisi.\n"
-                        . "6. FORMAT DOKUMEN: Gunakan format HTML yang rapi dan elegan dengan struktur judul naskah soal, petunjuk pengerjaan umum, daftar soal bernomor (<ol>), opsi pilihan jawaban tertata rapi, dan tabel kunci jawaban di bagian akhir.\n"
-                        . "7. PENTING: Di dalam seluruh isi dokumen, hindari penggunaan istilah/kata 'peserta didik', ganti/gunakan kata 'murid' sebagai gantinya.\n"
-                        . "8. Kirimkan langsung berupa tag HTML mentah saja (tanpa pembungkus markdown ```html).";
+                        . "1. {$aturan_bentuk_soal}\n"
+                        . "2. KESELARASAN 100% DENGAN KISI-KISI & PROMES SEMESTER {$semester}: Setiap butir soal WAJIB mengacu pada Tujuan Pembelajaran di PROMES Semester {$semester} serta merefleksikan materi pokok, indikator soal, dan level kognitif (L1/L2/L3) pada kisi-kisi di atas. DILARANG MENGARANG materi di luar isi kisi-kisi & PROMES!\n"
+                        . "3. KELENGKAPAN & NUMBERING BUTIR SOAL: Tuliskan seluruh {$jml_soal_str} SATU PER SATU secara lengkap dan utuh dari nomor 1 sampai nomor terakhir tanpa ada yang dipotong atau disingkat. Setiap daftar butir soal WAJIB menggunakan tag HTML <ol><li>...</li></ol> (JANGAN menulis angka manual '1.', '2.' di dalam <li>) agar sistem otomatis mengubahnya menjadi numbering Word yang rapi dan rata.\n"
+                        . "4. PILIHAN GANDA (PG) — WAJIB {$jumlah_opsi_pg} OPSI HURUF KAPITAL ({$opsi_letters_comma}): Setiap soal PG WAJIB memuat TEPAT {$jumlah_opsi_pg} opsi jawaban berhuruf kapital {$opsi_letters_dot} (A sampai {$last_opsi_letter}) menggunakan nested HTML <ol type=\"A\"><li>...</li></ol> (JANGAN menulis huruf 'A.' / 'B.' manual dan DILARANG KERAS memakai simbol bullet <ul>, •, -, * di dalam opsi jawaban).\n"
+                        . "5. ESSAI / URAIAN: Jika menyertakan Essai, buat pertanyaan analitis yang tepat sesuai indikator soal dan level kognitif pada kisi-kisi menggunakan daftar bernomor <ol><li>...</li></ol> (tanpa angka manual di dalam <li>).\n"
+                        . "6. KUNCI JAWABAN LENGKAP & PEDOMAN PENSKORAN: Pada bagian paling akhir, WAJIB awali dengan heading <h3>Kunci Jawaban dan Pedoman Penskoran</h3> (sistem otomatis memindahkannya ke halaman tersendiri) lalu sertakan daftar atau tabel KUNCI JAWABAN LENGKAP beserta bobot skor untuk seluruh butir soal.\n"
+                        . "7. FORMAT KONTEN HTML (TANPA KOP & TANPA COVER): DILARANG membuat Kop Surat, judul besar ujian, atau tabel identitas ujian di awal output karena Kop Surat dan tabel detail ujian 6 kolom sudah dipasang otomatis oleh sistem. Langsung mulai output dari <h3>Petunjuk Umum</h3> (<ol> bernomor), dilanjutkan bagian soal (<h3>A. Pilihan Ganda</h3> dan/atau <h3>B. Essai / Uraian</h3> dengan <ol> soal dan nested <ol type=\"A\"> opsi), dan akhiri dengan <h3>Kunci Jawaban dan Pedoman Penskoran</h3> pada halaman tersendiri.\n"
+                        . "8. PENTING: Di dalam seluruh isi dokumen, hindari penggunaan istilah/kata 'peserta didik', ganti/gunakan kata 'murid' sebagai gantinya.\n"
+                        . "9. Kirimkan langsung berupa tag HTML mentah saja (tanpa pembungkus markdown ```html).";
             } else {
                 $cp_instruction = "";
                 if ($field === 'file_cp') {
@@ -2782,20 +2976,26 @@ class Guru extends MY_Controller
                             . "       </tbody>\n"
                             . "   </table>\n\n"
                             . "4. LEMBAR PENGESAHAN (TANDA TANGAN):\n"
-                            . "   <table style=\"width:100%; table-layout:fixed; border-collapse:collapse; font-family:Arial,sans-serif; font-size:10pt; margin-top:30px; border:none;\">\n"
+                            . "   <table style=\"width:100%; table-layout:fixed; border-collapse:collapse; font-family:Arial,sans-serif; font-size:11pt; margin-top:30px; border:none;\">\n"
                             . "       <tr>\n"
-                            . "           <td style=\"width:64%; text-align:left; vertical-align:top; border:none; padding-right:15px;\">\n"
-                            . "               Mengetahui,<br>\n"
-                            . "               Kepala {$item->nama_lembaga}<br><br><br><br>\n"
-                            . "               <strong><u>{$nama_kepsek}</u></strong><br>\n"
-                            . "               {$id_kepsek}\n"
-                            . "           </td>\n"
-                            . "           <td style=\"width:36%; text-align:left; vertical-align:top; padding-left:15px; border:none;\">\n"
-                            . "               {$kabupaten_clean}, .............................. {$tahun_angkatan}<br>\n"
-                            . "               Guru Mata Pelajaran {$subject}<br><br><br><br>\n"
-                            . "               <strong><u>{$nama_guru}</u></strong><br>\n"
-                            . "               {$id_guru}\n"
-                            . "           </td>\n"
+                            . "           <td style=\"width:62%; text-align:left; vertical-align:top; border:none; padding-right:15px;\">Mengetahui,</td>\n"
+                            . "           <td style=\"width:38%; text-align:left; vertical-align:top; border:none; padding-left:15px;\">{$kabupaten_clean}, ............ {$tahun_angkatan}</td>\n"
+                            . "       </tr>\n"
+                            . "       <tr>\n"
+                            . "           <td style=\"width:62%; text-align:left; vertical-align:top; border:none; padding-right:15px;\">Kepala Sekolah</td>\n"
+                            . "           <td style=\"width:38%; text-align:left; vertical-align:top; border:none; padding-left:15px;\">Guru Mata Pelajaran</td>\n"
+                            . "       </tr>\n"
+                            . "       <tr>\n"
+                            . "           <td style=\"width:62%; height:60px; border:none;\">&nbsp;</td>\n"
+                            . "           <td style=\"width:38%; height:60px; border:none;\">&nbsp;</td>\n"
+                            . "       </tr>\n"
+                            . "       <tr>\n"
+                            . "           <td style=\"width:62%; text-align:left; vertical-align:top; border:none; padding-right:15px;\"><strong><u>{$nama_kepsek}</u></strong></td>\n"
+                            . "           <td style=\"width:38%; text-align:left; vertical-align:top; border:none; padding-left:15px;\"><strong><u>{$nama_guru}</u></strong></td>\n"
+                            . "       </tr>\n"
+                            . "       <tr>\n"
+                            . "           <td style=\"width:62%; text-align:left; vertical-align:top; border:none; padding-right:15px;\">{$id_kepsek}</td>\n"
+                            . "           <td style=\"width:38%; text-align:left; vertical-align:top; border:none; padding-left:15px;\">{$id_guru}</td>\n"
                             . "       </tr>\n"
                             . "   </table>\n\n"
                             . "ATURAN TOKEN & TAMPILAN (HEMAT TOKEN & SANGAT RAPI):\n"
@@ -2836,6 +3036,8 @@ class Guru extends MY_Controller
                     }
 
                     $fase = $this->perangkat_model->getFaseKurikulumMerdeka($item);
+                    $kabupaten_clean = !empty($item->kabupaten) ? ucwords(strtolower(trim(str_replace(['KAB.', 'KABUPATEN', 'KOTA'], '', $item->kabupaten)))) : 'Tasikmalaya';
+                    $tahun_angkatan = explode('/', (string)$item->tahun_pelajaran)[0] ?? date('Y');
 
                     $cp_rows = $this->perangkat_model->getCpListByTingkatMapel(
                         $item->id_tingkat_sekolah,
@@ -2867,8 +3069,8 @@ class Guru extends MY_Controller
                             . "\nSTRUKTUR DAN FORMAT HTML WAJIB (IKUTI SECARA PERSIS):\n"
                             . "1. JUDUL HEADER (RATA KIRI):\n"
                             . "   <h2 style=\"text-align:left; font-family:Arial,sans-serif; font-size:14pt; font-weight:bold; margin-bottom:12px; color:#10403B;\">CAPAIAN PEMBELAJARAN (CP), ALUR TUJUAN PEMBELAJARAN (ATP) &amp; ALOKASI WAKTU</h2>\n\n"
-                            . "2. IDENTITAS DOKUMEN (TABEL 3 KOLOM TANPA BORDER DENGAN JARAK LEGA):\n"
-                            . "   <table style=\"width:100%; table-layout:fixed; border-collapse:collapse; font-family:Arial,sans-serif; font-size:10pt; margin-top:10px; margin-bottom:20px; border:none;\">\n"
+                            . "2. IDENTITAS DOKUMEN (TABEL 3 KOLOM TANPA BORDER DENGAN JARAK LEGA, FONT 11pt):\n"
+                            . "   <table style=\"width:100%; table-layout:fixed; border-collapse:collapse; font-family:Arial,sans-serif; font-size:11pt; margin-top:10px; margin-bottom:20px; border:none;\">\n"
                             . "       <tr><td style=\"width:21%; padding:4px 0;\">Satuan Pendidikan</td><td style=\"width:2%; text-align:right; padding:4px 4px 4px 0;\">:</td><td style=\"width:77%; padding:4px 0 4px 6px; font-weight:600;\">{$item->nama_lembaga}</td></tr>\n"
                             . "       <tr><td style=\"width:21%; padding:4px 0;\">Mata Pelajaran</td><td style=\"width:2%; text-align:right; padding:4px 4px 4px 0;\">:</td><td style=\"width:77%; padding:4px 0 4px 6px; font-weight:600;\">{$subject}</td></tr>\n"
                             . "       <tr><td style=\"width:21%; padding:4px 0;\">Fase / Kelas</td><td style=\"width:2%; text-align:right; padding:4px 4px 4px 0;\">:</td><td style=\"width:77%; padding:4px 0 4px 6px;\">{$fase} / Kelas {$class_level}</td></tr>\n"
@@ -2877,45 +3079,252 @@ class Guru extends MY_Controller
                             . "       <tr><td style=\"width:21%; padding:4px 0;\">Guru Mata Pelajaran</td><td style=\"width:2%; text-align:right; padding:4px 4px 4px 0;\">:</td><td style=\"width:77%; padding:4px 0 4px 6px; font-weight:600;\">{$nama_guru} ({$id_guru})</td></tr>\n"
                             . "       <tr><td style=\"width:21%; padding:4px 0;\">Kepala Sekolah</td><td style=\"width:2%; text-align:right; padding:4px 4px 4px 0;\">:</td><td style=\"width:77%; padding:4px 0 4px 6px; font-weight:600;\">{$nama_kepsek} ({$id_kepsek})</td></tr>\n"
                             . "   </table>\n\n"
-                            . "3. BAGIAN A s.d. F (SEMUA JUDUL HEADER RATA KIRI DAN BERJARAK ANTAR POIN, SELURUH PARAGRAF/POIN/ISI DESKRIPTIF TABEL RATA KIRI-KANAN / text-align:justify):\n"
+                            . "3. BAGIAN A s.d. F (SEMUA JUDUL HEADER RATA KIRI DAN BERJARAK ANTAR POIN; SELURUH KONTEN BERUKURAN FONT 11pt KECUALI JUDUL DAN RATA KIRI-KANAN / text-align:justify):\n"
                             . "   - <h3 style=\"text-align:left; margin-top:18px; margin-bottom:8px;\">A. Rasional dan Konteks Mata Pelajaran</h3>\n"
-                            . "     Isi paragraf penjelasan (<p style=\"text-align:justify;\">...</p>).\n\n"
+                            . "     Isi paragraf penjelasan (<p style=\"text-align:justify; font-size:11pt;\">...</p>).\n\n"
                             . "   - <h3 style=\"text-align:left; margin-top:18px; margin-bottom:8px;\">B. Capaian Pembelajaran Fase dan Elemen Terkait</h3>\n"
-                            . "     Buat tabel 2 kolom dengan lebar tepat: Elemen (width:24%), Deskripsi Capaian Pembelajaran (width:76%), isi deskripsi rata kiri-kanan (text-align:justify).\n\n"
+                            . "     Buat tabel 2 kolom (font-size:11pt) dengan lebar tepat: Elemen (width:24%), Deskripsi Capaian Pembelajaran (width:76%), isi deskripsi rata kiri-kanan (text-align:justify).\n\n"
                             . "   - <h3 style=\"text-align:left; margin-top:18px; margin-bottom:8px;\">C. Tujuan Pembelajaran</h3>\n"
-                            . "     Buat tabel 5 kolom dengan lebar tepat: No (width:4%; text-align:center), Elemen (width:15%), Capaian Pembelajaran (width:23%), Lingkup Materi (width:22%), Rumusan Tujuan Pembelajaran (width:36%), isi deskriptif rata kiri-kanan (text-align:justify).\n\n"
+                            . "     Buat tabel 5 kolom (font-size:11pt) dengan lebar tepat: No (width:4%; text-align:center), Elemen (width:15%), Capaian Pembelajaran (width:23%), Lingkup Materi (width:22%), Rumusan Tujuan Pembelajaran (width:36%), isi deskriptif rata kiri-kanan (text-align:justify).\n\n"
                             . "   - <h3 style=\"text-align:left; margin-top:18px; margin-bottom:8px;\">D. Alur Tujuan Pembelajaran (ATP)</h3>\n"
-                            . "     Buat tabel 7 kolom dengan lebar tepat: No (width:4%; text-align:center), Elemen (width:12%), Tujuan Pembelajaran (width:22%), Materi (width:16%), Kegiatan Pembelajaran (width:22%), Asesmen (width:16%), Alokasi Waktu (JP) (width:8%; text-align:center), isi deskriptif rata kiri-kanan (text-align:justify).\n\n"
+                            . "     Buat tabel 7 kolom (font-size:11pt) dengan lebar tepat: No (width:4%; text-align:center), Elemen (width:12%), Tujuan Pembelajaran (width:22%), Materi (width:16%), Kegiatan Pembelajaran (width:22%), Asesmen (width:16%), Alokasi Waktu (JP) (width:8%; text-align:center), isi deskriptif rata kiri-kanan (text-align:justify).\n\n"
                             . "   - <h3 style=\"text-align:left; margin-top:18px; margin-bottom:8px;\">E. Distribusi Alokasi Waktu</h3>\n"
-                            . "     Buat DUA tabel terpisah untuk Semester Ganjil dan Semester Genap, masing-masing 4 kolom: No (width:4%; text-align:center), Elemen / Bab / Materi Pokok (width:38%), Lingkup Bahasan / Tujuan Pembelajaran (width:50%), Alokasi Waktu (JP) (width:8%; text-align:center), lengkap dengan baris Total JP per semester dan Total JP 1 Tahun.\n\n"
+                            . "     Buat DUA tabel terpisah (font-size:11pt) untuk Semester Ganjil dan Semester Genap, masing-masing 4 kolom: No (width:4%; text-align:center), Elemen / Bab / Materi Pokok (width:39%), Lingkup Bahasan / Tujuan Pembelajaran (width:51%), Alokasi Waktu (JP) (width:6%; text-align:center), lengkap dengan baris Total JP per semester dan Total JP 1 Tahun.\n\n"
                             . "   - <h3 style=\"text-align:left; margin-top:18px; margin-bottom:8px;\">F. Profil Pelajar Pancasila, Glosarium, dan Sumber Pembelajaran</h3>\n"
-                            . "     WAJIB gunakan daftar bernomor (<ol><li>...</li></ol>) — DILARANG pakai bullet (<ul>) — untuk sub-bagian 1. Profil Pelajar Pancasila, 2. Glosarium, dan 3. Sumber Pembelajaran. Semua item rata kiri-kanan (text-align:justify).\n\n"
+                            . "     Sajikan rapi dengan sub-judul <h4> untuk masing-masing sub-bagian (1. Profil Pelajar Pancasila, 2. Glosarium, 3. Sumber Pembelajaran), lalu WAJIB gunakan daftar bernomor (<ol><li>...</li></ol>) — DILARANG pakai bullet (<ul>). Bila ada rincian sub-poin di dalam item, gunakan sub-daftar bernomor (<ol><li>...</li></ol>). Semua item font 11pt dan rata kiri-kanan (text-align:justify).\n\n"
+                            . "4. LEMBAR PENGESAHAN (TANDA TANGAN — FONT 11pt, JABATAN SINGKAT):\n"
+                            . "   <table style=\"width:100%; table-layout:fixed; border-collapse:collapse; font-family:Arial,sans-serif; font-size:11pt; margin-top:30px; border:none;\">\n"
+                            . "       <tr>\n"
+                            . "           <td style=\"width:62%; text-align:left; vertical-align:top; border:none; padding-right:15px;\">Mengetahui,</td>\n"
+                            . "           <td style=\"width:38%; text-align:left; vertical-align:top; border:none; padding-left:15px;\">{$kabupaten_clean}, ............ {$tahun_angkatan}</td>\n"
+                            . "       </tr>\n"
+                            . "       <tr>\n"
+                            . "           <td style=\"width:62%; text-align:left; vertical-align:top; border:none; padding-right:15px;\">Kepala Sekolah</td>\n"
+                            . "           <td style=\"width:38%; text-align:left; vertical-align:top; border:none; padding-left:15px;\">Guru Mata Pelajaran</td>\n"
+                            . "       </tr>\n"
+                            . "       <tr>\n"
+                            . "           <td style=\"width:62%; height:60px; border:none;\">&nbsp;</td>\n"
+                            . "           <td style=\"width:38%; height:60px; border:none;\">&nbsp;</td>\n"
+                            . "       </tr>\n"
+                            . "       <tr>\n"
+                            . "           <td style=\"width:62%; text-align:left; vertical-align:top; border:none; padding-right:15px;\"><strong><u>{$nama_kepsek}</u></strong></td>\n"
+                            . "           <td style=\"width:38%; text-align:left; vertical-align:top; border:none; padding-left:15px;\"><strong><u>{$nama_guru}</u></strong></td>\n"
+                            . "       </tr>\n"
+                            . "       <tr>\n"
+                            . "           <td style=\"width:62%; text-align:left; vertical-align:top; border:none; padding-right:15px;\">{$id_kepsek}</td>\n"
+                            . "           <td style=\"width:38%; text-align:left; vertical-align:top; border:none; padding-left:15px;\">{$id_guru}</td>\n"
+                            . "       </tr>\n"
+                            . "   </table>\n\n"
                             . "ATURAN WAJIB:\n"
                             . "- Gunakan kata 'murid' sebagai pengganti 'peserta didik'.\n"
                             . "- Selaraskan alokasi waktu JP dengan dokumen Prota jika tersedia.\n"
                             . "- Jangan mengembalikan teks kosong. Kirimkan HTML mentah langsung tanpa pembungkus markdown ```html.";
-                } elseif ($field === 'file_promes') {
-                    $word_layout = "landscape";
-                    $cp_instruction = "\nKHUSUS UNTUK PROGRAM SEMESTER (PROMES), buat dokumen format landscape yang memuat matriks distribusi mingguan:"
-                                    . "\n1. Judul: PROGRAM SEMESTER (PROMES) KURIKULUM MERDEKA"
-                                    . "\n2. Identitas: Satuan Pendidikan, Mata Pelajaran, Kelas, Semester ({$semester}), Tahun Pelajaran ({$item->tahun_pelajaran})"
-                                    . "\n3. Tabel Matriks Program Semester: Kolom No, Elemen/Bab Pokok Bahasan, Tujuan Pembelajaran, Alokasi Waktu (JP), dan kolom-kolom distribusi minggu efektif untuk 6 bulan semester ini (misal Juli-Desember atau Januari-Juni) dengan penanda JP di minggu efektif serta arsiran untuk PTS/PAS/Libur Semester"
-                                    . "\n4. Total JP Semester\n";
-                } elseif ($field === 'file_remedial') {
-                    $cp_instruction = "\nKHUSUS UNTUK PROGRAM EVALUASI, REMEDIAL & PENGAYAAN, pastikan dokumen memuat:"
-                                    . "\nA. Latar Belakang & Pendekatan Tindak Lanjut Asesmen"
-                                    . "\nB. Format Program Remedial (Tabel: No, Nama Murid, Indikator/TP Belum Tuntas, Bentuk Bimbingan Remedial, Nomor Soal/Tugas Remedial, Nilai Sebelum, Nilai Sesudah, Keterangan Tuntas)"
-                                    . "\nC. Format Program Pengayaan (Tabel: No, Nama Murid, Indikator/TP yang Dilampaui, Bentuk Pengayaan/Penugasan Mandiri/Proyek, Hasil Evaluasi)"
-                                    . "\nD. Analisis Hasil dan Catatan Guru Pembimbing\n";
-                } elseif ($field === 'file_kktp') {
-                    $cp_instruction = "\nKHUSUS UNTUK KRITERIA KETERCAPAIAN TUJUAN PEMBELAJARAN (KKTP), pastikan dokumen memuat struktur dan urutan judul persis seperti berikut (jangan ada yang terlewat):"
-                                    . "\nA. Pendekatan Penentuan Ketercapaian Tujuan Pembelajaran"
-                                    . "\nB. Kriteria dan Interval Nilai Ketercapaian (Belum Berkembang 0-60%, Layak 61-75%, Cakap 76-85%, Mahir 86-100%)"
-                                    . "\nC. Tabel Kriteria Ketercapaian Tujuan Pembelajaran (harus memuat tabel yang berisi kolom: No, Tujuan Pembelajaran (TP), Indikator Ketercapaian, Kategori Ketercapaian (Interval), dan Tindak Lanjut Remedial/Pengayaan)"
-                                    . "\nD. Tindak Lanjut Hasil Asesmen Pembelajaran\n";
+                } elseif (in_array($field, ['file_promes', 'file_kktp', 'file_remedial'], true)) {
+                    // Format Nama Guru & Identitas resmi
+                    $guru_gd = (!empty($item->gelar_depan) && $item->gelar_depan !== '0') ? trim($item->gelar_depan) . ' ' : '';
+                    $guru_gb = (!empty($item->gelar_belakang) && $item->gelar_belakang !== '0') ? ', ' . trim($item->gelar_belakang) : '';
+                    $nama_guru = $guru_gd . (!empty($item->nama_ptk) ? $item->nama_ptk : 'Guru Pengampu') . $guru_gb;
+
+                    $id_guru = '';
+                    if (!empty($item->niy) && $item->niy !== '0') {
+                        $id_guru = 'NIY. ' . $item->niy;
+                    } elseif (!empty($item->nuptk) && $item->nuptk !== '0') {
+                        $id_guru = 'NUPTK. ' . $item->nuptk;
+                    } elseif (!empty($item->nip) && $item->nip !== '0') {
+                        $id_guru = 'NIP. ' . $item->nip;
+                    } else {
+                        $id_guru = 'NIY/NIP. -';
+                    }
+
+                    // Format Nama Kepala Sekolah & Identitas
+                    $ks_gd = (!empty($item->kepsek_gelar_depan) && $item->kepsek_gelar_depan !== '0') ? trim($item->kepsek_gelar_depan) . ' ' : '';
+                    $ks_gb = (!empty($item->kepsek_gelar_belakang) && $item->kepsek_gelar_belakang !== '0') ? ', ' . trim($item->kepsek_gelar_belakang) : '';
+                    $nama_kepsek = $ks_gd . (!empty($item->nama_kepsek) ? $item->nama_kepsek : 'Kepala Sekolah') . $ks_gb;
+
+                    $id_kepsek = '';
+                    if (!empty($item->kepsek_niy) && $item->kepsek_niy !== '0') {
+                        $id_kepsek = 'NIY. ' . $item->kepsek_niy;
+                    } elseif (!empty($item->kepsek_nuptk) && $item->kepsek_nuptk !== '0') {
+                        $id_kepsek = 'NUPTK. ' . $item->kepsek_nuptk;
+                    } elseif (!empty($item->kepsek_nip) && $item->kepsek_nip !== '0') {
+                        $id_kepsek = 'NIP. ' . $item->kepsek_nip;
+                    } else {
+                        $id_kepsek = 'NIY/NIP. -';
+                    }
+
+                    $fase = $this->perangkat_model->getFaseKurikulumMerdeka($item);
+                    $kabupaten_clean = !empty($item->kabupaten) ? ucwords(strtolower(trim(str_replace(['KAB.', 'KABUPATEN', 'KOTA'], '', $item->kabupaten)))) : 'Tasikmalaya';
+                    $is_genap = (stripos((string)$semester, 'genap') !== false);
+                    $semester_label = $is_genap ? 'Genap' : 'Ganjil';
+                    $semester_upper = strtoupper($semester_label);
+                    $ta_parts = explode('/', (string)$item->tahun_pelajaran);
+                    $tahun_awal = !empty($ta_parts[0]) ? trim($ta_parts[0]) : date('Y');
+                    $tahun_akhir = !empty($ta_parts[1]) ? trim($ta_parts[1]) : (string)((int)$tahun_awal + 1);
+                    $tahun_semester = $is_genap ? $tahun_akhir : $tahun_awal;
+                    $bulan_semester = $is_genap ? 'Januari, Februari, Maret, April, Mei, Juni' : 'Juli, Agustus, September, Oktober, November, Desember';
+
+                    $cp_rows = $this->perangkat_model->getCpListByTingkatMapel(
+                        $item->id_tingkat_sekolah,
+                        $item->id_mapel,
+                        $item->nama_mapel
+                    );
+                    $cp_context = "\nACUAN CP RESMI DOKUMEN INI (WAJIB DIPAKAI, DILARANG MENGARANG CP):\n";
+                    if (!empty($cp_rows)) {
+                        foreach ($cp_rows as $cp_row) {
+                            $cp_element = trim((string)($cp_row->nama_elemen ?? $cp_row->elemen ?? ''));
+                            $cp_text = trim((string)($cp_row->deskripsi_cp ?? $cp_row->capaian_pembelajaran ?? ''));
+                            $cp_context .= '- Elemen: ' . $cp_element . ' | CP: ' . $cp_text . "\n";
+                        }
+                    } else {
+                        $cp_context .= '- Gunakan Capaian Pembelajaran resmi Kurikulum Merdeka terbaru untuk mata pelajaran dan fase terkait.\n';
+                    }
+
+                    $id_w1 = ($field === 'file_promes') ? '17%' : '21%';
+                    $id_w2 = ($field === 'file_promes') ? '1.5%' : '2%';
+                    $id_w3 = ($field === 'file_promes') ? '81.5%' : '77%';
+
+                    $identitas_sem_html = "   <table style=\"width:100%; table-layout:fixed; border-collapse:collapse; font-family:Arial,sans-serif; font-size:11pt; margin-top:10px; margin-bottom:20px; border:none;\">\n"
+                                        . "       <tr><td style=\"width:{$id_w1}; padding:4px 0;\">Satuan Pendidikan</td><td style=\"width:{$id_w2}; text-align:right; padding:4px 4px 4px 0;\">:</td><td style=\"width:{$id_w3}; padding:4px 0 4px 6px; font-weight:600;\">{$item->nama_lembaga}</td></tr>\n"
+                                        . "       <tr><td style=\"width:{$id_w1}; padding:4px 0;\">Mata Pelajaran</td><td style=\"width:{$id_w2}; text-align:right; padding:4px 4px 4px 0;\">:</td><td style=\"width:{$id_w3}; padding:4px 0 4px 6px; font-weight:600;\">{$subject}</td></tr>\n"
+                                        . "       <tr><td style=\"width:{$id_w1}; padding:4px 0;\">Fase / Kelas</td><td style=\"width:{$id_w2}; text-align:right; padding:4px 4px 4px 0;\">:</td><td style=\"width:{$id_w3}; padding:4px 0 4px 6px;\">{$fase} / Kelas {$class_level}</td></tr>\n"
+                                        . "       <tr><td style=\"width:{$id_w1}; padding:4px 0;\">Semester</td><td style=\"width:{$id_w2}; text-align:right; padding:4px 4px 4px 0;\">:</td><td style=\"width:{$id_w3}; padding:4px 0 4px 6px; font-weight:600;\">{$semester_label}</td></tr>\n"
+                                        . "       <tr><td style=\"width:{$id_w1}; padding:4px 0;\">Tahun Pelajaran</td><td style=\"width:{$id_w2}; text-align:right; padding:4px 4px 4px 0;\">:</td><td style=\"width:{$id_w3}; padding:4px 0 4px 6px;\">{$item->tahun_pelajaran}</td></tr>\n"
+                                        . "       <tr><td style=\"width:{$id_w1}; padding:4px 0;\">Kurikulum</td><td style=\"width:{$id_w2}; text-align:right; padding:4px 4px 4px 0;\">:</td><td style=\"width:{$id_w3}; padding:4px 0 4px 6px;\">{$kurikulum}</td></tr>\n"
+                                        . "       <tr><td style=\"width:{$id_w1}; padding:4px 0;\">Guru Mata Pelajaran</td><td style=\"width:{$id_w2}; text-align:right; padding:4px 4px 4px 0;\">:</td><td style=\"width:{$id_w3}; padding:4px 0 4px 6px; font-weight:600;\">{$nama_guru} ({$id_guru})</td></tr>\n"
+                                        . "       <tr><td style=\"width:{$id_w1}; padding:4px 0;\">Kepala Sekolah</td><td style=\"width:{$id_w2}; text-align:right; padding:4px 4px 4px 0;\">:</td><td style=\"width:{$id_w3}; padding:4px 0 4px 6px; font-weight:600;\">{$nama_kepsek} ({$id_kepsek})</td></tr>\n"
+                                        . "   </table>\n\n";
+
+                    $ttd_w1 = ($field === 'file_promes') ? '65%' : '62%';
+                    $ttd_w2 = ($field === 'file_promes') ? '35%' : '38%';
+                    $ttd_sem_html = "   <table style=\"width:100%; table-layout:fixed; border-collapse:collapse; font-family:Arial,sans-serif; font-size:11pt; margin-top:30px; border:none;\">\n"
+                                  . "       <tr>\n"
+                                  . "           <td style=\"width:{$ttd_w1}; text-align:left; vertical-align:top; border:none; padding-right:15px;\">Mengetahui,</td>\n"
+                                  . "           <td style=\"width:{$ttd_w2}; text-align:left; vertical-align:top; border:none; padding-left:15px;\">{$kabupaten_clean}, ............ {$tahun_semester}</td>\n"
+                                  . "       </tr>\n"
+                                  . "       <tr>\n"
+                                  . "           <td style=\"width:{$ttd_w1}; text-align:left; vertical-align:top; border:none; padding-right:15px;\">Kepala Sekolah</td>\n"
+                                  . "           <td style=\"width:{$ttd_w2}; text-align:left; vertical-align:top; border:none; padding-left:15px;\">Guru Mata Pelajaran</td>\n"
+                                  . "       </tr>\n"
+                                  . "       <tr>\n"
+                                  . "           <td style=\"width:{$ttd_w1}; height:60px; border:none;\">&nbsp;</td>\n"
+                                  . "           <td style=\"width:{$ttd_w2}; height:60px; border:none;\">&nbsp;</td>\n"
+                                  . "       </tr>\n"
+                                  . "       <tr>\n"
+                                  . "           <td style=\"width:{$ttd_w1}; text-align:left; vertical-align:top; border:none; padding-right:15px;\"><strong><u>{$nama_kepsek}</u></strong></td>\n"
+                                  . "           <td style=\"width:{$ttd_w2}; text-align:left; vertical-align:top; border:none; padding-left:15px;\"><strong><u>{$nama_guru}</u></strong></td>\n"
+                                  . "       </tr>\n"
+                                  . "       <tr>\n"
+                                  . "           <td style=\"width:{$ttd_w1}; text-align:left; vertical-align:top; border:none; padding-right:15px;\">{$id_kepsek}</td>\n"
+                                  . "           <td style=\"width:{$ttd_w2}; text-align:left; vertical-align:top; border:none; padding-left:15px;\">{$id_guru}</td>\n"
+                                  . "       </tr>\n"
+                                  . "   </table>\n\n";
+
+                    if ($field === 'file_promes') {
+                        $word_layout = 'landscape';
+                        $prompt = "Anda adalah pakar kurikulum dan pendidik di Indonesia. Susunlah dokumen resmi 'PROGRAM SEMESTER (PROMES)' {$kurikulum} format HTML lengkap KHUSUS UNTUK SEMESTER {$semester_upper}.\n\n"
+                                . "DATA RESMI PEMBELAJARAN:\n"
+                                . "- Satuan Pendidikan: {$item->nama_lembaga}\n"
+                                . "- Mata Pelajaran: {$subject}\n"
+                                . "- Fase / Kelas: {$fase} / Kelas {$class_level}\n"
+                                . "- Semester: {$semester_label} ({$bulan_semester})\n"
+                                . "- Tahun Pelajaran: {$item->tahun_pelajaran}\n"
+                                . "- Kurikulum: {$kurikulum}\n"
+                                . "- Guru Mata Pelajaran: {$nama_guru} ({$id_guru})\n"
+                                . "- Kepala Sekolah: {$nama_kepsek} ({$id_kepsek})\n"
+                                . $prev_file_context
+                                . $cp_context
+                                . "\nSTRUKTUR DAN FORMAT HTML WAJIB (IKUTI SECARA PERSIS):\n"
+                                . "1. JUDUL HEADER (RATA KIRI):\n"
+                                . "   <h2 style=\"text-align:left; font-family:Arial,sans-serif; font-size:14pt; font-weight:bold; margin-bottom:12px; color:#10403B;\">PROGRAM SEMESTER (PROMES) &mdash; SEMESTER {$semester_upper}</h2>\n\n"
+                                . "2. IDENTITAS DOKUMEN (TABEL 3 KOLOM TANPA BORDER DENGAN JARAK LEGA, FONT 11pt):\n"
+                                . $identitas_sem_html
+                                . "3. BAGIAN A &amp; B (JUDUL HEADER RATA KIRI, KONTEN TEKS FONT 11pt DAN RATA KIRI-KANAN):\n"
+                                . "   - <h3 style=\"text-align:left; margin-top:18px; margin-bottom:8px;\">A. Matriks Distribusi Alokasi Waktu Semester {$semester_label}</h3>\n"
+                                . "     Buat tabel matriks distribusi mingguan dengan tepat 28 kolom:\n"
+                                . "     * Baris 1 <thead>: No (rowspan=\"2\"), Elemen / Bab Materi Pokok (rowspan=\"2\"), Tujuan Pembelajaran (TP) (rowspan=\"2\"), JP (rowspan=\"2\"), diikuti 6 sel nama bulan ({$bulan_semester}) yang masing-masing memakai colspan=\"4\".\n"
+                                . "     * Baris 2 <thead>: 24 sel nomor minggu (1, 2, 3, 4 untuk masing-masing ke-6 bulan).\n"
+                                . "     * Isi <tbody>: seluruh Tujuan Pembelajaran khusus Semester {$semester_label} yang selaras dengan dokumen CP/ATP & PROTA sebelumnya, beri angka jumlah JP pada sel minggu efektif pelaksanaan, dan beri arsiran warna latar inline style untuk jadwal evaluasi/libur: background-color:#FFF3CD (tulisan ATS) untuk Asesmen Tengah Semester, background-color:#F8D7DA (tulisan ASAS) untuk Asesmen Sumatif Akhir Semester, dan background-color:#E2E3E5 (tulisan L) untuk Libur/Cadangan Semester.\n"
+                                . "     * Baris terakhir <tbody>: baris rekap 'Total JP Semester {$semester_label}' dengan jumlah total JP yang tepat.\n\n"
+                                . "   - <h3 style=\"text-align:left; margin-top:18px; margin-bottom:8px;\">B. Keterangan dan Rekapitulasi Minggu Efektif</h3>\n"
+                                . "     Gunakan sub-judul <h4> bila perlu dan WAJIB daftar bernomor (<ol><li>...</li></ol>) — DILARANG pakai bullet (<ul>) — berisi rincian jumlah minggu per bulan, minggu tidak efektif (ATS, ASAS, libur), minggu efektif belajar, dan total JP Semester {$semester_label}. Semua item font 11pt rata kiri-kanan (text-align:justify).\n\n"
+                                . "4. LEMBAR PENGESAHAN (TANDA TANGAN — FONT 11pt, JABATAN SINGKAT):\n"
+                                . $ttd_sem_html
+                                . "ATURAN WAJIB:\n"
+                                . "- Gunakan kata 'murid' sebagai pengganti 'peserta didik'.\n"
+                                . "- Pastikan hanya memuat materi dan bulan untuk Semester {$semester_label} ({$bulan_semester}).\n"
+                                . "- Jangan mengembalikan teks kosong. Kirimkan HTML mentah langsung tanpa pembungkus markdown ```html.";
+                    } elseif ($field === 'file_kktp') {
+                        $word_layout = 'portrait';
+                        $prompt = "Anda adalah pakar kurikulum dan asesmen di Indonesia. Susunlah dokumen resmi 'KRITERIA KETERCAPAIAN TUJUAN PEMBELAJARAN (KKTP)' {$kurikulum} format HTML lengkap KHUSUS UNTUK SEMESTER {$semester_upper}.\n\n"
+                                . "DATA RESMI PEMBELAJARAN:\n"
+                                . "- Satuan Pendidikan: {$item->nama_lembaga}\n"
+                                . "- Mata Pelajaran: {$subject}\n"
+                                . "- Fase / Kelas: {$fase} / Kelas {$class_level}\n"
+                                . "- Semester: {$semester_label}\n"
+                                . "- Tahun Pelajaran: {$item->tahun_pelajaran}\n"
+                                . "- Kurikulum: {$kurikulum}\n"
+                                . "- Guru Mata Pelajaran: {$nama_guru} ({$id_guru})\n"
+                                . "- Kepala Sekolah: {$nama_kepsek} ({$id_kepsek})\n"
+                                . $prev_file_context
+                                . $cp_context
+                                . "\nSTRUKTUR DAN FORMAT HTML WAJIB (IKUTI SECARA PERSIS):\n"
+                                . "1. JUDUL HEADER (RATA KIRI):\n"
+                                . "   <h2 style=\"text-align:left; font-family:Arial,sans-serif; font-size:14pt; font-weight:bold; margin-bottom:12px; color:#10403B;\">KRITERIA KETERCAPAIAN TUJUAN PEMBELAJARAN (KKTP) &mdash; SEMESTER {$semester_upper}</h2>\n\n"
+                                . "2. IDENTITAS DOKUMEN (TABEL 3 KOLOM TANPA BORDER DENGAN JARAK LEGA, FONT 11pt):\n"
+                                . $identitas_sem_html
+                                . "3. BAGIAN A s.d. D (SEMUA JUDUL HEADER RATA KIRI DAN BERJARAK; SELURUH KONTEN FONT 11pt DAN RATA KIRI-KANAN / text-align:justify):\n"
+                                . "   - <h3 style=\"text-align:left; margin-top:18px; margin-bottom:8px;\">A. Pendekatan Penentuan Ketercapaian Tujuan Pembelajaran</h3>\n"
+                                . "     Isi paragraf penjelasan pendekatan KKTP (<p style=\"text-align:justify; font-size:11pt;\">...</p>) serta poin bernomor (<ol><li>...</li></ol>) bila ada rincian pendekatan (deskripsi kriteria, rubrik, atau interval nilai).\n\n"
+                                . "   - <h3 style=\"text-align:left; margin-top:18px; margin-bottom:8px;\">B. Kriteria dan Interval Nilai Ketercapaian</h3>\n"
+                                . "     Buat tabel 4 kolom (font-size:11pt) dengan lebar tepat: No (width:5%; text-align:center), Interval Nilai (width:17%; text-align:center), Kategori (width:20%; text-align:center), Deskripsi &amp; Tindak Lanjut (width:58%; text-align:justify) yang memuat rentang Belum Berkembang (0-60%), Layak (61-75%), Cakap (76-85%), dan Mahir (86-100%).\n\n"
+                                . "   - <h3 style=\"text-align:left; margin-top:18px; margin-bottom:8px;\">C. Tabel Kriteria Ketercapaian Tujuan Pembelajaran (KKTP)</h3>\n"
+                                . "     Buat tabel 5 kolom (font-size:11pt) khusus materi Semester {$semester_label} dengan kolom: No (width:4%; text-align:center), Tujuan Pembelajaran (TP) (width:26%), Indikator Ketercapaian (width:30%), Kategori Ketercapaian (Interval) (width:16%), dan Tindak Lanjut Remedial / Pengayaan (width:24%), isi deskriptif rata kiri-kanan (text-align:justify).\n\n"
+                                . "   - <h3 style=\"text-align:left; margin-top:18px; margin-bottom:8px;\">D. Tindak Lanjut Hasil Asesmen Pembelajaran</h3>\n"
+                                . "     Sajikan rapi dengan sub-judul <h4> bila diperlukan dan WAJIB daftar bernomor (<ol><li>...</li></ol>) — DILARANG pakai bullet (<ul>) — untuk mekanisme tindak lanjut hasil asesmen formatif dan sumatif. Semua item font 11pt rata kiri-kanan (text-align:justify).\n\n"
+                                . "4. LEMBAR PENGESAHAN (TANDA TANGAN — FONT 11pt, JABATAN SINGKAT):\n"
+                                . $ttd_sem_html
+                                . "ATURAN WAJIB:\n"
+                                . "- Gunakan kata 'murid' sebagai pengganti 'peserta didik'.\n"
+                                . "- Selaraskan daftar TP dan indikator dengan Promes/CP-ATP Semester {$semester_label}.\n"
+                                . "- Jangan mengembalikan teks kosong. Kirimkan HTML mentah langsung tanpa pembungkus markdown ```html.";
+                    } else {
+                        $word_layout = 'portrait';
+                        $prompt = "Anda adalah pakar asesmen dan bimbingan pembelajaran di Indonesia. Susunlah dokumen resmi 'PROGRAM EVALUASI, REMEDIAL & PENGAYAAN' {$kurikulum} format HTML lengkap KHUSUS UNTUK SEMESTER {$semester_upper}.\n\n"
+                                . "DATA RESMI PEMBELAJARAN:\n"
+                                . "- Satuan Pendidikan: {$item->nama_lembaga}\n"
+                                . "- Mata Pelajaran: {$subject}\n"
+                                . "- Fase / Kelas: {$fase} / Kelas {$class_level}\n"
+                                . "- Semester: {$semester_label}\n"
+                                . "- Tahun Pelajaran: {$item->tahun_pelajaran}\n"
+                                . "- Kurikulum: {$kurikulum}\n"
+                                . "- Guru Mata Pelajaran: {$nama_guru} ({$id_guru})\n"
+                                . "- Kepala Sekolah: {$nama_kepsek} ({$id_kepsek})\n"
+                                . $prev_file_context
+                                . $cp_context
+                                . "\nSTRUKTUR DAN FORMAT HTML WAJIB (IKUTI SECARA PERSIS):\n"
+                                . "1. JUDUL HEADER (RATA KIRI):\n"
+                                . "   <h2 style=\"text-align:left; font-family:Arial,sans-serif; font-size:14pt; font-weight:bold; margin-bottom:12px; color:#10403B;\">PROGRAM EVALUASI, REMEDIAL &amp; PENGAYAAN &mdash; SEMESTER {$semester_upper}</h2>\n\n"
+                                . "2. IDENTITAS DOKUMEN (TABEL 3 KOLOM TANPA BORDER DENGAN JARAK LEGA, FONT 11pt):\n"
+                                . $identitas_sem_html
+                                . "3. BAGIAN A s.d. D (SEMUA JUDUL HEADER RATA KIRI DAN BERJARAK; SELURUH KONTEN FONT 11pt DAN RATA KIRI-KANAN / text-align:justify):\n"
+                                . "   - <h3 style=\"text-align:left; margin-top:18px; margin-bottom:8px;\">A. Latar Belakang dan Pendekatan Tindak Lanjut Asesmen</h3>\n"
+                                . "     Isi paragraf landasan pelaksanaan remedial dan pengayaan (<p style=\"text-align:justify; font-size:11pt;\">...</p>) dan poin bernomor (<ol><li>...</li></ol>) prinsip tindak lanjut asesmen.\n\n"
+                                . "   - <h3 style=\"text-align:left; margin-top:18px; margin-bottom:8px;\">B. Format Program Remedial</h3>\n"
+                                . "     Buat tabel 8 kolom (font-size:11pt): No, Nama Murid, Indikator / TP Belum Tuntas, Bentuk Bimbingan Remedial, Nomor Soal / Tugas Remedial, Nilai Sebelum, Nilai Sesudah, Keterangan Tuntas. Sajikan minimal 5 baris contoh implementasi realistis sesuai TP/materi Semester {$semester_label} dengan isi deskriptif rata kiri-kanan.\n\n"
+                                . "   - <h3 style=\"text-align:left; margin-top:18px; margin-bottom:8px;\">C. Format Program Pengayaan</h3>\n"
+                                . "     Buat tabel 5 kolom (font-size:11pt): No, Nama Murid, Indikator / TP yang Dilampaui, Bentuk Pengayaan / Proyek Mandiri, Hasil Evaluasi. Sajikan minimal 5 baris contoh implementasi realistis sesuai TP/materi Semester {$semester_label} dengan isi deskriptif rata kiri-kanan.\n\n"
+                                . "   - <h3 style=\"text-align:left; margin-top:18px; margin-bottom:8px;\">D. Analisis Hasil dan Catatan Guru Pembimbing</h3>\n"
+                                . "     Sajikan rapi dengan sub-judul <h4> bila diperlukan dan WAJIB daftar bernomor (<ol><li>...</li></ol>) — DILARANG pakai bullet (<ul>) — berisi analisis ketercapaian klasikal, efektivitas bimbingan, dan rekomendasi pembelajaran berikutnya. Semua item font 11pt rata kiri-kanan (text-align:justify).\n\n"
+                                . "4. LEMBAR PENGESAHAN (TANDA TANGAN — FONT 11pt, JABATAN SINGKAT):\n"
+                                . $ttd_sem_html
+                                . "ATURAN WAJIB:\n"
+                                . "- Gunakan kata 'murid' sebagai pengganti 'peserta didik'.\n"
+                                . "- Selaraskan indikator dan TP dengan dokumen Semester {$semester_label} sebelumnya.\n"
+                                . "- Jangan mengembalikan teks kosong. Kirimkan HTML mentah langsung tanpa pembungkus markdown ```html.";
+                    }
                 }
 
-                if ($field !== 'file_prota' && $field !== 'file_cp_atp') {
+                if (!in_array($field, ['file_prota', 'file_cp_atp', 'file_promes', 'file_kktp', 'file_remedial'], true)) {
                     $prompt = "Anda adalah pakar kurikulum dan pendidik di Indonesia. "
                             . "Buatlah draft dokumen resmi '{$field_info['name']}' yang mendalam dan komprehensif untuk mata pelajaran '{$subject}', "
                             . "tingkat kelas '{$class_level}', semester '{$semester}', dengan acuan '{$kurikulum}'."
@@ -2944,7 +3353,7 @@ class Guru extends MY_Controller
         if (!$ai_res['success']) {
             $this->session->set_flashdata('alert-type', 'danger');
             $this->session->set_flashdata('alert', 'Gagal memproses Google AI (Gemini): ' . $ai_res['error']);
-            redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel);
+            redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . $tab_query);
             return;
         }
 
@@ -2957,21 +3366,34 @@ class Guru extends MY_Controller
         if (empty($html_content)) {
             $this->session->set_flashdata('alert-type', 'danger');
             $this->session->set_flashdata('alert', 'AI mengembalikan konten kosong.');
-            redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel);
+            redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . $tab_query);
             return;
+        }
+
+        if ($is_soal) {
+            $html_content = $this->perangkat_model->prependSoalHeaderHtml($html_content, $item, $field, $semester);
         }
 
         // Sertakan Halaman Sampul (Cover Formal) jika diaktifkan (default: aktif)
         $include_cover = $this->input->post('include_cover') !== null ? (int)$this->input->post('include_cover') : 1;
+        // Kisi-kisi penulisan soal dan naskah soal tidak menggunakan halaman sampul (cover)
+        if ($is_kisi || $is_soal) {
+            $include_cover = 0;
+        }
 
         $ext = ($field === 'file_prota') ? 'docx' : $field_info['ext'];
         $file_name = $this->perangkat_model->generateDriveFileName($id_pembelajaran_mapel, $field, $ext);
         $tmp_dir = (is_dir(sys_get_temp_dir()) && is_writable(sys_get_temp_dir())) ? rtrim(sys_get_temp_dir(), '/\\') : rtrim(APPPATH . 'cache', '/\\');
         $filepath = $tmp_dir . '/' . uniqid('mkdc_') . '_' . preg_replace('/[^a-zA-Z0-9_\-\.]/', '', $file_name);
 
+        $docx_cover_fields = ['file_prota', 'file_cp_atp', 'file_promes', 'file_kktp', 'file_remedial'];
         $generated_as_docx = false;
-        if (($field === 'file_prota' || $field === 'file_cp_atp') && $include_cover === 1) {
-            $generated_as_docx = $this->perangkat_model->generateProtaDocx($item, $html_content, $filepath, $field);
+        if (in_array($field, $docx_cover_fields, true) && $include_cover === 1) {
+            $generated_as_docx = $this->perangkat_model->generateProtaDocx($item, $html_content, $filepath, $field, $semester);
+        } elseif ($is_kisi) {
+            $generated_as_docx = $this->perangkat_model->generatePlainDocx($html_content, $filepath, $field, 'landscape');
+        } elseif ($is_soal) {
+            $generated_as_docx = $this->perangkat_model->generatePlainDocx($html_content, $filepath, $field, 'portrait', $kop_surat);
         }
 
         if (!$generated_as_docx) {
@@ -2986,7 +3408,8 @@ class Guru extends MY_Controller
                 $style_extra = "@page { size: 29.7cm 21.0cm; margin: 1.5cm 1.5cm 1.5cm 1.5cm; mso-page-orientation: landscape; } "
                              . "@page Section1 { size: 841.9pt 595.3pt; mso-page-orientation: landscape; margin: 36.0pt 36.0pt 36.0pt 36.0pt; mso-header-margin: 36.0pt; mso-footer-margin: 36.0pt; mso-paper-source: 0; } "
                              . "div.Section1 { page: Section1; width: 100%; } "
-                             . "table { width: 100% !important; margin: 12px 0; border-collapse: collapse; }";
+                             . "table { width: 100% !important; margin: 12px 0; border-collapse: collapse; } "
+                             . "th, td { padding: 5px 6px; font-size: 10pt; }";
                 $word_xml_meta = "<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom><w:DoNotOptimizeForBrowser/></w:WordDocument></xml><![endif]-->";
             }
             
@@ -3028,8 +3451,8 @@ class Guru extends MY_Controller
             $key_drive = str_replace('file_', '', $field) . '_drive_file_id';
             $uploaded[$key_drive] = $drive_res['id'];
 
-            // Terapkan orientasi Landscape ke dokumen Google Docs jika berkas bertipe landscape (kisi-kisi)
-            if ($word_layout === 'landscape') {
+            // Terapkan orientasi Landscape ke dokumen Google Docs untuk kisi-kisi maupun file HTML landscape non-DOCX
+            if ((!$generated_as_docx || $is_kisi) && $word_layout === 'landscape') {
                 $this->googledrive_helper->setDocumentLandscape($drive_res['id']);
             }
         } else {
@@ -3048,11 +3471,19 @@ class Guru extends MY_Controller
                 $this->session->set_flashdata('alert-type', 'danger');
                 $this->session->set_flashdata('alert', 'Gagal menyimpan berkas ke Google Drive. Error: ' . $drive_error);
             } else {
+                $extra_info = '';
+                if ($field === 'file_cp_atp') {
+                    // Simpan seluruh kolom Bagian E. Distribusi Alokasi Waktu ke database tanpa men-generate Modul Ajar otomatis
+                    $saved_alokasi_count = $this->perangkat_model->saveDistribusiAlokasiFromHtml($id_pembelajaran_mapel, $html_content);
+                    if ($saved_alokasi_count > 0) {
+                        $extra_info = " ({$saved_alokasi_count} baris Distribusi Alokasi Waktu Bagian E tersimpan ke database sebagai acuan Modul Ajar)";
+                    }
+                }
                 $this->session->set_flashdata('alert-type', 'success');
-                $this->session->set_flashdata('alert', $field_info['name'] . ' baru berhasil digenerate oleh AI dan disimpan langsung ke Google Drive.');
+                $this->session->set_flashdata('alert', $field_info['name'] . ' baru berhasil digenerate oleh AI dan disimpan langsung ke Google Drive.' . $extra_info);
             }
         }
-        redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel);
+        redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . $tab_query);
     }
 
     public function upload_modul($id_pembelajaran_mapel)
@@ -3192,82 +3623,50 @@ class Guru extends MY_Controller
         }
 
         $perangkat = $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
-        if (!$perangkat || (empty($perangkat->file_cp) && empty($perangkat->file_cp_atp))) {
+        if (!$perangkat || (empty($perangkat->file_tp) && empty($perangkat->file_cp_atp) && empty($perangkat->file_cp))) {
             $this->session->set_flashdata('alert-type', 'danger');
-            $this->session->set_flashdata('alert', 'Generate Modul Ajar ditolak: Berkas Capaian Pembelajaran (CP) belum diunggah.');
+            $this->session->set_flashdata('alert', 'Generate Modul Ajar ditolak: Berkas Tujuan Pembelajaran (TP) / CP-ATP belum diunggah.');
             redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');
             return;
         }
 
         $this->load->library('GoogleAI_Helper');
-        $cp_text = $this->perangkat_model->getCpTextByMapel($id_pembelajaran_mapel);
+        $tp_text = $this->perangkat_model->getTpSectionTextByMapel($id_pembelajaran_mapel);
+        if (empty($tp_text)) {
+            $tp_text = $this->perangkat_model->getCpTextByMapel($id_pembelajaran_mapel);
+        }
 
         $topic = post('topic') ?: 'Materi Pokok Pertemuan Pertama';
+        $identitas = $this->perangkat_model->buildModulIdentitasData($item, $topic, null);
+        $ai_res = $this->googleai_helper->generateModulHtmlSingle($item->nama_mapel, $item->nama_tingkat, $topic, $tp_text, $identitas);
 
-        $prompt = "Anda adalah pakar pendidik Kurikulum Merdeka di Indonesia. "
-                . "Buatlah satu Modul Ajar (RPP) interaktif yang mendalam untuk kelas '{$item->nama_tingkat}' "
-                . "mata pelajaran '{$item->nama_mapel}' dengan topik spesifik '{$topic}'. "
-                . (!empty($cp_text) ? "\nSebagai rujukan kurikulum dan Capaian Pembelajaran, berikut kutipan Capaian Pembelajaran (CP):\n" . substr($cp_text, 0, 3000) . "\n" : "")
-                . "\n\nPastikan dokumen memuat struktur dan urutan judul persis seperti berikut (jangan ada yang terlewat): "
-                . "\nINFORMASI UMUM"
-                . "\nI. IDENTITAS MODUL"
-                . "\nII. KOMPETENSI AWAL"
-                . "\nIII. PROFIL PELAJAR PANCASILA"
-                . "\nIV. SARANA DAN PRASARANA"
-                . "\nV. TARGET MURID"
-                . "\nVI. MODEL PEMBELAJARAN"
-                . "\n\nKOMPONEN INTI"
-                . "\nI. TUJUAN PEMBELAJARAN"
-                . "\nII. PEMAHAMAN BERMAKNA"
-                . "\nIII. PERTANYAAN PEMANTIK"
-                . "\nIV. KEGIATAN PEMBELAJARAN (Terdiri dari Kegiatan Pendahuluan, Inti, Penutup)"
-                . "\nV. ASESMEN (Beserta Rubrik Penilaian)"
-                . "\nVI. PENGAYAAN DAN REMEDIAL"
-                . "\nVII. REFLEKSI GURU DAN MURID"
-                . "\n\nLAMPIRAN-LAMPIRAN"
-                . "\nLAMPIRAN 1 LEMBAR KERJA MURID (LKM)"
-                . "\nLAMPIRAN 2 BAHAN BACAAN GURU DAN MURID"
-                . "\nLAMPIRAN 3 GLOSARIUM"
-                . "\nLAMPIRAN 4 DAFTAR PUSTAKA"
-                . "\n\nKeluaran HARUS berupa HTML terstruktur rapi menggunakan heading (h1, h2, h3, h4), list (ul, ol), dan tabel yang menarik untuk dibaca. "
-                . "PENTING: Di dalam seluruh isi dokumen, hindari penggunaan istilah/kata 'peserta didik' atau 'siswa', ganti/gunakan kata 'murid' sebagai gantinya. "
-                . "Jangan gunakan pembungkus markdown code block (```html), kirimkan teks HTML mentah saja.";
-
-        $this->load->library('GoogleAI_Helper');
-        $ai_res = $this->googleai_helper->generateContentWithFallback($prompt);
-
-        if (!$ai_res['success']) {
+        if (isset($ai_res['error']) || empty($ai_res['html'])) {
+            $err_msg = isset($ai_res['error']) ? $ai_res['error'] : 'AI mengembalikan konten kosong.';
             $this->session->set_flashdata('alert-type', 'danger');
-            $this->session->set_flashdata('alert', 'Gagal memproses Google AI (Gemini) untuk Modul Ajar: ' . $ai_res['error']);
+            $this->session->set_flashdata('alert', 'Gagal memproses Google AI (Gemini) untuk Modul Ajar: ' . $err_msg);
             redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');
             return;
         }
 
-        $html_content = trim($ai_res['text']);
-        if (strpos($html_content, '```') === 0) {
-            $html_content = preg_replace('/^```(?:html)?|```$/i', '', $html_content);
-            $html_content = trim($html_content);
-        }
-
-        if (empty($html_content)) {
-            $this->session->set_flashdata('alert-type', 'danger');
-            $this->session->set_flashdata('alert', 'AI mengembalikan konten kosong.');
-            redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');
-            return;
-        }
+        $html_content = $this->perangkat_model->enforceModulIdentitasHtml($ai_res['html'], $identitas);
 
         $file_name = $this->perangkat_model->generateDriveFileName($id_pembelajaran_mapel, 'modul_ajar', 'docx', $topic);
-        $filepath = sys_get_temp_dir() . '/' . uniqid('mkdc_') . '_' . preg_replace('/[^a-zA-Z0-9_\-\.]/', '', $file_name);
+        $tmp_dir = (is_dir(sys_get_temp_dir()) && is_writable(sys_get_temp_dir())) ? rtrim(sys_get_temp_dir(), '/\\') : rtrim(APPPATH . 'cache', '/\\');
+        $filepath = $tmp_dir . '/' . uniqid('mkdc_modul_') . '_' . preg_replace('/[^a-zA-Z0-9_\-\.]/', '', $file_name);
 
-        $word_html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">'
-                   . '<head><meta charset="utf-8"><title>' . html_escape($topic) . '</title>'
-                   . '<style>body { font-family: "Calibri", sans-serif; font-size: 11pt; line-height: 1.5; } h1 { font-size: 18pt; color: #1f4e78; } h2 { font-size: 14pt; color: #2e74b5; } h3 { font-size: 12pt; color: #5b9bd5; } table { border-collapse: collapse; width: 100%; margin: 12px 0; } th, td { border: 1px solid #a6a6a6; padding: 8px; text-align: left; } th { background-color: #f2f2f2; }</style></head>'
-                   . '<body>' . $html_content . '</body></html>';
-
-        file_put_contents($filepath, $word_html);
+        $generated_docx = $this->perangkat_model->generateProtaDocx($item, $html_content, $filepath, 'file_modul_ajar', $item->semester, $topic);
+        if (!$generated_docx) {
+            $cover_html = $this->perangkat_model->generateCoverHtml($item, 'MODUL AJAR: ' . $topic, 'portrait');
+            $word_html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">'
+                       . '<head><meta charset="utf-8"><title>' . html_escape($topic) . '</title>'
+                       . '<style>body { font-family: "Calibri", sans-serif; font-size: 11pt; line-height: 1.5; } h1 { font-size: 18pt; color: #1f4e78; } h2 { font-size: 14pt; color: #2e74b5; } h3 { font-size: 12pt; color: #5b9bd5; } table { border-collapse: collapse; width: 100%; margin: 12px 0; } th, td { border: 1px solid #a6a6a6; padding: 8px; text-align: left; } th { background-color: #f2f2f2; }</style></head>'
+                       . '<body>' . $cover_html . $html_content . '</body></html>';
+            file_put_contents($filepath, $word_html);
+        }
 
         $tahun_pelajaran = $this->perangkat_model->getTahunPelajaranByMapel($id_pembelajaran_mapel);
-        $drive_res = $this->googledrive_helper->uploadFile($filepath, $file_name, 'application/msword', true, $tahun_pelajaran);
+        $mime_type = $generated_docx ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'application/msword';
+        $drive_res = $this->googledrive_helper->uploadFile($filepath, $file_name, $mime_type, true, $tahun_pelajaran);
         
         // Hapus berkas lokal setelah upload ke Google Drive
         if (is_file($filepath)) {
@@ -3310,20 +3709,39 @@ class Guru extends MY_Controller
         }
 
         $perangkat = $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
-        if (!$perangkat || (empty($perangkat->file_cp) && empty($perangkat->file_cp_atp))) {
-            echo json_encode(['status' => false, 'message' => 'Berkas Capaian Pembelajaran (CP) belum diunggah di tab Berkas Perangkat.']);
+        if (!$perangkat || (empty($perangkat->file_tp) && empty($perangkat->file_cp_atp) && empty($perangkat->file_cp))) {
+            echo json_encode(['status' => false, 'message' => 'Berkas Tujuan Pembelajaran (TP) / CP-ATP belum diunggah di tab Berkas Perangkat.']);
+            return;
+        }
+
+        $alokasi_rows = $this->perangkat_model->getAlokasiWaktuByMapel($id_pembelajaran_mapel);
+        if (empty($alokasi_rows) && $perangkat && !empty($perangkat->file_cp_atp)) {
+            $this->perangkat_model->backfillAlokasiWaktuFromCpAtpDoc($id_pembelajaran_mapel);
+            $alokasi_rows = $this->perangkat_model->getAlokasiWaktuByMapel($id_pembelajaran_mapel);
+        }
+        if (!empty($alokasi_rows)) {
+            $topics = [];
+            foreach ($alokasi_rows as $ar) {
+                $topics[] = [
+                    'judul'      => $ar->elemen_bab,
+                    'deskripsi'  => $ar->lingkup_tp,
+                    'semester'   => $ar->semester,
+                    'alokasi_jp' => (int) $ar->alokasi_jp,
+                ];
+            }
+            echo json_encode(['status' => true, 'topics' => $topics]);
             return;
         }
 
         $this->load->library('GoogleAI_Helper');
-        $cp_text = $this->perangkat_model->getCpTextByMapel($id_pembelajaran_mapel);
+        $tp_text = $this->perangkat_model->getTpSectionTextByMapel($id_pembelajaran_mapel);
 
-        if (empty($cp_text)) {
-            echo json_encode(['status' => false, 'message' => 'Gagal membaca teks berkas CP atau berkas kosong. Pastikan berkas berformat DOCX yang valid di Google Drive.']);
+        if (empty($tp_text)) {
+            echo json_encode(['status' => false, 'message' => 'Gagal membaca bagian Tujuan Pembelajaran (TP). Pastikan berkas TP atau CP & ATP sudah dibuat/diunggah.']);
             return;
         }
 
-        $res = $this->googleai_helper->extractTopicsFromCp($cp_text, $item->nama_mapel, $item->nama_tingkat);
+        $res = $this->googleai_helper->extractTopicsFromTp($tp_text, $item->nama_mapel, $item->nama_tingkat);
         if (isset($res['error'])) {
             echo json_encode(['status' => false, 'message' => $res['error']]);
             return;
@@ -3357,9 +3775,9 @@ class Guru extends MY_Controller
         }
 
         $perangkat = $this->perangkat_model->getPerangkatByMapel($id_pembelajaran_mapel);
-        if (!$perangkat || (empty($perangkat->file_cp) && empty($perangkat->file_cp_atp))) {
+        if (!$perangkat || (empty($perangkat->file_tp) && empty($perangkat->file_cp_atp) && empty($perangkat->file_cp))) {
             $this->session->set_flashdata('alert-type', 'danger');
-            $this->session->set_flashdata('alert', 'Generate Modul Ajar Batch ditolak: Berkas Capaian Pembelajaran (CP) belum diunggah.');
+            $this->session->set_flashdata('alert', 'Generate Modul Ajar Batch ditolak: Berkas Tujuan Pembelajaran (TP) / CP-ATP belum diunggah.');
             redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');
             return;
         }
@@ -3373,7 +3791,10 @@ class Guru extends MY_Controller
         }
 
         $this->load->library('GoogleAI_Helper');
-        $cp_text = $this->perangkat_model->getCpTextByMapel($id_pembelajaran_mapel);
+        $tp_text = $this->perangkat_model->getTpSectionTextByMapel($id_pembelajaran_mapel);
+        if (empty($tp_text)) {
+            $tp_text = $this->perangkat_model->getCpTextByMapel($id_pembelajaran_mapel);
+        }
 
         $success_count = 0;
         $fail_count = 0;
@@ -3382,28 +3803,31 @@ class Guru extends MY_Controller
             $topic = trim($topic);
             if (empty($topic)) continue;
 
-            $ai_res = $this->googleai_helper->generateModulHtmlSingle($item->nama_mapel, $item->nama_tingkat, $topic, $cp_text);
+            $identitas = $this->perangkat_model->buildModulIdentitasData($item, $topic, null);
+            $ai_res = $this->googleai_helper->generateModulHtmlSingle($item->nama_mapel, $item->nama_tingkat, $topic, $tp_text, $identitas);
             if (isset($ai_res['error']) || empty($ai_res['html'])) {
                 $fail_count++;
                 continue;
             }
 
-            $html_content = $ai_res['html'];
-            $cover_html = $this->perangkat_model->generateCoverHtml($item, 'MODUL AJAR: ' . $topic, 'portrait');
-            $html_content = $cover_html . $html_content;
-
+            $html_content = $this->perangkat_model->enforceModulIdentitasHtml($ai_res['html'], $identitas);
             $file_name = $this->perangkat_model->generateDriveFileName($id_pembelajaran_mapel, 'modul_ajar', 'docx', $topic);
-            $filepath = sys_get_temp_dir() . '/' . uniqid('mkdc_') . '_' . preg_replace('/[^a-zA-Z0-9_\-\.]/', '', $file_name);
+            $tmp_dir = (is_dir(sys_get_temp_dir()) && is_writable(sys_get_temp_dir())) ? rtrim(sys_get_temp_dir(), '/\\') : rtrim(APPPATH . 'cache', '/\\');
+            $filepath = $tmp_dir . '/' . uniqid('mkdc_modul_') . '_' . preg_replace('/[^a-zA-Z0-9_\-\.]/', '', $file_name);
 
-            $word_html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">'
-                       . '<head><meta charset="utf-8"><title>' . html_escape($topic) . '</title>'
-                       . '<style>body { font-family: "Calibri", sans-serif; font-size: 11pt; line-height: 1.5; } h1 { font-size: 18pt; color: #1f4e78; } h2 { font-size: 14pt; color: #2e74b5; } h3 { font-size: 12pt; color: #5b9bd5; } table { border-collapse: collapse; width: 100%; margin: 12px 0; } th, td { border: 1px solid #a6a6a6; padding: 8px; text-align: left; } th { background-color: #f2f2f2; }</style></head>'
-                       . '<body>' . $html_content . '</body></html>';
-
-            file_put_contents($filepath, $word_html);
+            $generated_docx = $this->perangkat_model->generateProtaDocx($item, $html_content, $filepath, 'file_modul_ajar', $item->semester, $topic);
+            if (!$generated_docx) {
+                $cover_html = $this->perangkat_model->generateCoverHtml($item, 'MODUL AJAR: ' . $topic, 'portrait');
+                $word_html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">'
+                           . '<head><meta charset="utf-8"><title>' . html_escape($topic) . '</title>'
+                           . '<style>body { font-family: "Calibri", sans-serif; font-size: 11pt; line-height: 1.5; } h1 { font-size: 18pt; color: #1f4e78; } h2 { font-size: 14pt; color: #2e74b5; } h3 { font-size: 12pt; color: #5b9bd5; } table { border-collapse: collapse; width: 100%; margin: 12px 0; } th, td { border: 1px solid #a6a6a6; padding: 8px; text-align: left; } th { background-color: #f2f2f2; }</style></head>'
+                           . '<body>' . $cover_html . $html_content . '</body></html>';
+                file_put_contents($filepath, $word_html);
+            }
 
             $tahun_pelajaran = $this->perangkat_model->getTahunPelajaranByMapel($id_pembelajaran_mapel);
-            $drive_res = $this->googledrive_helper->uploadFile($filepath, $file_name, 'application/msword', true, $tahun_pelajaran);
+            $mime_type = $generated_docx ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'application/msword';
+            $drive_res = $this->googledrive_helper->uploadFile($filepath, $file_name, $mime_type, true, $tahun_pelajaran);
             
             // Hapus berkas lokal setelah upload ke Google Drive
             if (is_file($filepath)) {
@@ -3731,20 +4155,51 @@ class Guru extends MY_Controller
             show_404();
         }
 
-        $this->load->library('GoogleAI_Helper');
-        $cp_text = $this->perangkat_model->getCpTextByMapel($id_pembelajaran_mapel);
+        // Prioritas 1: Ambil langsung dari database Bagian E. Distribusi Alokasi Waktu (cepat, akurat 100%, tanpa panggil AI)
+        $alokasi_rows = $this->perangkat_model->getAlokasiWaktuByMapel($id_pembelajaran_mapel);
+        if (empty($alokasi_rows)) {
+            $this->perangkat_model->backfillAlokasiWaktuFromCpAtpDoc($id_pembelajaran_mapel);
+            $alokasi_rows = $this->perangkat_model->getAlokasiWaktuByMapel($id_pembelajaran_mapel);
+        }
 
-        if (empty($cp_text)) {
-            $this->session->set_flashdata('alert-type', 'danger');
-            $this->session->set_flashdata('alert', 'Gagal mengekstrak materi. Berkas Capaian Pembelajaran (CP) belum diunggah.');
-            redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=berkas');
+        if (!empty($alokasi_rows)) {
+            $added_count = 0;
+            $skipped_count = 0;
+            foreach ($alokasi_rows as $alokasi_row) {
+                if ($this->perangkat_model->saveModulAjarDraftFromAlokasi($id_pembelajaran_mapel, $alokasi_row)) {
+                    $added_count++;
+                } else {
+                    $skipped_count++;
+                }
+            }
+
+            if ($added_count > 0) {
+                $this->activity_model->add(logged('name') . ' (Guru) Ekstrak ' . $added_count . ' Materi Modul Ajar dari Bagian E Distribusi Alokasi Waktu untuk #' . $id_pembelajaran_mapel);
+                $this->session->set_flashdata('alert-type', 'success');
+                $this->session->set_flashdata('alert', "Berhasil mengekstrak {$added_count} Bab/Materi Modul Ajar (Semester Ganjil & Genap) dari data Bagian E. Distribusi Alokasi Waktu!" . ($skipped_count > 0 ? " ({$skipped_count} materi sudah ada sebelumnya)." : ""));
+            } else {
+                $this->session->set_flashdata('alert-type', 'info');
+                $this->session->set_flashdata('alert', "Seluruh {$skipped_count} Bab/Materi dari Bagian E. Distribusi Alokasi Waktu sudah terdaftar pada daftar Modul Ajar.");
+            }
+            redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');
             return;
         }
 
-        $topics = $this->googleai_helper->extractTopicsFromCp($cp_text, $item->nama_mapel, $item->nama_tingkat);
+        // Prioritas 2: Fallback ke ekstraksi AI bagian TP untuk berkas unggahan manual tanpa Bagian E
+        $this->load->library('GoogleAI_Helper');
+        $tp_text = $this->perangkat_model->getTpSectionTextByMapel($id_pembelajaran_mapel);
+
+        if (empty($tp_text)) {
+            $this->session->set_flashdata('alert-type', 'danger');
+            $this->session->set_flashdata('alert', 'Gagal mengekstrak materi. Berkas Tujuan Pembelajaran (TP) / CP-ATP atau PROMES belum tersedia.');
+            redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=tahunan');
+            return;
+        }
+
+        $topics = $this->googleai_helper->extractTopicsFromTp($tp_text, $item->nama_mapel, $item->nama_tingkat);
         if (isset($topics['error'])) {
             $this->session->set_flashdata('alert-type', 'danger');
-            $this->session->set_flashdata('alert', 'Gagal mengekstrak materi CP via Google AI: ' . $topics['error']);
+            $this->session->set_flashdata('alert', 'Gagal mengekstrak materi dari Tujuan Pembelajaran (TP) via Google AI: ' . $topics['error']);
             redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');
             return;
         }
@@ -3756,24 +4211,43 @@ class Guru extends MY_Controller
             $added_count++;
         }
 
-        $this->activity_model->add(logged('name') . ' (Guru) Ekstrak ' . $added_count . ' Materi Pokok dari CP ke Modul Ajar untuk #' . $id_pembelajaran_mapel);
+        $this->activity_model->add(logged('name') . ' (Guru) Ekstrak ' . $added_count . ' Materi Pokok dari TP ke Modul Ajar untuk #' . $id_pembelajaran_mapel);
         $this->session->set_flashdata('alert-type', 'success');
-        $this->session->set_flashdata('alert', 'Berhasil mengekstrak ' . $added_count . ' Materi Pokok dari tabel CP ke dalam daftar Modul Ajar! Silakan periksa daftar materinya di bawah.');
+        $this->session->set_flashdata('alert', 'Berhasil mengekstrak ' . $added_count . ' Materi Pokok dari Tujuan Pembelajaran (TP) ke dalam daftar Modul Ajar! Silakan periksa daftar materinya di bawah.');
         redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');
     }
 
     public function generate_modul_single_draft($id_pembelajaran_mapel, $id_modul)
     {
+        $is_ajax = ($this->input->is_ajax_request() || $this->input->get('ajax') === '1');
+        $respondJson = function ($success, $message, $extra = []) {
+            $this->output
+                ->set_content_type('application/json', 'utf-8')
+                ->set_output(json_encode(array_merge([
+                    'success' => (bool) $success,
+                    'message' => (string) $message,
+                ], $extra), JSON_UNESCAPED_UNICODE));
+        };
+
         $ptk = $this->currentPtk();
         if (!$ptk) {
+            if ($is_ajax) {
+                $respondJson(false, 'Akun PTK tidak ditemukan.', ['stop_batch' => true]);
+                return;
+            }
             return $this->notLinked();
         }
         @set_time_limit(180);
         @ini_set('max_execution_time', 180);
 
+        $this->perangkat_model->ensureAlokasiWaktuTable();
         $item = $this->perangkat_model->getPembelajaranMapel($id_pembelajaran_mapel);
         $modul = $this->db->get_where('perangkat_pembelajaran_modul_ajar', ['id_modul' => (int)$id_modul])->row();
         if (!$item || !$modul) {
+            if ($is_ajax) {
+                $respondJson(false, 'Data modul ajar tidak ditemukan.');
+                return;
+            }
             show_404();
         }
 
@@ -3781,22 +4255,57 @@ class Guru extends MY_Controller
         $this->load->library('GoogleDrive_Helper');
 
         if (!$this->googledrive_helper->isClientValid()) {
+            $msg = 'Koneksi Google Drive belum siap / expired. Silakan hubungkan akun Google Drive terlebih dahulu.';
+            if ($is_ajax) {
+                $respondJson(false, $msg, ['stop_batch' => true]);
+                return;
+            }
             $this->session->set_flashdata('alert-type', 'danger');
-            $this->session->set_flashdata('alert', 'Koneksi Google Drive belum siap / expired. Silakan hubungkan akun Google Drive terlebih dahulu.');
+            $this->session->set_flashdata('alert', $msg);
             redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');
             return;
         }
 
-        $cp_text = $this->perangkat_model->getCpTextByMapel($id_pembelajaran_mapel);
-        $ai_res = $this->googleai_helper->generateModulHtmlSingle($item->nama_mapel, $item->nama_tingkat, $modul->label, $cp_text);
+        // Lengkapi metadata Bagian E jika relasi id_alokasi tersedia
+        if (empty($modul->lingkup_tp) && !empty($modul->id_alokasi)) {
+            $alok = $this->db->get_where('perangkat_alokasi_waktu', ['id_alokasi' => (int) $modul->id_alokasi])->row();
+            if ($alok) {
+                $modul->semester = $modul->semester ?: $alok->semester;
+                $modul->alokasi_jp = $modul->alokasi_jp ?: $alok->alokasi_jp;
+                $modul->lingkup_tp = $alok->lingkup_tp;
+            }
+        }
+
+        $alokasi_ctx = '';
+        if (!empty($modul->lingkup_tp) || !empty($modul->alokasi_jp) || !empty($modul->semester)) {
+            $alokasi_ctx = "=== ACUAN RESMI DARI BAGIAN E. DISTRIBUSI ALOKASI WAKTU CP/ATP ===\n"
+                         . "- Elemen / Bab / Materi Pokok: " . $modul->label . "\n"
+                         . (!empty($modul->semester) ? "- Semester: " . $modul->semester . "\n" : "")
+                         . (!empty($modul->alokasi_jp) ? "- Alokasi Waktu: " . (int) $modul->alokasi_jp . " JP\n" : "")
+                         . (!empty($modul->lingkup_tp) ? "- Lingkup Bahasan / Tujuan Pembelajaran (TP): " . $modul->lingkup_tp . "\n" : "")
+                         . "=== AKHIR ACUAN DISTRIBUSI ALOKASI WAKTU ===\n\n";
+        }
+
+        $tp_text = $this->perangkat_model->getTpSectionTextByMapel($id_pembelajaran_mapel);
+        if (empty($tp_text)) {
+            $tp_text = $this->perangkat_model->getCpTextByMapel($id_pembelajaran_mapel);
+        }
+        $identitas = $this->perangkat_model->buildModulIdentitasData($item, $modul->label, $modul);
+        $ai_res = $this->googleai_helper->generateModulHtmlSingle($item->nama_mapel, $item->nama_tingkat, $modul->label, $alokasi_ctx . $tp_text, $identitas);
 
         if (isset($ai_res['error'])) {
+            $msg = 'Gagal memproses Google AI: ' . $ai_res['error'];
+            if ($is_ajax) {
+                $respondJson(false, $msg);
+                return;
+            }
             $this->session->set_flashdata('alert-type', 'danger');
-            $this->session->set_flashdata('alert', 'Gagal memproses Google AI: ' . $ai_res['error']);
+            $this->session->set_flashdata('alert', $msg);
             redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');
             return;
         }
 
+        $modul_body_html = $this->perangkat_model->enforceModulIdentitasHtml($ai_res['html'], $identitas);
         $file_name = $this->perangkat_model->generateDriveFileName($id_pembelajaran_mapel, 'modul_ajar', 'docx', $modul->label);
 
         // Hapus file lama di Google Drive jika ada
@@ -3805,13 +4314,31 @@ class Guru extends MY_Controller
         }
 
         $tahun_pelajaran = $this->perangkat_model->getTahunPelajaranByMapel($id_pembelajaran_mapel);
-        $cover_html = $this->perangkat_model->generateCoverHtml($item, 'MODUL AJAR: ' . $modul->label, 'portrait');
-        $modul_html = $cover_html . $ai_res['html'];
-        $drive_res = $this->googledrive_helper->createGoogleDocFromHtml($file_name, $modul_html, $tahun_pelajaran);
+        $tmp_dir = (is_dir(sys_get_temp_dir()) && is_writable(sys_get_temp_dir())) ? rtrim(sys_get_temp_dir(), '/\\') : rtrim(APPPATH . 'cache', '/\\');
+        $filepath = $tmp_dir . '/' . uniqid('mkdc_modul_') . '_' . preg_replace('/[^a-zA-Z0-9_\-\.]/', '', $file_name);
+
+        $modul_semester = !empty($modul->semester) ? $modul->semester : $item->semester;
+        // Buat DOCX asli memakai template cover ber-background resmi agar background cover tampil penuh di Google Docs & Word
+        $generated_docx = $this->perangkat_model->generateProtaDocx($item, $modul_body_html, $filepath, 'file_modul_ajar', $modul_semester, $modul->label);
+        if ($generated_docx && is_file($filepath) && filesize($filepath) > 1000) {
+            $drive_res = $this->googledrive_helper->uploadFile($filepath, $file_name, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', true, $tahun_pelajaran);
+            @unlink($filepath);
+        } else {
+            if (is_file($filepath)) {
+                @unlink($filepath);
+            }
+            $cover_html = $this->perangkat_model->generateCoverHtml($item, 'MODUL AJAR: ' . $modul->label, 'portrait');
+            $modul_html = $cover_html . $modul_body_html;
+            $drive_res = $this->googledrive_helper->createGoogleDocFromHtml($file_name, $modul_html, $tahun_pelajaran);
+        }
         $drive_file_id = isset($drive_res['id']) ? $drive_res['id'] : null;
 
         if (!$drive_file_id) {
             $drive_err_msg = isset($drive_res['error']) ? $drive_res['error'] : 'Gagal membuat Google Doc di Google Drive.';
+            if ($is_ajax) {
+                $respondJson(false, $drive_err_msg);
+                return;
+            }
             $this->session->set_flashdata('alert-type', 'danger');
             $this->session->set_flashdata('alert', $drive_err_msg);
             redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');
@@ -3825,6 +4352,15 @@ class Guru extends MY_Controller
         ]);
 
         $this->activity_model->add(logged('name') . ' (Guru) Generate Modul Ajar AI untuk Topik: ' . $modul->label);
+        if ($is_ajax) {
+            $respondJson(true, 'Berhasil membuat dokumen Modul Ajar DOCX untuk "' . $modul->label . '".', [
+                'id_modul'      => (int) $id_modul,
+                'label'         => $modul->label,
+                'file_name'     => $file_name,
+                'drive_file_id' => $drive_file_id,
+            ]);
+            return;
+        }
         $this->session->set_flashdata('alert-type', 'success');
         $this->session->set_flashdata('alert', 'Berhasil membuat dokumen Modul Ajar DOCX untuk "' . html_escape($modul->label) . '" ke Google Drive!');
         redirect('guru/perangkat_detail/' . $id_pembelajaran_mapel . '?tab=modul');

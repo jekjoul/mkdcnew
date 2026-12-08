@@ -572,17 +572,68 @@ class GoogleAI_Helper
     }
 
     /**
+     * Ekstrak daftar topik/materi Modul Ajar langsung dari bagian Tujuan Pembelajaran (TP) memakai Gemini AI.
+     */
+    public function extractTopicsFromTp($tpText, $subjectName, $classLevel)
+    {
+        @set_time_limit(180);
+        @ini_set('max_execution_time', 180);
+
+        if (empty($this->api_key) || $this->api_key === '0') {
+            return ['error' => 'API Key Google AI belum dikonfigurasikan di Pengaturan API.'];
+        }
+
+        $faseName = $this->getKurikulumFase($classLevel);
+        $trimmed_doc = substr((string) $tpText, 0, 60000);
+
+        $prompt = "Anda adalah pakar kurikulum nasional Indonesia (Kurikulum Merdeka). "
+            . "Berikut adalah dokumen/bagian Tujuan Pembelajaran (TP) resmi untuk mata pelajaran '{$subjectName}' kelas '{$classLevel}' ({$faseName}):\n"
+            . "--- SUMBER TUJUAN PEMBELAJARAN (TP) ---\n{$trimmed_doc}\n--- AKHIR SUMBER TP ---\n\n"
+            . "TUGAS UTAMA: Ekstrak dan susun daftar topik / lingkup materi Modul Ajar (RPP) LANGSUNG dan EKSKLUSIF dari butir-butir Tujuan Pembelajaran (TP) di atas (BUKAN mengarang dari narasi umum).\n"
+            . "Aturan ekstraksi:\n"
+            . "1. Setiap Tujuan Pembelajaran (atau kelompok TP yang berada dalam 1 lingkup materi pokok) dijadikan 1 entri Modul Ajar yang berurutan (misalnya: 'Bab 1: ...' atau 'Materi 1: ...' sesuai lingkup materi & rumusan TP).\n"
+            . "2. DILARANG mengarang topik di luar daftar Tujuan Pembelajaran di atas.\n"
+            . "3. Pastikan seluruh Tujuan Pembelajaran pada sumber TP di atas terwakili dalam daftar Modul Ajar.\n\n"
+            . "Keluaran HARUS berupa RAW JSON array of objects tanpa markdown formatting dengan struktur persis berikut: "
+            . "\n["
+            . "\n  {"
+            . "\n    \"judul\": \"Bab 1: Judul Materi Pokok sesuai Tujuan Pembelajaran...\","
+            . "\n    \"deskripsi\": \"Rumusan Tujuan Pembelajaran (TP) terkait yang dicakup pada modul ini...\""
+            . "\n  }"
+            . "\n]";
+
+        $ai_res = $this->generateContentWithFallback($prompt, ['responseMimeType' => 'application/json'], $this->model, 45);
+        if (!$ai_res['success']) {
+            return ['error' => $ai_res['error']];
+        }
+
+        $raw_text = $ai_res['text'];
+        $clean_json = trim($raw_text);
+
+        if (preg_match('/^```(?:json)?\s*(.*?)\s*```$/is', $clean_json, $matches)) {
+            $clean_json = trim($matches[1]);
+        }
+
+        $topics = json_decode($clean_json, true);
+        if (!is_array($topics)) {
+            return ['error' => 'Format JSON ekstraksi materi TP tidak valid: ' . substr($clean_json, 0, 150)];
+        }
+
+        return $topics;
+    }
+
+    /**
      * Extract learning topics / TP from ATP text using Gemini AI
      */
     public function extractTopicsFromAtp($atpText, $subjectName, $classLevel)
     {
-        return $this->extractTopicsFromCp($atpText, $subjectName, $classLevel);
+        return $this->extractTopicsFromTp($atpText, $subjectName, $classLevel);
     }
 
     /**
-     * Generate HTML Modul Ajar single topic based on CP Context
+     * Generate HTML Modul Ajar single topic based on TP Context
      */
-    public function generateModulHtmlSingle($subjectName, $classLevel, $topic, $cpContext = "")
+    public function generateModulHtmlSingle($subjectName, $classLevel, $topic, $tpContext = "", $identitas = [])
     {
         @set_time_limit(180);
         @ini_set('max_execution_time', 180);
@@ -592,14 +643,40 @@ class GoogleAI_Helper
         }
 
         $context_str = "";
-        if (!empty($cpContext)) {
-            $short_cp = substr($cpContext, 0, 5000);
-            $context_str = "\nSebagai rujukan kurikulum dan Capaian Pembelajaran (CP) yang berkesinambungan, berikut kutipan dokumen Capaian Pembelajaran (CP):\n{$short_cp}\n";
+        if (!empty($tpContext)) {
+            $short_tp = substr($tpContext, 0, 5000);
+            $context_str = "\nSebagai rujukan kurikulum dan Tujuan Pembelajaran (TP) / CP-ATP yang berkesinambungan, berikut kutipan Tujuan Pembelajaran (TP):\n{$short_tp}\n";
+        }
+
+        $identitas_block = "";
+        if (!empty($identitas) && is_array($identitas)) {
+            $e = function ($v) {
+                return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+            };
+            $penyusun_val = $e($identitas['penyusun'] ?? '-');
+            $instansi_val = $e($identitas['instansi'] ?? '-');
+            $mapel_val = $e($identitas['mata_pelajaran'] ?? $subjectName);
+            $fase_kls_sem_val = $e(trim(($identitas['fase'] ?? '') . ' / ' . ($identitas['kelas_semester'] ?? $classLevel)));
+            $tapel_val = $e($identitas['tahun_pelajaran'] ?? '-');
+            $materi_val = $e($identitas['materi_pokok'] ?? $topic);
+            $alokasi_val = $e($identitas['alokasi_waktu'] ?? 'Sesuai Alokasi Waktu ATP');
+
+            $identitas_block = "\nDATA RESMI IDENTITAS MODUL (WAJIB DISALIN PERSIS KE BAGIAN I. IDENTITAS MODUL; DILARANG MENGUBAH NAMA PENYUSUN, SATUAN PENDIDIKAN, KELAS, SEMESTER, MAUPUN TAHUN PELAJARAN):\n"
+                . "<table style=\"width:100%; border-collapse:collapse; border:none;\">\n"
+                . "  <tr><td>Penyusun</td><td>:</td><td>{$penyusun_val}</td></tr>\n"
+                . "  <tr><td>Satuan Pendidikan</td><td>:</td><td>{$instansi_val}</td></tr>\n"
+                . "  <tr><td>Mata Pelajaran</td><td>:</td><td>{$mapel_val}</td></tr>\n"
+                . "  <tr><td>Fase / Kelas / Semester</td><td>:</td><td>{$fase_kls_sem_val}</td></tr>\n"
+                . "  <tr><td>Tahun Pelajaran</td><td>:</td><td>{$tapel_val}</td></tr>\n"
+                . "  <tr><td>Materi Pokok</td><td>:</td><td>{$materi_val}</td></tr>\n"
+                . "  <tr><td>Alokasi Waktu</td><td>:</td><td>{$alokasi_val}</td></tr>\n"
+                . "</table>\n";
         }
 
         $prompt = "Anda adalah pakar pendidik Kurikulum Merdeka di Indonesia. "
                 . "Buatlah satu Modul Ajar (RPP) interaktif yang mendalam untuk kelas '{$classLevel}' "
                 . "mata pelajaran '{$subjectName}' dengan topik spesifik '{$topic}'. "
+                . $identitas_block
                 . $context_str
                 . "\n\nPastikan dokumen memuat struktur dan urutan judul persis seperti berikut (jangan ada yang terlewat): "
                 . "\nINFORMASI UMUM"
@@ -622,9 +699,12 @@ class GoogleAI_Helper
                 . "\nLAMPIRAN 2 BAHAN BACAAN GURU DAN MURID"
                 . "\nLAMPIRAN 3 GLOSARIUM"
                 . "\nLAMPIRAN 4 DAFTAR PUSTAKA"
-                . "\n\nKeluaran HARUS berupa HTML terstruktur rapi menggunakan heading (h1, h2, h3, h4), list (ul, ol), dan tabel yang menarik untuk dibaca. "
-                . "PENTING: Di dalam seluruh isi dokumen, hindari penggunaan istilah/kata 'peserta didik' atau 'siswa', ganti/gunakan kata 'murid' sebagai gantinya. "
-                . "Jangan gunakan pembungkus markdown code block (```html), kirimkan teks HTML mentah saja.";
+                . "\n\nATURAN FORMAT HTML & PERATAAN KONTEN WAJIB:\n"
+                . "- Keluaran HARUS berupa HTML terstruktur rapi menggunakan heading (h2 untuk INFORMASI UMUM / KOMPONEN INTI / LAMPIRAN-LAMPIRAN, h3 untuk judul bernomor Romawi seperti I. IDENTITAS MODUL, dan h4 untuk subbagian seperti Kegiatan Pendahuluan / Inti / Penutup).\n"
+                . "- Untuk seluruh daftar poin rincian atau langkah pembelajaran, wajib gunakan tag HTML <ul> dan <ol> dengan <li> yang bersih.\n"
+                . "- DILARANG menuliskan angka manual ('1.', '2.', 'a.') atau simbol bullet manual ('-', '•') di awal teks di dalam <li> maupun paragraf poin biasa agar tidak terjadi penomoran ganda dan semua poin tampil lurus rata saat dikonversi ke DOCX.\n"
+                . "- PENTING: Di dalam seluruh isi dokumen, hindari penggunaan istilah/kata 'peserta didik' atau 'siswa', ganti/gunakan kata 'murid' sebagai gantinya.\n"
+                . "- Jangan gunakan pembungkus markdown code block (```html), kirimkan teks HTML mentah saja.";
 
         $ai_res = $this->generateContentWithFallback($prompt, [], $this->model, 60);
         if (!$ai_res['success']) {
